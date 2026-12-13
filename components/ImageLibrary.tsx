@@ -46,6 +46,9 @@ export default function ImageLibrary({ images }: { images: AdminImage[] }) {
   const input = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Coche « Déjà fait » affichée tout de suite (sans recharger la page admin, lente en 4G).
+  const [doneOverride, setDoneOverride] = useState<Record<string, boolean>>({});
+  const isDone = (i: AdminImage) => doneOverride[i.id] ?? i.done;
 
   async function upload(files: FileList | null) {
     if (!files?.length) return;
@@ -68,9 +71,12 @@ export default function ImageLibrary({ images }: { images: AdminImage[] }) {
   }
 
   async function toggleDone(i: AdminImage, done: boolean) {
+    setDoneOverride((o) => ({ ...o, [i.id]: done }));
     const { data, error } = await createClient().from("admin_images").update({ done }).eq("id", i.id).select("id");
-    if (error || !data?.length) return setStatus(`Erreur : ${error?.message ?? "modification refusée"} (as-tu exécuté admin_images_done.sql ?)`);
-    router.refresh();
+    if (error || !data?.length) {
+      setDoneOverride((o) => ({ ...o, [i.id]: !done }));
+      setStatus(`Erreur : ${error?.message ?? "modification refusée"} (as-tu exécuté admin_images_done.sql ?)`);
+    }
   }
 
   async function remove(i: AdminImage) {
@@ -97,9 +103,9 @@ export default function ImageLibrary({ images }: { images: AdminImage[] }) {
           {images.map((i) => (
             <div key={i.id} className="group relative aspect-square overflow-hidden rounded-md bg-zinc-900">
               {/* eslint-disable-next-line @next/next/no-img-element -- URL signée du bucket privé */}
-              <img src={i.url} alt="" loading="lazy" className={`h-full w-full object-cover ${i.done ? "opacity-40" : ""}`} />
+              <img src={i.url} alt="" loading="lazy" className={`h-full w-full object-cover ${isDone(i) ? "opacity-40" : ""}`} />
               <label className="absolute bottom-1 left-1 flex cursor-pointer items-center gap-1 rounded bg-black/70 px-1.5 py-0.5 text-xs text-zinc-100">
-                <input type="checkbox" checked={i.done} onChange={(e) => toggleDone(i, e.target.checked)} className="accent-emerald-500" />
+                <input type="checkbox" checked={isDone(i)} onChange={(e) => toggleDone(i, e.target.checked)} className="accent-emerald-500" />
                 Déjà fait
               </label>
               <button type="button" onClick={() => remove(i)} aria-label="Supprimer l'image"
