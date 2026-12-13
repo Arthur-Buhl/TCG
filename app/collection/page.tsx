@@ -1,24 +1,28 @@
-import Card from "@/components/Card";
+import CollectionGrid, { type CollectionEntry } from "@/components/CollectionGrid";
 import { requireProfile } from "@/lib/supabase/server";
-import { cardNo, RARITY_LABEL, type Card as CardT } from "@/lib/types";
+import { cardNo, type Card as CardT } from "@/lib/types";
 
 type CardRow = CardT & { discoverer: { username: string } | null };
-type FeedRow = { id: number; created_at: string; profiles: { username: string } | null; cards: { card_number: number; name: string } | null };
+type FeedRow = { id: number; created_at: string; is_holo: boolean; profiles: { username: string } | null; cards: { card_number: number; name: string } | null };
 
 export default async function CollectionPage() {
   const { supabase } = await requireProfile();
 
   const [{ data: cards }, { data: owned }, { data: feed }] = await Promise.all([
     supabase.from("cards").select("*, discoverer:profiles!cards_first_discovered_by_fkey(username)").order("card_number"),
-    supabase.from("user_cards").select("card_id, quantity"),
-    supabase.from("pulls_log").select("id, created_at, profiles(username), cards(card_number, name)")
+    supabase.from("user_cards").select("card_id, quantity, holo_quantity"),
+    supabase.from("pulls_log").select("id, created_at, is_holo, profiles(username), cards(card_number, name)")
       .order("created_at", { ascending: false }).limit(10),
   ]);
 
   const qty = new Map((owned ?? []).map((o) => [o.card_id as string, o.quantity as number]));
+  const holo = new Map((owned ?? []).map((o) => [o.card_id as string, (o.holo_quantity ?? 0) as number]));
   const all = (cards ?? []) as CardRow[];
   const total = all.length;
   const count = all.filter((c) => qty.has(c.id)).length;
+  const entries: CollectionEntry[] = all.map((c) => ({
+    card: c, discoverer: c.discoverer?.username ?? null, quantity: qty.get(c.id) ?? 0, holoQuantity: holo.get(c.id) ?? 0,
+  }));
   const pct = total ? Math.round((count / total) * 100) : 0;
 
   return (
@@ -39,30 +43,7 @@ export default async function CollectionPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4">
-        {all.map((c) => {
-          const n = c.card_number;
-          const q = qty.get(c.id);
-          return q ? (
-            <div key={n}>
-              <Card title={c.name} imageUrl={c.image_url} rarity={c.rarity} isHolo={c.is_holo} />
-              <div className="mt-2 space-y-1 text-sm">
-                <p className="flex justify-between text-zinc-400">
-                  <span className="font-mono">{cardNo(n)} · {RARITY_LABEL[c.rarity]}</span>
-                  {q > 1 && <span className="font-bold text-amber-400">x{q}</span>}
-                </p>
-                {c.discoverer?.username && <p className="text-xs text-zinc-500">First Drop : {c.discoverer.username}</p>}
-              </div>
-            </div>
-          ) : (
-            <div key={n} className="flex aspect-[3/4] w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-700 bg-zinc-900/40 text-zinc-500">
-              <span className="text-6xl font-bold">?</span>
-              <span className="font-mono">{cardNo(n)}</span>
-              <span className="text-xs">0.1%</span>
-            </div>
-          );
-        })}
-      </div>
+      <CollectionGrid entries={entries} />
 
       <section className="mt-12">
         <h2 className="mb-3 text-lg font-semibold">Derniers exploits</h2>
@@ -72,7 +53,7 @@ export default async function CollectionPage() {
               <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
                 <span>
                   <b>{f.profiles?.username ?? "?"}</b> a tiré{" "}
-                  <span className="text-amber-400">{f.cards ? `${cardNo(f.cards.card_number)} ${f.cards.name}` : "une Légendaire"}</span>
+                  <span className="text-amber-400">{f.cards ? `${cardNo(f.cards.card_number)} ${f.cards.name}` : "une Légendaire"}</span>{f.is_holo && <span className="text-sky-300"> ✦ holo</span>}
                 </span>
                 <time className="text-xs text-zinc-500" dateTime={f.created_at}>
                   {new Date(f.created_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Paris" })}

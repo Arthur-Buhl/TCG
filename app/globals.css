@@ -5,21 +5,3 @@ body {
   color: #f4f4f5;
   font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
-
-/* ---------- Animations d'ouverture ---------- */
-.flip { perspective: 1000px; }
-.flip-inner { position: relative; transition: transform 0.6s; transform-style: preserve-3d; }
-.flip-inner.flipped { transform: rotateY(180deg); }
-.flip-face { backface-visibility: hidden; }
-.flip-back { position: absolute; inset: 0; transform: rotateY(180deg); }
-
-@keyframes gold-flash {
-  0% { opacity: 0.8; }
-  100% { opacity: 0; }
-}
-.gold-flash { animation: gold-flash 0.8s ease-out forwards; }
-
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(12px); }
-  to { opacity: 1; transform: none; }
-}
