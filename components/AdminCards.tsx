@@ -1,20 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import { cardNo, RARITY_LABEL, type Card } from "@/lib/types";
+import { cardNo, RARITY_LABEL, type AdminImage, type Card } from "@/lib/types";
 import AdminCardForm from "./AdminCardForm";
+import ImageLibrary from "./ImageLibrary";
 
 const input = "w-full rounded-lg bg-zinc-900 border border-zinc-700 px-3 py-2 text-sm outline-none focus:border-amber-400";
 
-export default function AdminCards({ cards, nextNumber }: { cards: Card[]; nextNumber: number }) {
-  const [tab, setTab] = useState<"create" | "edit">("create");
+export default function AdminCards({ cards, nextNumber, images }: { cards: Card[]; nextNumber: number; images: AdminImage[] }) {
+  const [tab, setTab] = useState<"create" | "edit" | "images">("create");
   const [selectedId, setSelectedId] = useState("");
   const selected = cards.find((c) => c.id === selectedId);
 
   return (
     <section>
-      <div className="mb-4 grid max-w-sm grid-cols-2 rounded-lg bg-zinc-900 p-1 text-sm">
-        {([["create", "Créer une carte"], ["edit", `Modifier (${cards.length})`]] as const).map(([k, label]) => (
+      <div className="mb-4 grid max-w-lg grid-cols-3 rounded-lg bg-zinc-900 p-1 text-sm">
+        {([["create", "Créer une carte"], ["edit", `Modifier (${cards.length})`], ["images", `Images (${images.length})`]] as const).map(([k, label]) => (
           <button key={k} type="button" onClick={() => setTab(k)}
             className={`rounded-md py-2 ${tab === k ? "bg-zinc-700 text-white" : "text-zinc-400"}`}>
             {label}
@@ -22,8 +23,10 @@ export default function AdminCards({ cards, nextNumber }: { cards: Card[]; nextN
         ))}
       </div>
 
-      {tab === "create" ? (
-        <AdminCardForm key={`new-${nextNumber}`} cardNumber={nextNumber} />
+      {tab === "images" ? (
+        <ImageLibrary images={images} />
+      ) : tab === "create" ? (
+        <AdminCardForm key={`new-${nextNumber}`} cardNumber={nextNumber} images={images} />
       ) : (
         <div className="space-y-4">
           <select value={selectedId} onChange={(e) => setSelectedId(e.target.value)} className={input} aria-label="Choisir une carte">
@@ -33,7 +36,7 @@ export default function AdminCards({ cards, nextNumber }: { cards: Card[]; nextN
             ))}
           </select>
           {selected && (
-            <AdminCardForm key={`${selected.id}-${selected.image_url}`} cardNumber={selected.card_number} card={selected}
+            <AdminCardForm key={`${selected.id}-${selected.image_url}`} cardNumber={selected.card_number} card={selected} images={images}
               onDeleted={() => setSelectedId("")} />
           )}
         </div>

@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import AdminCards from "@/components/AdminCards";
 import InviteManager, { type Invite } from "@/components/InviteManager";
 import { requireProfile } from "@/lib/supabase/server";
-import type { Card } from "@/lib/types";
+import type { AdminImage, Card } from "@/lib/types";
 
 export default async function AdminPage() {
   const { supabase, profile } = await requireProfile();
@@ -11,6 +11,16 @@ export default async function AdminPage() {
   const { data } = await supabase.from("cards").select("*").order("card_number");
   const cards = (data ?? []) as Card[];
   const nextNumber = Math.max(0, ...cards.map((c) => c.card_number)) + 1;
+
+  // Bibliothèque privée : URL signées (1 h), générées côté serveur pour l'admin uniquement.
+  const { data: imgRows } = await supabase.from("admin_images").select("id, path").order("created_at", { ascending: false });
+  const { data: signed } = imgRows?.length
+    ? await supabase.storage.from("admin-images").createSignedUrls(imgRows.map((r) => r.path), 3600)
+    : { data: [] };
+  const images: AdminImage[] = (imgRows ?? []).flatMap((r, k) => {
+    const url = signed?.[k]?.signedUrl;
+    return url ? [{ id: r.id, path: r.path, url }] : [];
+  });
 
   const { data: inv } = await supabase
     .from("invitations")
@@ -27,7 +37,7 @@ export default async function AdminPage() {
       <h1 className="mb-6 text-2xl font-bold">Admin</h1>
       <InviteManager invites={invites} />
       <h2 className="mb-4 text-lg font-semibold">Cartes</h2>
-      <AdminCards cards={cards} nextNumber={nextNumber} />
+      <AdminCards cards={cards} nextNumber={nextNumber} images={images} />
     </main>
   );
 }

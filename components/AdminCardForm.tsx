@@ -3,25 +3,46 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { compressImage } from "@/lib/compressImage";
-import { cardNo, RARITIES, RARITY_LABEL, type Card as CardT, type Rarity } from "@/lib/types";
+import { DEFAULT_CROP, renderCrop, type Crop } from "@/lib/cropImage";
+import { cardNo, RARITIES, RARITY_LABEL, type AdminImage, type Card as CardT, type Rarity } from "@/lib/types";
 import Card from "./Card";
+import CropEditor from "./CropEditor";
+import { ImageGrid, uploadToLibrary } from "./ImageLibrary";
 
 const input = "w-full rounded-lg bg-zinc-900 border border-zinc-700 px-3 py-2 text-sm outline-none focus:border-amber-400";
 
-export default function AdminCardForm({ cardNumber, card, onDeleted }: { cardNumber: number; card?: CardT; onDeleted?: () => void }) {
+export default function AdminCardForm({ cardNumber, card, images, onDeleted }: { cardNumber: number; card?: CardT; images: AdminImage[]; onDeleted?: () => void }) {
   const router = useRouter();
   const [name, setName] = useState(card?.name ?? "");
   const [rarity, setRarity] = useState<Rarity>(card?.rarity ?? "commun");
-  const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
+  const [src, setSrc] = useState<string | null>(null);        // image source à recadrer (URL signée de la bibliothèque)
+  const [srcId, setSrcId] = useState<string | undefined>();
+  const [crop, setCrop] = useState<Crop>(DEFAULT_CROP);
+  const [img, setImg] = useState<HTMLImageElement | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);  // aperçu du recadrage dans la carte
+  const [showLibrary, setShowLibrary] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  function pickFile(f: File | null) {
-    if (preview) URL.revokeObjectURL(preview);
-    setFile(f);
-    setPreview(f ? URL.createObjectURL(f) : null);
+  function pickImage(i: AdminImage | null) {
+    setSrc(i?.url ?? null);
+    setSrcId(i?.id);
+    setCrop(DEFAULT_CROP);
+    setPreview(null);
+    setImg(null);
+    setShowLibrary(false);
+  }
+
+  async function importFile(f: File | undefined) {
+    if (!f) return;
+    setStatus("Import dans la bibliothèque…");
+    try {
+      pickImage(await uploadToLibrary(f));
+      setStatus(null);
+      router.refresh();
+    } catch (err) {
+      setStatus(`Erreur : ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
 
   async function remove() {
@@ -44,8 +65,9 @@ export default function AdminCardForm({ cardNumber, card, onDeleted }: { cardNum
       const supabase = createClient();
       let image_url = card?.image_url ?? null;
 
-      if (file) {
-        const blob = await compressImage(file);
+      if (src) {
+        if (!img) throw new Error("L'image n'est pas encore chargée.");
+        const blob = await renderCrop(img, crop);
         // Nom unique à chaque upload : avec un cache d'1 an, réutiliser le même nom servirait l'ancienne photo.
         const path = `card-${String(cardNumber).padStart(3, "0")}-${Date.now()}.webp`;
         const { error } = await supabase.storage.from("cards").upload(path, blob, {
@@ -62,7 +84,7 @@ export default function AdminCardForm({ cardNumber, card, onDeleted }: { cardNum
       );
       if (error) throw error;
 
-      pickFile(null);
+      pickImage(null);
       setStatus("Enregistré ✓");
       router.refresh();
     } catch (err) {
@@ -84,10 +106,21 @@ export default function AdminCardForm({ cardNumber, card, onDeleted }: { cardNum
             {RARITIES.map((r) => <option key={r} value={r}>{RARITY_LABEL[r]}</option>)}
           </select>
         </label>
-        <label className="block text-sm">Photo
-          <input type="file" accept="image/*" onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
-            className="mt-1 block w-full text-sm text-zinc-400 file:mr-3 file:rounded-md file:border-0 file:bg-zinc-800 file:px-3 file:py-1.5 file:text-zinc-200" />
-        </label>
+        <div className="space-y-2 text-sm">
+          <p>Photo</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setShowLibrary((v) => !v)} className="rounded-md bg-zinc-800 px-3 py-1.5 text-zinc-200">
+              {showLibrary ? "Fermer la bibliothèque" : `Choisir dans la bibliothèque (${images.length})`}
+            </button>
+            <label className="cursor-pointer rounded-md bg-zinc-800 px-3 py-1.5 text-zinc-200">
+              Importer une image
+              <input type="file" accept="image/*" className="hidden" onChange={(e) => { importFile(e.target.files?.[0]); e.target.value = ""; }} />
+            </label>
+          </div>
+          {showLibrary && <ImageGrid images={images} selectedId={srcId} onPick={pickImage} />}
+          {src && <CropEditor key={src} src={src} crop={crop} onCrop={setCrop} onReady={setImg} onPreview={setPreview} />}
+          {!src && card?.image_url && <p className="text-xs text-zinc-500">Photo actuelle conservée tant que tu n&apos;en choisis pas une autre.</p>}
+        </div>
         <div className="flex items-center gap-3">
           <button disabled={saving} className="rounded-lg bg-amber-400 px-4 py-2 text-sm font-semibold text-zinc-950 disabled:opacity-50">
             {saving ? "Enregistrement…" : card ? "Enregistrer" : "Créer la carte"}
@@ -103,7 +136,7 @@ export default function AdminCardForm({ cardNumber, card, onDeleted }: { cardNum
       </div>
       <div>
         <p className="mb-2 text-xs text-zinc-500">Aperçu</p>
-        <Card title={name || "Nom de la carte"} imageUrl={preview ?? card?.image_url} rarity={rarity} />
+        <Card title={name || "Nom de la carte"} imageUrl={src ? preview : card?.image_url} rarity={rarity} />
       </div>
     </form>
   );

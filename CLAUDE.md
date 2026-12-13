@@ -13,6 +13,7 @@ Déployé sur Vercel (`main` → production). Variables : `NEXT_PUBLIC_SUPABASE_
 - Booster : 5 cartes toutes les 90 min (les admins n'ont pas de délai). Tirage atomique côté base (`open_pack()`), pondéré par rareté ; pas de doublon dans un pack ; une carte Unique ne tombe qu'une fois ; 1 chance sur 20 de version holo. Cartes renvoyées de la moins rare à la plus rare.
 - Raretés (cadres de Matis, `public/frames/*.webp`, originaux dans `carte_model/`) : commun, rare, épique, légendaire, prismatique, unique. Poids en ‰ dans `open_pack_v2.sql` : 600 / 250 / 100 / 40 / 9 / 1.
 - `/admin` (réservé aux `profiles.is_admin`) : onglet Créer (titre, type de carte, photo), onglet Modifier (menu déroulant, suppression), invitations.
+- Bibliothèque d'images (onglet Images de `/admin`) : upload multiple, bucket privé, URL signées ; en créant/modifiant une carte l'admin choisit une image puis la recadre (zoom/déplacement, `CropEditor` + `lib/cropImage.ts`) ; le recadrage est « cuit » en WebP 600×725 dans `cards.image_url`.
 - `/collection` : cartes possédées, inspection, version holo ; `/open` : ouverture du booster.
 
 ## Code
@@ -28,6 +29,8 @@ Déployé sur Vercel (`main` → production). Variables : `NEXT_PUBLIC_SUPABASE_
 3. `rarities.sql` : 6 raretés, plus de limite à 3 cartes.
 4. `cards_delete.sql` : suppression de cartes par l'admin.
 5. `open_pack_v2.sql` : tirage des boosters v2 + colonnes holo. C'est la SEULE version de `open_pack()` à garder : ne jamais ré-exécuter une ancienne, le front attend `{slots:[{card,is_new,is_holo}], next_at}`.
+
+6. `admin_images.sql` : bibliothèque d'images admin (table `admin_images` + bucket PRIVÉ `admin-images`, tout en `is_admin()`).
 
 Après ta propre inscription : `update public.profiles set is_admin = true where username = 'TON_PSEUDO';`
 

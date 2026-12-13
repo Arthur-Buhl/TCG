@@ -22,6 +22,9 @@ export type Card = {
   first_discovered_by: string | null;
 };
 
+/** Image de la bibliothèque admin (bucket privé) ; `url` est une URL signée à durée limitée. */
+export type AdminImage = { id: string; path: string; url: string };
+
 /** Une carte tirée dans un booster. `is_holo` = version holo débloquée par ce tirage (≠ `card.is_holo`, champ historique inutilisé). */
 export type Slot = { card: Card; is_new: boolean; is_holo: boolean };
 
