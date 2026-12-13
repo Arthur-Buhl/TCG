@@ -15,10 +15,12 @@ create table public.profiles (
 
 create table public.cards (
   id uuid primary key default gen_random_uuid(),
-  card_number int not null unique check (card_number between 1 and 3),
+  card_number int not null unique,
   name text not null,
   flavor_text text not null default '',
-  rarity text not null default 'legendary' check (rarity = 'legendary'),
+  rarity text not null default 'commun'
+    check (rarity in ('commun','rare','epique','legendaire','prismatique','unique')),
+  is_holo boolean not null default false,
   frame_style text not null default 'default',
   image_url text,
   first_discovered_by uuid references public.profiles(id) on delete set null,
@@ -42,25 +44,59 @@ create table public.pulls_log (
 );
 create index pulls_log_created_idx on public.pulls_log (created_at desc);
 
--- Inscription : vérifie le code d'invitation et crée le profil
-create function public.handle_new_user() returns trigger
-language plpgsql security definer set search_path = '' as $$
-begin
-  if coalesce(new.raw_user_meta_data->>'invite_code', '') is distinct from
-     (select value from public.app_secrets where key = 'invite_code') then
-    raise exception 'Code d''invitation invalide';
-  end if;
-  insert into public.profiles (id, username)
-  values (new.id, trim(new.raw_user_meta_data->>'username'));
-  return new;
-end $$;
-create trigger on_auth_user_created after insert on auth.users
-  for each row execute function public.handle_new_user();
-
 create function public.is_admin() returns boolean
 language sql stable security definer set search_path = '' as $$
   select coalesce((select is_admin from public.profiles where id = auth.uid()), false)
 $$;
+
+create table public.invitations (
+  code text primary key,
+  created_by uuid references public.profiles(id) on delete set null,
+  used_by uuid references public.profiles(id) on delete set null,
+  used_at timestamptz,
+  created_at timestamptz not null default now()
+);
+alter table public.invitations enable row level security;
+-- Lecture réservée à l'admin ; écriture uniquement via create_invite() et le trigger d'inscription.
+drop policy if exists "invitations: admin lecture" on public.invitations;
+create policy "invitations: admin lecture" on public.invitations for select to authenticated
+  using (public.is_admin());
+
+create or replace function public.create_invite() returns text
+language plpgsql security definer set search_path = '' as $$
+declare v_code text;
+begin
+  if not public.is_admin() then raise exception 'Réservé à l''admin'; end if;
+  -- 8 caractères sans ambiguïté (pas de 0/O/1/I)
+  v_code := upper(translate(substr(encode(extensions.gen_random_bytes(8), 'base64'), 1, 12), '+/=0O1Il', 'XYZABCDE'));
+  v_code := substr(v_code, 1, 8);
+  insert into public.invitations (code, created_by) values (v_code, auth.uid());
+  return v_code;
+end $$;
+revoke execute on function public.create_invite() from public, anon;
+grant  execute on function public.create_invite() to authenticated;
+
+
+-- Inscription : accepte une invitation non utilisée (consommée ici) ou le code maître app_secrets
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_code text := upper(trim(coalesce(new.raw_user_meta_data->>'invite_code', '')));
+  v_master text := (select value from public.app_secrets where key = 'invite_code');
+begin
+  insert into public.profiles (id, username)
+  values (new.id, trim(new.raw_user_meta_data->>'username'));
+
+  if v_code = upper(v_master) then
+    return new;
+  end if;
+  update public.invitations set used_by = new.id, used_at = now()
+    where code = v_code and used_by is null;
+  if not found then raise exception 'Code d''invitation invalide'; end if;
+  return new;
+end $$;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.handle_new_user();
 
 -- RLS : lecture pour les connectés ; écriture des cartes réservée à l'admin ;
 -- user_cards et pulls_log ne sont écrits que par open_pack()
@@ -74,6 +110,7 @@ create policy "cards: lecture"    on public.cards    for select to authenticated
 create policy "cards: admin insert" on public.cards for insert to authenticated with check (public.is_admin());
 create policy "cards: admin update" on public.cards for update to authenticated
   using (public.is_admin()) with check (public.is_admin());
+create policy "cards: admin delete" on public.cards for delete to authenticated using (public.is_admin());
 create policy "user_cards: les siennes" on public.user_cards for select to authenticated using (user_id = auth.uid());
 create policy "pulls_log: lecture" on public.pulls_log for select to authenticated using (true);
 
@@ -130,11 +167,12 @@ create policy "cards bucket: admin insert" on storage.objects for insert to auth
 create policy "cards bucket: admin update" on storage.objects for update to authenticated
   using (bucket_id = 'cards' and public.is_admin());
 
--- Données de démo
-insert into public.cards (card_number, name, flavor_text) values
- (1, 'Lucas, Seigneur du Kebab de 4h', 'Capable de commander un menu maxi-best-of les yeux fermés après 6h de soirée.'),
- (2, 'Thomas, l''Homme des 5 Minutes', 'Sa notion du temps défie la physique : 5 minutes chez lui équivalent à 45 minutes terrestres.'),
- (3, 'Maxime, PDG du Remboursement Demain', 'Aussi rare que son virement Lydia : 0,1% de chance d''apparition.');
+-- Droits d'accès API (les projets Supabase récents n'accordent plus rien automatiquement).
+-- Le RLS reste le vrai contrôle : ces GRANT ouvrent seulement la porte aux policies.
+grant usage on schema public to anon, authenticated;
+grant select on public.profiles, public.cards, public.user_cards, public.pulls_log, public.invitations to authenticated;
+grant insert, update, delete on public.cards to authenticated;
 
 -- APRÈS ta propre inscription :
 -- update public.profiles set is_admin = true where username = 'TON_PSEUDO';
+

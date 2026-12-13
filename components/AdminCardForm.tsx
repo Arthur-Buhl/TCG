@@ -4,16 +4,15 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { compressImage } from "@/lib/compressImage";
-import { cardNo, type Card } from "@/lib/types";
-import TradingCard from "./TradingCard";
+import { cardNo, RARITIES, RARITY_LABEL, type Card as CardT, type Rarity } from "@/lib/types";
+import Card from "./Card";
 
 const input = "w-full rounded-lg bg-zinc-900 border border-zinc-700 px-3 py-2 text-sm outline-none focus:border-amber-400";
 
-export default function AdminCardForm({ cardNumber, card }: { cardNumber: number; card?: Card }) {
+export default function AdminCardForm({ cardNumber, card, onDeleted }: { cardNumber: number; card?: CardT; onDeleted?: () => void }) {
   const router = useRouter();
   const [name, setName] = useState(card?.name ?? "");
-  const [flavor, setFlavor] = useState(card?.flavor_text ?? "");
-  const [frame, setFrame] = useState(card?.frame_style ?? "default");
+  const [rarity, setRarity] = useState<Rarity>(card?.rarity ?? "commun");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -23,6 +22,18 @@ export default function AdminCardForm({ cardNumber, card }: { cardNumber: number
     if (preview) URL.revokeObjectURL(preview);
     setFile(f);
     setPreview(f ? URL.createObjectURL(f) : null);
+  }
+
+  async function remove() {
+    if (!card) return;
+    if (!window.confirm(`Supprimer définitivement ${cardNo(cardNumber)} « ${card.name} » ?\nElle disparaîtra aussi des collections des joueurs.`)) return;
+    setSaving(true);
+    setStatus(null);
+    const { data, error } = await createClient().from("cards").delete().eq("id", card.id).select("id");
+    setSaving(false);
+    if (error || !data?.length) return setStatus(`Erreur : ${error?.message ?? "suppression refusée (droits admin ?)"}`);
+    onDeleted?.();
+    router.refresh();
   }
 
   async function save(e: React.FormEvent) {
@@ -46,7 +57,7 @@ export default function AdminCardForm({ cardNumber, card }: { cardNumber: number
       }
 
       const { error } = await supabase.from("cards").upsert(
-        { card_number: cardNumber, name: name.trim(), flavor_text: flavor.trim(), frame_style: frame.trim() || "default", rarity: "legendary", image_url },
+        { card_number: cardNumber, name: name.trim(), rarity, image_url },
         { onConflict: "card_number" },
       );
       if (error) throw error;
@@ -65,14 +76,13 @@ export default function AdminCardForm({ cardNumber, card }: { cardNumber: number
     <form onSubmit={save} className="grid gap-6 rounded-xl border border-zinc-800 p-4 sm:grid-cols-[1fr_220px]">
       <div className="space-y-3">
         <h2 className="font-mono text-lg font-semibold">{cardNo(cardNumber)}</h2>
-        <label className="block text-sm">Nom
+        <label className="block text-sm">Titre (1-2 lignes)
           <input value={name} onChange={(e) => setName(e.target.value)} required className={input} />
         </label>
-        <label className="block text-sm">Description
-          <textarea value={flavor} onChange={(e) => setFlavor(e.target.value)} rows={3} className={input} />
-        </label>
-        <label className="block text-sm">Style de cadre
-          <input value={frame} onChange={(e) => setFrame(e.target.value)} placeholder="default" className={input} />
+        <label className="block text-sm">Type de carte (cadre)
+          <select value={rarity} onChange={(e) => setRarity(e.target.value as Rarity)} className={input}>
+            {RARITIES.map((r) => <option key={r} value={r}>{RARITY_LABEL[r]}</option>)}
+          </select>
         </label>
         <label className="block text-sm">Photo
           <input type="file" accept="image/*" onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
@@ -80,15 +90,20 @@ export default function AdminCardForm({ cardNumber, card }: { cardNumber: number
         </label>
         <div className="flex items-center gap-3">
           <button disabled={saving} className="rounded-lg bg-amber-400 px-4 py-2 text-sm font-semibold text-zinc-950 disabled:opacity-50">
-            {saving ? "Enregistrement…" : "Enregistrer"}
+            {saving ? "Enregistrement…" : card ? "Enregistrer" : "Créer la carte"}
           </button>
+          {card && (
+            <button type="button" onClick={remove} disabled={saving}
+              className="rounded-lg border border-red-500/60 px-4 py-2 text-sm text-red-400 hover:bg-red-500/10 disabled:opacity-50">
+              Supprimer
+            </button>
+          )}
           {status && <span className="text-sm text-zinc-400">{status}</span>}
         </div>
       </div>
       <div>
         <p className="mb-2 text-xs text-zinc-500">Aperçu</p>
-        <TradingCard name={name || "Nom de la carte"} cardNumber={cardNumber} flavorText={flavor || "Description…"}
-          imageUrl={preview ?? card?.image_url} frameStyle={frame || "default"} />
+        <Card title={name || "Nom de la carte"} imageUrl={preview ?? card?.image_url} rarity={rarity} />
       </div>
     </form>
   );

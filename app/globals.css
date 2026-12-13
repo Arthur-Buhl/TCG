@@ -6,21 +6,6 @@ body {
   font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
 
-/* ---------- TradingCard : structure (ne pas toucher) ---------- */
-.tc-card { container-type: inline-size; }
-
-/* ---------- TradingCard : habillages de cadre ----------
-   Un style = une classe .frame-<nom> qui habille .tc-card, .tc-header et .tc-footer.
-   Ne jamais cibler .tc-photo depuis un frame. Pour en ajouter un : copier .frame-default,
-   renommer, puis choisir le nom dans /admin (champ frame_style). */
-.frame-default {
-  border: 1px solid #3f3f46;
-  border-radius: 0.75rem;
-  background: #18181b;
-}
-.frame-default .tc-header { border-bottom: 1px solid #27272a; }
-.frame-default .tc-footer { border-top: 1px solid #27272a; background: #111113; }
-
 /* ---------- Animations d'ouverture ---------- */
 .flip { perspective: 1000px; }
 .flip-inner { position: relative; transition: transform 0.6s; transform-style: preserve-3d; }

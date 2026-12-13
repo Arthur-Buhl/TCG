@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import AdminCardForm from "@/components/AdminCardForm";
+import AdminCards from "@/components/AdminCards";
+import InviteManager, { type Invite } from "@/components/InviteManager";
 import { requireProfile } from "@/lib/supabase/server";
 import type { Card } from "@/lib/types";
 
@@ -9,15 +10,24 @@ export default async function AdminPage() {
 
   const { data } = await supabase.from("cards").select("*").order("card_number");
   const cards = (data ?? []) as Card[];
+  const nextNumber = Math.max(0, ...cards.map((c) => c.card_number)) + 1;
+
+  const { data: inv } = await supabase
+    .from("invitations")
+    .select("code, used_by, used_at, created_at, user:profiles!invitations_used_by_fkey(username)")
+    .order("created_at", { ascending: false });
+  const invites: Invite[] = (inv ?? []).map((i) => {
+    const u = i.user as { username: string } | { username: string }[] | null;
+    return { code: i.code, used_by: i.used_by, used_at: i.used_at, created_at: i.created_at,
+      username: Array.isArray(u) ? (u[0]?.username ?? null) : (u?.username ?? null) };
+  });
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8">
-      <h1 className="mb-6 text-2xl font-bold">Admin — les 3 Légendaires</h1>
-      <div className="space-y-10">
-        {[1, 2, 3].map((n) => (
-          <AdminCardForm key={n} cardNumber={n} card={cards.find((c) => c.card_number === n)} />
-        ))}
-      </div>
+      <h1 className="mb-6 text-2xl font-bold">Admin</h1>
+      <InviteManager invites={invites} />
+      <h2 className="mb-4 text-lg font-semibold">Cartes</h2>
+      <AdminCards cards={cards} nextNumber={nextNumber} />
     </main>
   );
 }

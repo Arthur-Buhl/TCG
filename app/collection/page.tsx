@@ -1,8 +1,8 @@
-import TradingCard from "@/components/TradingCard";
+import Card from "@/components/Card";
 import { requireProfile } from "@/lib/supabase/server";
-import { cardNo, type Card } from "@/lib/types";
+import { cardNo, RARITY_LABEL, type Card as CardT } from "@/lib/types";
 
-type CardRow = Card & { discoverer: { username: string } | null };
+type CardRow = CardT & { discoverer: { username: string } | null };
 type FeedRow = { id: number; created_at: string; profiles: { username: string } | null; cards: { card_number: number; name: string } | null };
 
 export default async function CollectionPage() {
@@ -16,37 +16,46 @@ export default async function CollectionPage() {
   ]);
 
   const qty = new Map((owned ?? []).map((o) => [o.card_id as string, o.quantity as number]));
-  const byNumber = new Map(((cards ?? []) as CardRow[]).map((c) => [c.card_number, c]));
-  const count = [1, 2, 3].filter((n) => qty.has(byNumber.get(n)?.id ?? "")).length;
-  const pct = Math.round((count / 3) * 100);
+  const all = (cards ?? []) as CardRow[];
+  const total = all.length;
+  const count = all.filter((c) => qty.has(c.id)).length;
+  const pct = total ? Math.round((count / total) * 100) : 0;
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-2xl font-bold">Cartodex</h1>
-        {count === 3 && (
+        {total > 0 && count === total && (
           <span className="rounded-full bg-amber-400 px-3 py-1 text-sm font-bold text-zinc-950">Collection complète ★</span>
         )}
       </div>
 
       <div className="mb-8">
         <div className="mb-1 flex justify-between text-sm text-zinc-400">
-          <span>{count} / 3</span><span>{pct}%</span>
+          <span>{count} / {total}</span><span>{pct}%</span>
         </div>
-        <div className="h-2 overflow-hidden rounded-full bg-zinc-800" role="progressbar" aria-valuenow={count} aria-valuemin={0} aria-valuemax={3}>
+        <div className="h-2 overflow-hidden rounded-full bg-zinc-800" role="progressbar" aria-valuenow={count} aria-valuemin={0} aria-valuemax={total}>
           <div className="h-full bg-amber-400 transition-all" style={{ width: `${pct}%` }} />
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-        {[1, 2, 3].map((n) => {
-          const c = byNumber.get(n);
-          const q = c ? qty.get(c.id) : undefined;
-          return q && c ? (
-            <TradingCard key={n} name={c.name} cardNumber={n} flavorText={c.flavor_text} imageUrl={c.image_url}
-              frameStyle={c.frame_style} quantity={q} firstDropBy={c.discoverer?.username} />
+      <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4">
+        {all.map((c) => {
+          const n = c.card_number;
+          const q = qty.get(c.id);
+          return q ? (
+            <div key={n}>
+              <Card title={c.name} imageUrl={c.image_url} rarity={c.rarity} isHolo={c.is_holo} />
+              <div className="mt-2 space-y-1 text-sm">
+                <p className="flex justify-between text-zinc-400">
+                  <span className="font-mono">{cardNo(n)} · {RARITY_LABEL[c.rarity]}</span>
+                  {q > 1 && <span className="font-bold text-amber-400">x{q}</span>}
+                </p>
+                {c.discoverer?.username && <p className="text-xs text-zinc-500">First Drop : {c.discoverer.username}</p>}
+              </div>
+            </div>
           ) : (
-            <div key={n} className="flex aspect-[2.5/3.5] w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-700 bg-zinc-900/40 text-zinc-500">
+            <div key={n} className="flex aspect-[3/4] w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-700 bg-zinc-900/40 text-zinc-500">
               <span className="text-6xl font-bold">?</span>
               <span className="font-mono">{cardNo(n)}</span>
               <span className="text-xs">0.1%</span>

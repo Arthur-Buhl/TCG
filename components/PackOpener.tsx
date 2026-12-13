@@ -7,7 +7,7 @@ import type { PackResult, Slot } from "@/lib/types";
 import CardBack from "./CardBack";
 import Countdown from "./Countdown";
 import EmptyShardCard from "./EmptyShardCard";
-import TradingCard from "./TradingCard";
+import Card from "./Card";
 
 const TEAR_RATIO = 0.7;
 
@@ -92,8 +92,7 @@ export default function PackOpener({ initialNextAt }: { initialNextAt: number })
                 <div className="flip-face"><CardBack glow={s.legendary} /></div>
                 <div className="flip-face flip-back">
                   {s.legendary ? (
-                    <TradingCard name={s.card.name} cardNumber={s.card.card_number} flavorText={s.card.flavor_text}
-                      imageUrl={s.card.image_url} frameStyle={s.card.frame_style} />
+                    <Card title={s.card.name} imageUrl={s.card.image_url} rarity={s.card.rarity} isHolo={s.card.is_holo} />
                   ) : <EmptyShardCard />}
                 </div>
               </div>

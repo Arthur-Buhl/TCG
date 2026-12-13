@@ -1,9 +1,22 @@
+export const RARITIES = ["commun", "rare", "epique", "legendaire", "prismatique", "unique"] as const;
+export type Rarity = (typeof RARITIES)[number];
+
+export const RARITY_LABEL: Record<Rarity, string> = {
+  commun: "Commun",
+  rare: "Rare",
+  epique: "Épique",
+  legendaire: "Légendaire",
+  prismatique: "Prismatique",
+  unique: "Unique 1/1",
+};
+
 export type Card = {
   id: string;
   card_number: number;
   name: string;
   flavor_text: string;
-  rarity: "legendary";
+  rarity: Rarity;
+  is_holo: boolean;
   frame_style: string;
   image_url: string | null;
   first_discovered_by: string | null;

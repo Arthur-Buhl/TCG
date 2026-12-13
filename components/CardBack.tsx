@@ -1,7 +1,7 @@
 export default function CardBack({ glow = false }: { glow?: boolean }) {
   return (
     <div
-      className={`flex aspect-[2.5/3.5] w-full items-center justify-center rounded-xl border bg-[repeating-linear-gradient(45deg,#18181b_0_8px,#27272a_8px_16px)] ${
+      className={`flex aspect-[3/4] w-full items-center justify-center rounded-xl border bg-[repeating-linear-gradient(45deg,#18181b_0_8px,#27272a_8px_16px)] ${
         glow ? "animate-pulse border-amber-400 shadow-[0_0_30px_8px_rgba(251,191,36,0.6)]" : "border-zinc-700"
       }`}
     >
