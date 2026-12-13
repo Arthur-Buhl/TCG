@@ -13,13 +13,13 @@ export default async function AdminPage() {
   const nextNumber = Math.max(0, ...cards.map((c) => c.card_number)) + 1;
 
   // Bibliothèque privée : URL signées (1 h), générées côté serveur pour l'admin uniquement.
-  const { data: imgRows } = await supabase.from("admin_images").select("id, path").order("created_at", { ascending: false });
+  const { data: imgRows } = await supabase.from("admin_images").select("id, path, done").order("created_at", { ascending: false });
   const { data: signed } = imgRows?.length
     ? await supabase.storage.from("admin-images").createSignedUrls(imgRows.map((r) => r.path), 3600)
     : { data: [] };
   const images: AdminImage[] = (imgRows ?? []).flatMap((r, k) => {
     const url = signed?.[k]?.signedUrl;
-    return url ? [{ id: r.id, path: r.path, url }] : [];
+    return url ? [{ id: r.id, path: r.path, url, done: r.done }] : [];
   });
 
   const { data: inv } = await supabase

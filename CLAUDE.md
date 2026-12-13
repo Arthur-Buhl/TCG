@@ -31,6 +31,7 @@ Déployé sur Vercel (`main` → production). Variables : `NEXT_PUBLIC_SUPABASE_
 5. `open_pack_v2.sql` : tirage des boosters v2 + colonnes holo. C'est la SEULE version de `open_pack()` à garder : ne jamais ré-exécuter une ancienne, le front attend `{slots:[{card,is_new,is_holo}], next_at}`.
 
 6. `admin_images.sql` : bibliothèque d'images admin (table `admin_images` + bucket PRIVÉ `admin-images`, tout en `is_admin()`).
+7. `admin_images_done.sql` : case « Déjà fait » sur les images de la bibliothèque (partagée entre admins).
 
 Après ta propre inscription : `update public.profiles set is_admin = true where username = 'TON_PSEUDO';`
 

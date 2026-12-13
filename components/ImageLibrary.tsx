@@ -20,7 +20,7 @@ export async function uploadToLibrary(file: File): Promise<AdminImage> {
   }
   const signed = await supabase.storage.from("admin-images").createSignedUrl(path, 3600);
   if (signed.error) throw signed.error;
-  return { id: data.id, path, url: signed.data.signedUrl };
+  return { id: data.id, path, url: signed.data.signedUrl, done: false };
 }
 
 /** Grille de miniatures cliquables (sélection pour une carte). */
@@ -30,9 +30,10 @@ export function ImageGrid({ images, onPick, selectedId }: { images: AdminImage[]
     <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
       {images.map((i) => (
         <button key={i.id} type="button" onClick={() => onPick(i)}
-          className={`aspect-square overflow-hidden rounded-md border-2 ${selectedId === i.id ? "border-amber-400" : "border-transparent hover:border-zinc-600"}`}>
+          className={`relative aspect-square overflow-hidden rounded-md border-2 ${selectedId === i.id ? "border-amber-400" : "border-transparent hover:border-zinc-600"}`}>
           {/* eslint-disable-next-line @next/next/no-img-element -- URL signée du bucket privé */}
-          <img src={i.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+          <img src={i.url} alt="" loading="lazy" className={`h-full w-full object-cover ${i.done ? "opacity-40" : ""}`} />
+          {i.done && <span className="absolute left-1 top-1 rounded bg-emerald-500 px-1 text-[10px] font-semibold text-zinc-950">Fait</span>}
         </button>
       ))}
     </div>
@@ -66,6 +67,12 @@ export default function ImageLibrary({ images }: { images: AdminImage[] }) {
     }
   }
 
+  async function toggleDone(i: AdminImage, done: boolean) {
+    const { data, error } = await createClient().from("admin_images").update({ done }).eq("id", i.id).select("id");
+    if (error || !data?.length) return setStatus(`Erreur : ${error?.message ?? "modification refusée"} (as-tu exécuté admin_images_done.sql ?)`);
+    router.refresh();
+  }
+
   async function remove(i: AdminImage) {
     if (!window.confirm("Supprimer cette image de la bibliothèque ?\n(Les cartes déjà créées avec ne changent pas.)")) return;
     const supabase = createClient();
@@ -90,7 +97,11 @@ export default function ImageLibrary({ images }: { images: AdminImage[] }) {
           {images.map((i) => (
             <div key={i.id} className="group relative aspect-square overflow-hidden rounded-md bg-zinc-900">
               {/* eslint-disable-next-line @next/next/no-img-element -- URL signée du bucket privé */}
-              <img src={i.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+              <img src={i.url} alt="" loading="lazy" className={`h-full w-full object-cover ${i.done ? "opacity-40" : ""}`} />
+              <label className="absolute bottom-1 left-1 flex cursor-pointer items-center gap-1 rounded bg-black/70 px-1.5 py-0.5 text-xs text-zinc-100">
+                <input type="checkbox" checked={i.done} onChange={(e) => toggleDone(i, e.target.checked)} className="accent-emerald-500" />
+                Déjà fait
+              </label>
               <button type="button" onClick={() => remove(i)} aria-label="Supprimer l'image"
                 className="absolute right-1 top-1 rounded bg-black/70 px-1.5 py-0.5 text-xs text-red-400 opacity-0 group-hover:opacity-100 focus:opacity-100">
                 ✕
