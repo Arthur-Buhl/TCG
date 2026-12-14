@@ -64,6 +64,121 @@ h1, h2 {
    Cartodex — Architecture 3D, Faux Relief, VFX par rareté & Bordure Holo
    ========================================================================== */
 
+.card-wrapper[data-rarity="commun"] {
+  --z-frame: 9px;
+  --s-frame: 0.991;
+  --z-title: 11px;
+  --s-title: 0.988;
+  --z-holo: 13px;
+  --s-holo: 0.986;
+  --z-vfx-front: 14px;
+  --s-vfx-front: 0.985;
+  --photo-shadow-blur: 10px;
+  --photo-shadow-alpha: 0.55;
+  --frame-sheen-opacity: 0.14;
+  --sheen-rgb: 226, 232, 240;
+}
+
+.card-wrapper[data-rarity="rare"] {
+  --z-frame: 12px;
+  --s-frame: 0.987;
+  --z-title: 15px;
+  --s-title: 0.984;
+  --z-holo: 17px;
+  --s-holo: 0.982;
+  --z-vfx-front: 18px;
+  --s-vfx-front: 0.981;
+  --photo-shadow-blur: 13px;
+  --photo-shadow-alpha: 0.62;
+  --frame-sheen-opacity: 0.24;
+  --sheen-rgb: 147, 197, 253;
+}
+
+.card-wrapper[data-rarity="epique"] {
+  --z-photo: 0px;
+  --s-photo: 1.06;
+  --z-frame: 9px;
+  --s-frame: 0.991;
+  --z-title: 11px;
+  --s-title: 0.988;
+  --z-holo: 15px;
+  --s-holo: 0.984;
+  --z-vfx-front: 16px;
+  --s-vfx-front: 0.983;
+  --photo-shadow-blur: 14px;
+  --photo-shadow-alpha: 0.62;
+  --z-ornaments: 11.5px;
+  --s-ornaments: 0.988;
+  --f-ornaments: none;
+  --z-crest: 13.5px;
+  --s-crest: 0.986;
+  --frame-sheen-opacity: 0.22;
+  --ornament-sheen-opacity: 0.55;
+  --sheen-rgb: 216, 180, 254;
+}
+
+.card-wrapper[data-rarity="legendaire"] {
+  --z-photo: 0px;
+  --s-photo: 1.07;
+  --z-frame: 10px;
+  --s-frame: 0.989;
+  --z-title: 12px;
+  --s-title: 0.987;
+  --z-holo: 18px;
+  --s-holo: 0.981;
+  --z-vfx-front: 19px;
+  --s-vfx-front: 0.98;
+  --photo-shadow-blur: 16px;
+  --photo-shadow-alpha: 0.68;
+  --z-ornaments: 13px;
+  --s-ornaments: 0.986;
+  --f-ornaments: none;
+  --z-crest: 16px;
+  --s-crest: 0.983;
+  --frame-sheen-opacity: 0.25;
+  --ornament-sheen-opacity: 0.65;
+  --sheen-rgb: 254, 240, 138;
+  --frame-filter: saturate(1.32) contrast(1.06) brightness(1.04);
+}
+
+.card-wrapper[data-rarity="prismatique"] {
+  --z-photo: 1.5px;
+  --s-photo: 0.998;
+  --z-frame: 6px;
+  --s-frame: 0.994;
+  --z-title: 8px;
+  --s-title: 0.992;
+  --z-holo: 15px;
+  --s-holo: 0.984;
+  --z-vfx-front: 10px;
+  --s-vfx-front: 0.989;
+  --photo-shadow-blur: 14px;
+  --photo-shadow-alpha: 0.65;
+  --z-ornaments: 9.5px;
+  --s-ornaments: 0.99;
+  --f-ornaments: none;
+  --z-crest: 13px;
+  --s-crest: 0.986;
+  --frame-sheen-opacity: 0.14;
+  --ornament-sheen-opacity: 0.72;
+  --sheen-rgb: 255, 255, 255;
+  --frame-filter: contrast(1.06) brightness(1.04);
+}
+
+.card-wrapper[data-rarity="unique"] {
+  --z-frame: 20px;
+  --z-ornaments: 32px;
+  --z-title: 27px;
+  --z-holo: 35px;
+  --z-vfx-front: 36px;
+  --photo-shadow-blur: 26px;
+  --photo-shadow-alpha: 0.82;
+  --ornament-shadow-scale: 8px;
+  --frame-sheen-opacity: 0.34;
+  --ornament-sheen-opacity: 0.82;
+  --sheen-rgb: 254, 243, 199;
+}
+
 .card-wrapper[data-interactive="true"] {
   perspective: 950px;
 }
@@ -80,41 +195,115 @@ h1, h2 {
 }
 
 .card-wrapper[data-interactive="true"] .card-thickness-layer {
-  left: 5.5%;
-  top: 4.2%;
-  width: 89%;
-  height: 91.6%;
+  left: 6.5%;
+  top: 5%;
+  width: 87%;
+  height: 90%;
   border-radius: 4.5% / 3.4%;
-  box-shadow: 0 18px 36px -12px rgba(0, 0, 0, 0.78);
-  transform: translateZ(-2px);
+  box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.55);
+  transform: translateZ(-1px);
+}
+
+.card-wrapper[data-interactive="true"][data-rarity="epique"] .card-thickness-layer,
+.card-wrapper[data-interactive="true"][data-rarity="legendaire"] .card-thickness-layer,
+.card-wrapper[data-interactive="true"][data-rarity="prismatique"] .card-thickness-layer {
+  display: none;
 }
 
 .card-wrapper[data-interactive="true"] .card-photo-layer {
-  transform: translateZ(0px) scale(1.025);
+  transform: translateZ(var(--z-photo, 0px)) scale(var(--s-photo, 1.07));
+}
+
+.card-wrapper[data-interactive="false"] .card-photo-shadow {
+  box-shadow: inset 0 2px calc(var(--photo-shadow-blur, 10px) * 0.65) rgba(0, 0, 0, var(--photo-shadow-alpha, 0.55));
+}
+
+.card-wrapper[data-interactive="true"] .card-photo-shadow {
+  box-shadow:
+    inset calc(var(--tx, 0) * -6px) calc(var(--ty, 0) * -6px + 2px) 10px rgba(0, 0, 0, 0.62),
+    inset 0 0 7px rgba(0, 0, 0, 0.36);
+}
+
+.card-wrapper[data-rarity="legendaire"] .card-frame-layer,
+.card-wrapper[data-rarity="prismatique"] .card-frame-layer {
+  filter: var(--frame-filter);
 }
 
 .card-wrapper[data-interactive="true"] .card-frame-layer {
-  transform: translateZ(3px);
+  transform: translateZ(var(--z-frame, 6px)) scale(var(--s-frame, 1));
+  filter: var(--frame-filter, none);
+}
+
+.card-wrapper[data-interactive="true"] .card-frame-sheen {
+  transform: translateZ(calc(var(--z-frame, 6px) + 0.5px)) scale(var(--s-frame, 1));
+  opacity: var(--frame-sheen-opacity, 0.2);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  background:
+    radial-gradient(circle at var(--mx, 50%) var(--my, 50%), rgba(var(--sheen-rgb, 255, 255, 255), 0.52), transparent 44%),
+    linear-gradient(
+      var(--holo-angle, 125deg),
+      transparent 22%,
+      rgba(var(--sheen-rgb, 255, 255, 255), 0.14) 42%,
+      rgba(255, 255, 255, 0.45) 50%,
+      rgba(var(--sheen-rgb, 255, 255, 255), 0.14) 58%,
+      transparent 78%
+    );
+}
+
+.card-wrapper[data-interactive="true"] .card-ornaments-layer {
+  transform: translateZ(var(--z-ornaments, 18px)) scale(var(--s-ornaments, 1));
+  filter: var(--f-ornaments, brightness(1.08) contrast(1.08));
+}
+
+.card-wrapper[data-interactive="true"] .card-ornaments-crest {
+  transform: translateZ(var(--z-crest, 11px)) scale(var(--s-crest, 1));
+}
+
+.card-wrapper[data-interactive="true"] .card-ornaments-sheen {
+  transform: translateZ(calc(var(--z-ornaments, 18px) + 0.5px)) scale(var(--s-ornaments, 1));
+  opacity: var(--ornament-sheen-opacity, 0.65);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  background:
+    radial-gradient(circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.78), rgba(var(--sheen-rgb, 255, 255, 255), 0.28) 26%, transparent 52%),
+    linear-gradient(
+      var(--holo-angle, 125deg),
+      transparent 28%,
+      rgba(var(--sheen-rgb, 255, 255, 255), 0.26) 45%,
+      rgba(255, 255, 255, 0.78) 50%,
+      rgba(var(--sheen-rgb, 255, 255, 255), 0.26) 55%,
+      transparent 72%
+    );
+}
+
+.card-wrapper[data-interactive="true"][data-rarity="prismatique"] .card-ornaments-sheen {
+  background:
+    radial-gradient(circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.85), rgba(125, 211, 252, 0.35) 26%, transparent 54%),
+    linear-gradient(
+      var(--holo-angle, 125deg),
+      transparent 22%,
+      rgba(56, 189, 248, 0.42) 40%,
+      rgba(255, 255, 255, 0.85) 50%,
+      rgba(217, 70, 239, 0.42) 60%,
+      transparent 78%
+    );
 }
 
 .card-wrapper[data-interactive="true"] .card-title-layer {
-  transform: translateZ(5px);
+  transform: translateZ(var(--z-title, 8px)) scale(var(--s-title, 1));
 }
 
 .card-wrapper[data-interactive="true"] .card-holo-overlay {
-  transform: translateZ(6px);
-}
-
-.card-wrapper[data-rarity="legendaire"] .card-frame-layer {
-  filter: saturate(1.32) contrast(1.06) brightness(1.04);
-}
-
-.card-wrapper[data-rarity="prismatique"] .card-frame-layer {
-  filter: contrast(1.06) brightness(1.04);
+  transform: translateZ(var(--z-holo, 10px)) scale(var(--s-holo, 1));
 }
 
 .card-wrapper[data-interactive="true"] .card-vfx-front {
-  transform: translateZ(7px);
+  transform: translateZ(var(--z-vfx-front, 11px)) scale(var(--s-vfx-front, 1));
 }
 
 /* --------------------------------------------------------------------------
@@ -416,11 +605,11 @@ h1, h2 {
 }
 
 .card-vfx-plasma-flow {
-  animation: card-plasma-flow 5.2s linear infinite;
+  animation: card-plasma-flow 3.8s linear infinite;
 }
 
 .card-vfx-plasma-flow-rev {
-  animation: card-plasma-flow-rev 7.1s linear infinite;
+  animation: card-plasma-flow-rev 5.2s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

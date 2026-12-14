@@ -40,10 +40,14 @@ export default function InteractiveCard({ card, holo, tilt = true, className = "
       const el = hostRef.current;
       if (!el) return;
 
+      const tx = active ? (nx - 0.5) * 2 : 0;
+      const ty = active ? (ny - 0.5) * 2 : 0;
       const rx = active ? (0.5 - ny) * (MAX_TILT_DEG * 2) : 0;
       const ry = active ? (nx - 0.5) * (MAX_TILT_DEG * 2) : 0;
       const angle = 115 + (nx - 0.5) * 90 + (ny - 0.5) * 45;
 
+      el.style.setProperty("--tx", tx.toFixed(3));
+      el.style.setProperty("--ty", ty.toFixed(3));
       el.style.setProperty("--mx", `${(nx * 100).toFixed(2)}%`);
       el.style.setProperty("--my", `${(ny * 100).toFixed(2)}%`);
       el.style.setProperty("--rx", `${rx.toFixed(2)}deg`);

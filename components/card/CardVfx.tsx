@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { useId, type CSSProperties } from "react";
 import type { Rarity } from "@/lib/types";
 
 type Particle = {
@@ -51,16 +51,16 @@ const LEGENDARY_DUST: Particle[] = [
 ];
 
 const PRISMATIC_SPARKS: Particle[] = [
-  { x: "20%", y: "-2%", size: 1.5, delay: "0.2s", dur: "3.2s", color: "#f0f9ff" },
-  { x: "78%", y: "-3%", size: 1.5, delay: "1.0s", dur: "3.0s", color: "#c084fc" },
-  { x: "-2%", y: "18%", size: 1.5, delay: "0.4s", dur: "3.1s", color: "#7dd3fc" },
-  { x: "-3%", y: "42%", size: 1.5, delay: "1.3s", dur: "2.9s", color: "#c084fc" },
-  { x: "-3%", y: "66%", size: 1.5, delay: "0.7s", dur: "3.3s", color: "#f0f9ff" },
-  { x: "-1%", y: "88%", size: 2, delay: "0.3s", dur: "2.7s", color: "#e879f9" },
-  { x: "102%", y: "22%", size: 2, delay: "0.8s", dur: "3.0s", color: "#7dd3fc" },
+  { x: "20%", y: "-3%", size: 1.5, delay: "0.2s", dur: "3.2s", color: "#f0f9ff" },
+  { x: "78%", y: "-4%", size: 1.5, delay: "1.0s", dur: "3.0s", color: "#7dd3fc" },
+  { x: "-4%", y: "18%", size: 1.5, delay: "0.4s", dur: "3.1s", color: "#7dd3fc" },
+  { x: "-3%", y: "44%", size: 1.5, delay: "1.3s", dur: "2.9s", color: "#c084fc" },
+  { x: "-4%", y: "68%", size: 1.5, delay: "0.7s", dur: "3.3s", color: "#f0f9ff" },
+  { x: "-2%", y: "88%", size: 2, delay: "0.3s", dur: "2.7s", color: "#e879f9" },
+  { x: "104%", y: "22%", size: 2, delay: "0.8s", dur: "3.0s", color: "#7dd3fc" },
   { x: "103%", y: "48%", size: 1.5, delay: "1.5s", dur: "3.2s", color: "#c084fc" },
-  { x: "102%", y: "74%", size: 1.5, delay: "1.2s", dur: "3.1s", color: "#38bdf8" },
-  { x: "26%", y: "100%", size: 1.5, delay: "1.1s", dur: "3.1s", color: "#7dd3fc" },
+  { x: "104%", y: "74%", size: 1.5, delay: "1.2s", dur: "3.1s", color: "#38bdf8" },
+  { x: "26%", y: "101%", size: 1.5, delay: "1.1s", dur: "3.1s", color: "#7dd3fc" },
 ];
 
 function StarGlint({
@@ -172,14 +172,16 @@ function ParticleDots({ items }: { items: Particle[] }) {
  * Uniquement rendu en mode interactif (inspection & ouverture de booster).
  */
 export function CardVfxBack({ rarity }: { rarity: Rarity }) {
+  const uid = useId();
   if (rarity === "commun" || rarity === "rare") return null;
 
   if (rarity === "epique") {
     return (
       <>
         <div
-          className="absolute left-[5.5%] top-[4.2%] h-[91.6%] w-[89%] rounded-[4.5%/3.4%] opacity-85"
+          className="absolute left-[6.5%] top-[5%] h-[90%] w-[87%] rounded-[5%/3.8%] opacity-85 blur-[4px]"
           style={{
+            background: "rgba(168,85,247,0.26)",
             boxShadow: "0 0 22px 4px rgba(168,85,247,0.45), 0 0 42px 8px rgba(126,34,206,0.22)",
           }}
         />
@@ -193,8 +195,9 @@ export function CardVfxBack({ rarity }: { rarity: Rarity }) {
       <>
         {/* Halo doré chaud collé au cadre */}
         <div
-          className="card-vfx-pulse absolute left-[5.5%] top-[4.2%] h-[91.6%] w-[89%] rounded-[4.5%/3.4%]"
+          className="card-vfx-pulse absolute left-[6.5%] top-[5%] h-[90%] w-[87%] rounded-[5%/3.8%] blur-[4px]"
           style={{
+            background: "rgba(251,191,36,0.34)",
             boxShadow: "0 0 22px 4px rgba(251,191,36,0.52), 0 0 52px 12px rgba(217,119,6,0.3)",
           }}
         />
@@ -203,7 +206,7 @@ export function CardVfxBack({ rarity }: { rarity: Rarity }) {
           className="card-vfx-breathe pointer-events-none absolute -inset-[34%]"
           style={{
             background:
-              "conic-gradient(from -10deg at 50% 50%, rgba(245,158,11,0.12) 0deg, rgba(254,240,138,0.58) 10deg, rgba(245,158,11,0.12) 20deg, transparent 28deg, transparent 48deg, rgba(245,158,11,0.08) 52deg, rgba(253,224,71,0.36) 56deg, rgba(245,158,11,0.08) 60deg, transparent 66deg, transparent 88deg, rgba(245,158,11,0.12) 92deg, rgba(254,240,138,0.54) 100deg, rgba(245,158,11,0.12) 108deg, transparent 116deg, transparent 136deg, rgba(245,158,11,0.08) 140deg, rgba(253,224,71,0.34) 144deg, rgba(245,158,11,0.08) 148deg, transparent 154deg, transparent 178deg, rgba(245,158,11,0.12) 182deg, rgba(254,240,138,0.58) 190deg, rgba(245,158,11,0.12) 198deg, transparent 206deg, transparent 228deg, rgba(245,158,11,0.08) 232deg, rgba(253,224,71,0.36) 236deg, rgba(245,158,11,0.08) 240deg, transparent 246deg, transparent 268deg, rgba(245,158,11,0.12) 272deg, rgba(254,240,138,0.54) 280deg, rgba(245,158,11,0.12) 288deg, transparent 296deg, transparent 316deg, rgba(245,158,11,0.08) 320deg, rgba(253,224,71,0.34) 324deg, rgba(245,158,11,0.08) 328deg, transparent 334deg, transparent 360deg)",
+              "conic-gradient(from -16deg at 50% 50%, transparent 0deg, rgba(245,158,11,0.12) 6deg, rgba(254,240,138,0.58) 16deg, rgba(245,158,11,0.12) 26deg, transparent 34deg, transparent 54deg, rgba(245,158,11,0.08) 58deg, rgba(253,224,71,0.36) 62deg, rgba(245,158,11,0.08) 66deg, transparent 72deg, transparent 94deg, rgba(245,158,11,0.12) 98deg, rgba(254,240,138,0.54) 106deg, rgba(245,158,11,0.12) 114deg, transparent 122deg, transparent 142deg, rgba(245,158,11,0.08) 146deg, rgba(253,224,71,0.34) 150deg, rgba(245,158,11,0.08) 154deg, transparent 160deg, transparent 184deg, rgba(245,158,11,0.12) 188deg, rgba(254,240,138,0.58) 196deg, rgba(245,158,11,0.12) 204deg, transparent 212deg, transparent 234deg, rgba(245,158,11,0.08) 238deg, rgba(253,224,71,0.36) 242deg, rgba(245,158,11,0.08) 246deg, transparent 252deg, transparent 274deg, rgba(245,158,11,0.12) 278deg, rgba(254,240,138,0.54) 286deg, rgba(245,158,11,0.12) 294deg, transparent 302deg, transparent 322deg, rgba(245,158,11,0.08) 326deg, rgba(253,224,71,0.34) 330deg, rgba(245,158,11,0.08) 334deg, transparent 340deg, transparent 360deg)",
             maskImage: "radial-gradient(ellipse closest-side, black 32%, rgba(0,0,0,0.45) 62%, transparent 98%)",
             WebkitMaskImage: "radial-gradient(ellipse closest-side, black 32%, rgba(0,0,0,0.45) 62%, transparent 98%)",
           }}
@@ -226,13 +229,35 @@ export function CardVfxBack({ rarity }: { rarity: Rarity }) {
   if (rarity === "prismatique") {
     return (
       <>
-        <div
-          className="absolute left-[5.5%] top-[4.2%] h-[91.6%] w-[89%] rounded-[4.5%/3.4%]"
-          style={{
-            boxShadow:
-              "0 0 18px 3px rgba(56,189,248,0.55), -6px -4px 36px 8px rgba(56,189,248,0.28), 6px 4px 44px 10px rgba(168,85,247,0.34)",
-          }}
-        />
+        {/* Galaxie asymétrique et organique, masquée à l'intérieur des bordures pour garder le gris/noir pur */}
+        <svg
+          viewBox="-35 -46.67 170 226.67"
+          className="card-vfx-aurora pointer-events-none absolute -inset-[35%] h-[170%] w-[170%]"
+          aria-hidden="true"
+        >
+          <defs>
+            <filter id={`${uid}-nebula`} x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="4.5" />
+            </filter>
+            <filter id={`${uid}-mask`} x="-10%" y="-10%" width="120%" height="120%">
+              <feGaussianBlur stdDeviation="2.2" />
+            </filter>
+            <mask id={`${uid}-outer`}>
+              <rect x="-35" y="-47" width="170" height="227" fill="#ffffff" />
+              <rect x="6.5" y="5.8" width="87" height="116.5" rx="4.5" fill="#000000" filter={`url(#${uid}-mask)`} />
+            </mask>
+          </defs>
+          <g mask={`url(#${uid}-outer)`} filter={`url(#${uid}-nebula)`}>
+            {/* Halos galactiques resserrés près des coins et des pointes d'étoiles */}
+            <ellipse cx="86" cy="7" rx="18" ry="8" transform="rotate(-18 86 7)" fill="rgba(56,189,248,0.34)" />
+            <ellipse cx="14" cy="9" rx="16" ry="7" transform="rotate(16 14 9)" fill="rgba(56,189,248,0.28)" />
+            <ellipse cx="4" cy="64" rx="8" ry="18" fill="rgba(168,85,247,0.28)" />
+            <ellipse cx="96" cy="64" rx="8" ry="18" fill="rgba(56,189,248,0.28)" />
+            <ellipse cx="14" cy="121" rx="18" ry="8" transform="rotate(-14 14 121)" fill="rgba(217,70,239,0.32)" />
+            <ellipse cx="86" cy="121" rx="18" ry="8" transform="rotate(14 86 121)" fill="rgba(139,92,246,0.32)" />
+            <ellipse cx="50" cy="126" rx="16" ry="7" fill="rgba(56,189,248,0.26)" />
+          </g>
+        </svg>
         <ParticleDots items={PRISMATIC_SPARKS} />
       </>
     );
@@ -300,7 +325,7 @@ export function CardVfxFront({ rarity }: { rarity: Rarity }) {
           alt=""
           draggable={false}
           className="pointer-events-none absolute max-w-none select-none opacity-85"
-          style={{ ...posStyle, filter: "saturate(1.18) brightness(1.08)" }}
+          style={{ ...posStyle, filter: "saturate(1.2) brightness(1.12)" }}
         />
         {/* Onde 1 : suit les rubans de plasma dans le sens horaire */}
         {/* eslint-disable-next-line @next/next/no-img-element -- passe de ruissellement horaire */}
@@ -311,7 +336,7 @@ export function CardVfxFront({ rarity }: { rarity: Rarity }) {
           className="card-vfx-plasma-flow pointer-events-none absolute max-w-none select-none"
           style={{
             ...posStyle,
-            filter: "brightness(1.6) saturate(1.3)",
+            filter: "brightness(2.05) saturate(1.42)",
             maskImage: spotMask,
             WebkitMaskImage: spotMask,
             maskSize: "58% 46%",
@@ -329,7 +354,7 @@ export function CardVfxFront({ rarity }: { rarity: Rarity }) {
           className="card-vfx-plasma-flow-rev pointer-events-none absolute max-w-none select-none"
           style={{
             ...posStyle,
-            filter: "brightness(1.45) saturate(1.25) hue-rotate(-14deg)",
+            filter: "brightness(1.85) saturate(1.35) hue-rotate(-14deg)",
             maskImage: spotMask,
             WebkitMaskImage: spotMask,
             maskSize: "50% 40%",
