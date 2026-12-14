@@ -1,0 +1,29 @@
+"use server";
+
+import { createClient } from "@/lib/supabase/server";
+
+/** Résultat d'une action d'échange ; `error` = code renvoyé par la base (traduit dans lib/i18n.ts). */
+export type TradeResult = { ok?: true; error?: string; who?: "me" | "them"; until?: string; raw?: string };
+
+async function call(fn: string, args: Record<string, unknown>): Promise<TradeResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc(fn, args);
+  if (!error) return { ok: true };
+  const code = error.message.match(/TRADE_[A-Z_]+/)?.[0];
+  if (code === "TRADE_COOLDOWN") return { error: code, who: error.details === "them" ? "them" : "me", until: error.hint ?? undefined };
+  if (code) return { error: code };
+  if (error.code === "PGRST202" || error.code === "42883") return { error: "sql" };
+  return { error: "unknown", raw: error.message };
+}
+
+export async function proposeTrade(to: string, give: string, want: string) {
+  return call("create_trade_offer", { p_to: to, p_give: give, p_want: want });
+}
+
+export async function respondTrade(id: string, accept: boolean) {
+  return call("respond_trade_offer", { p_id: id, p_accept: accept });
+}
+
+export async function cancelTrade(id: string) {
+  return call("cancel_trade_offer", { p_id: id });
+}

@@ -11,10 +11,11 @@ Déployé sur Vercel (`main` → production). Variables : `NEXT_PUBLIC_SUPABASE_
 - Connexion email + mot de passe ; inscription avec pseudo + code d'invitation + email (confirmation par mail).
 - Code d'invitation : soit le code maître (`app_secrets.invite_code`), soit un code à usage unique généré dans `/admin`.
 - Booster : 5 cartes toutes les 90 min (les admins n'ont pas de délai). Tirage atomique côté base (`open_pack()`), pondéré par rareté ; pas de doublon dans un pack ; une carte Unique ne tombe qu'une fois ; 1 chance sur 20 de version holo. Cartes renvoyées de la moins rare à la plus rare.
-- Raretés (cadres de Matis, `public/frames/*.webp`, originaux dans `carte_model/`) : commun, rare, épique, légendaire, prismatique, unique. Poids en ‰ dans `open_pack_v2.sql` : 600 / 250 / 100 / 40 / 9 / 1.
+- Raretés (cadres de Matis, `public/frames/*.webp`, originaux dans `carte_model/`) : commun, rare, épique, légendaire, prismatique, unique. Poids en ‰ dans `admin_pool.sql` : 600 / 250 / 100 / 40 / 9 / 1.
 - `/admin` (réservé aux `profiles.is_admin`) : onglet Créer (titre, type de carte, photo), onglet Modifier (menu déroulant, suppression), invitations.
 - Bibliothèque d'images (onglet Images de `/admin`) : upload multiple, bucket privé, URL signées ; en créant/modifiant une carte l'admin choisit une image puis la recadre (zoom/déplacement, `CropEditor` + `lib/cropImage.ts`) ; le recadrage est « cuit » en WebP 600×725 dans `cards.image_url`.
 - `/collection` : cartes possédées, inspection, version holo ; `/open` : ouverture du booster.
+- `/trades` (`components/TradeCenter.tsx`) : un doublon contre un doublon de même rareté d'un autre joueur ; copies normales seulement (pas les holo), on garde toujours 1 exemplaire ; 1 échange accepté / 12 h par joueur (admins illimités, et entre admins seulement) ; propositions expirées après 48 h ou annulées si la carte n'est plus dispo. Compteur des propositions reçues dans la barre du haut.
 
 ## Code
 - `components/Card.tsx` : carte unique (cadre PNG + photo + titre), utilisée partout. `InteractiveCard.tsx` : tilt 3D + holo.
@@ -30,11 +31,13 @@ Déployé sur Vercel (`main` → production). Variables : `NEXT_PUBLIC_SUPABASE_
 2. `grants.sql` : droits API (les projets Supabase récents n'en donnent plus automatiquement ; sans ça, erreur 42501).
 3. `rarities.sql` : 6 raretés, plus de limite à 3 cartes.
 4. `cards_delete.sql` : suppression de cartes par l'admin.
-5. `open_pack_v2.sql` : tirage des boosters v2 + colonnes holo. C'est la SEULE version de `open_pack()` à garder : ne jamais ré-exécuter une ancienne, le front attend `{slots:[{card,is_new,is_holo}], next_at}`.
+5. `open_pack_v2.sql` : tirage des boosters v2 + colonnes holo. Sa fonction `open_pack()` est remplacée par celle de `admin_pool.sql` (étape 9) : ne jamais ré-exécuter `open_pack_v2.sql` ni une version plus ancienne après, le front attend `{slots:[{card,is_new,is_holo}], next_at}`.
 
 6. `admin_images.sql` : bibliothèque d'images admin (table `admin_images` + bucket PRIVÉ `admin-images`, tout en `is_admin()`).
 7. `admin_images_done.sql` : case « Déjà fait » sur les images de la bibliothèque (partagée entre admins).
 8. `cards_source_image.sql` : colonne `cards.source_image_id` + trigger qui synchronise automatiquement `admin_images.done`.
+9. `admin_pool.sql` : les admins tirent dans un pool à part (nouvelle `open_pack()`, même format de retour) : un Unique tiré par un admin reste tirable par les joueurs, pas de First Drop ni de « Derniers exploits » pour les admins ; nettoie aussi les traces des tests déjà faits.
+10. `trades.sql` : échanges (table `trade_offers`, `profiles.last_trade_at`, fonctions `trade_overview`, `create_trade_offer`, `respond_trade_offer`, `cancel_trade_offer`).
 
 Après ta propre inscription : `update public.profiles set is_admin = true where username = 'TON_PSEUDO';`
 
