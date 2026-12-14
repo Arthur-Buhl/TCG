@@ -23,6 +23,11 @@ type Options = {
   onCommit: (progress: number) => void;
   /** La déchirure avance sous le doigt / la souris (`delta` = part de la largeur gagnée). */
   onScrub?: (delta: number) => void;
+  /**
+   * Cadre de référence (en px écran) : le paquet est dessiné comme si le canvas faisait exactement ce cadre.
+   * Le canvas réel peut être plus grand (place pour les rayons de lumière) sans changer la taille du paquet.
+   */
+  frame?: () => DOMRect;
 };
 
 // Dimensions du paquet (unités three)
@@ -227,6 +232,30 @@ function glowTexture() {
   return t;
 }
 
+/** Un rayon de lumière : très clair à la base, qui s'efface vers la pointe et sur les bords. */
+function rayTexture() {
+  const c = document.createElement("canvas");
+  c.width = 64;
+  c.height = 256;
+  const ctx = c.getContext("2d")!;
+  const v = ctx.createLinearGradient(0, 256, 0, 0);
+  v.addColorStop(0, "rgba(255,255,255,1)");
+  v.addColorStop(0.25, "rgba(255,238,190,0.75)");
+  v.addColorStop(1, "rgba(255,200,110,0)");
+  ctx.fillStyle = v;
+  ctx.fillRect(0, 0, 64, 256);
+  ctx.globalCompositeOperation = "destination-in";
+  const h = ctx.createLinearGradient(0, 0, 64, 0);
+  h.addColorStop(0, "rgba(0,0,0,0)");
+  h.addColorStop(0.5, "rgba(0,0,0,1)");
+  h.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = h;
+  ctx.fillRect(0, 0, 64, 256);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 function beamTexture() {
   const c = document.createElement("canvas");
   c.width = 128;
@@ -249,7 +278,7 @@ function beamTexture() {
   return t;
 }
 
-export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit, onScrub }: Options): BoosterScene {
+export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit, onScrub, frame }: Options): BoosterScene {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -317,6 +346,26 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
   );
   beam.position.set(0, YT + 0.8, 0);
   pack.add(beam);
+  // Rayons qui jaillissent de l'ouverture, en éventail
+  const rayTex = rayTexture();
+  const rayGeo = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0); // pied du rayon à l'origine
+  const rays = Array.from({ length: 15 }, (_, i) => {
+    const k = i / 14 - 0.5; // -0,5 → 0,5
+    const mat = new THREE.MeshBasicMaterial({ map: rayTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0,
+      color: new THREE.Color().setHSL(0.11 + Math.random() * 0.03, 1, 0.72 + Math.random() * 0.18) });
+    const mesh = new THREE.Mesh(rayGeo, mat);
+    mesh.position.set(k * W * 0.75 + (Math.random() - 0.5) * 0.15, YT - 0.02, 0.03 + Math.random() * 0.04);
+    pack.add(mesh);
+    return {
+      mesh, mat,
+      angle: k * 2.3 + (Math.random() - 0.5) * 0.18,         // éventail d'environ ±65°
+      width: 0.07 + Math.random() * 0.22,
+      len: (1.7 + Math.random() * 1.6) * (1 - Math.abs(k) * 0.6), // plus longs au centre
+      speed: 1.5 + Math.random() * 2.5,
+      phase: Math.random() * Math.PI * 2,
+      bright: 0.55 + Math.random() * 0.45,
+    };
+  });
   const innerLight = new THREE.PointLight(0xffd58a, 0, 4, 1.5);
   innerLight.position.set(0, YT - 0.1, 0.5);
   pack.add(innerLight);
@@ -347,7 +396,7 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
     committed = true;
     const done = peelTarget;
     peelTarget = 1;
-    lightTarget = 0.35;
+    lightTarget = 0.65;
     onCommit(done);
   }
 
@@ -380,6 +429,9 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
   const el = renderer.domElement;
   const onDown = (e: PointerEvent) => {
     if (!enabled || committed) return;
+    // Seul un appui sur le paquet (pas sur la zone de lumière autour) commence l'ouverture
+    const fr = frameRect();
+    if (e.clientX < fr.left || e.clientX > fr.right || e.clientY < fr.top || e.clientY > fr.bottom) return;
     drag.active = true;
     drag.id = e.pointerId;
     drag.x0 = e.clientX;
@@ -390,10 +442,12 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
     try { el.setPointerCapture(e.pointerId); } catch { /* pointeur déjà relâché */ }
   };
   const onMove = (e: PointerEvent) => {
-    const r = el.getBoundingClientRect();
-    const nx = (e.clientX - r.left) / r.width - 0.5;
-    const ny = (e.clientY - r.top) / r.height - 0.5;
+    const r = frameRect();
+    const nx = Math.max(-0.5, Math.min(0.5, (e.clientX - r.left) / r.width - 0.5));
+    const ny = Math.max(-0.5, Math.min(0.5, (e.clientY - r.top) / r.height - 0.5));
     if (!drag.active || drag.id !== e.pointerId) {
+      const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+      el.style.cursor = inside && enabled && !committed ? "pointer" : "default";
       tYaw = nx * 0.75;
       tPitch = ny * 0.35;
       return;
@@ -434,9 +488,21 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
     renderer.setSize(w, h, false);
     renderer.domElement.style.width = "100%";
     renderer.domElement.style.height = "100%";
-    camera.aspect = w / h;
+    const f = frame?.();
+    if (f && f.width && f.height) {
+      // Le paquet garde la taille qu'il aurait dans le cadre ; le canvas plus grand laisse de la place autour
+      const hr = host.getBoundingClientRect();
+      const sx = w / hr.width, sy = h / hr.height;
+      camera.aspect = f.width / f.height;
+      camera.setViewOffset(f.width * sx, f.height * sy, (hr.left - f.left) * sx, (hr.top - f.top) * sy, w, h);
+    } else {
+      camera.aspect = w / h;
+      camera.clearViewOffset();
+    }
     camera.updateProjectionMatrix();
   };
+  /** Rectangle de référence du paquet (le cadre s'il existe, sinon tout le canvas). */
+  const frameRect = () => frame?.() ?? el.getBoundingClientRect();
   const ro = new ResizeObserver(resize);
   ro.observe(host);
   resize();
@@ -445,16 +511,24 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
   const clock = new THREE.Clock();
   let raf = 0;
   const approach = (v: number, t: number, speed: number, dt: number) => v + (t - v) * Math.min(1, dt * speed);
+  let lastFrame = "";
   const tick = () => {
     raf = requestAnimationFrame(tick);
     const dt = Math.min(clock.getDelta(), 0.05);
+    // Le cadre peut changer sans que le canvas change de taille (mise en page, police chargée…) : on suit
+    if (frame) {
+      const f = frame(), hr = host.getBoundingClientRect();
+      const sig = `${Math.round(f.width)}:${Math.round(f.height)}:${Math.round(hr.left - f.left)}:${Math.round(hr.top - f.top)}:${Math.round(hr.width)}`;
+      if (sig !== lastFrame) { lastFrame = sig; resize(); }
+    }
     const t = clock.elapsedTime;
 
     const prevPeel = peel;
     peel = approach(peel, peelTarget, drag.active ? 18 : committed ? 4.2 : 7, dt);
     if (Math.abs(peel - peelTarget) < 0.002) peel = peelTarget;
     fly = approach(fly, flyTarget, 3.2, dt);
-    light = approach(light, lightTarget, 5, dt);
+    // La lumière filtre déjà pendant qu'on déchire, puis éclate à l'ouverture
+    light = approach(light, Math.max(lightTarget, peel * 0.55), 5, dt);
     if (peel !== prevPeel || peel > 0) applyStrip();
 
     if (finishResolve && fly > 0.97) {
@@ -475,7 +549,17 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
     const pulse = 1 + 0.08 * Math.sin(t * 9);
     (glow.material as THREE.SpriteMaterial).opacity = Math.min(1, light * 1.2);
     glow.scale.set((1.2 + light * 2.2) * pulse, (0.5 + light * 1.1) * pulse, 1);
-    (beam.material as THREE.MeshBasicMaterial).opacity = smooth(0.3, 1, light) * 0.9;
+    (beam.material as THREE.MeshBasicMaterial).opacity = smooth(0.3, 1, light) * 0.35;
+    for (const r of rays) {
+      const flick = reduce ? 1 : 0.75 + 0.25 * Math.sin(t * r.speed + r.phase);
+      // Les rayons naissent là où la bande est déjà décollée (de gauche à droite), puis tous à l'ouverture
+      const lx = (r.mesh.position.x + W / 2) / W;
+      const born = committed ? 1 : smooth(lx - 0.1, lx + 0.1, peel);
+      const grow = smooth(0, 1, light) * born;
+      r.mat.opacity = Math.min(1, light * 1.4) * born * r.bright * flick;
+      r.mesh.scale.set(r.width * (0.6 + light * 0.8), Math.max(0.001, r.len * (0.25 + 0.75 * grow) * (0.9 + 0.1 * flick)), 1);
+      r.mesh.rotation.z = r.angle + (reduce ? 0 : 0.04 * Math.sin(t * r.speed * 0.5 + r.phase));
+    }
     beam.scale.set(1, 0.4 + light * 0.6, 1);
     beam.position.y = YT + 0.8 * beam.scale.y;
     innerLight.intensity = light * 14;
@@ -535,7 +619,9 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
           m.dispose();
         }
       });
-      [frontTex, backTex, glowTex, beamTex, envTex].forEach((t) => t.dispose());
+      [frontTex, backTex, glowTex, beamTex, rayTex, envTex].forEach((t) => t.dispose());
+      rayGeo.dispose();
+      rays.forEach((r) => r.mat.dispose());
       room.dispose?.();
       pmrem.dispose();
       renderer.dispose();

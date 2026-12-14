@@ -53,7 +53,13 @@ export default function BoosterPack({ disabled, onTear, onTorn }: Props) {
     let scene: BoosterScene | null = null;
     import("@/lib/boosterScene").then(({ createBoosterScene }) => {
       if (cancelled || !host.current) return;
-      scene = createBoosterScene(host.current, { reduce, label, onCommit: (p) => { commit(p); }, onScrub: sfxScrub });
+      // Cadre du paquet : 1,753 × la zone de carte (37,65 % de chaque côté), quelle que soit la taille du canvas
+      const frame = () => {
+        const z = host.current?.parentElement?.parentElement?.getBoundingClientRect();
+        if (!z) return new DOMRect();
+        return new DOMRect(z.left - z.width * 0.3765, z.top - z.height * 0.3765, z.width * 1.753, z.height * 1.753);
+      };
+      scene = createBoosterScene(host.current, { reduce, label, onCommit: (p) => { commit(p); }, onScrub: sfxScrub, frame });
       sceneRef.current = scene;
       setLoaded(true);
     });
@@ -69,9 +75,10 @@ export default function BoosterPack({ disabled, onTear, onTorn }: Props) {
   }, [disabled, busy, loaded]);
 
   return (
-    // Déborde de la zone de carte (3:4) : canvas 1,753 × la zone (37,65 % de chaque côté),
-    // pour que la carte fasse ~92 % de la largeur du paquet (réaliste : la carte sort du paquet).
-    <div className="absolute -inset-[37.65%]">
+    // Le paquet est dessiné dans un cadre de 1,753 × la zone de carte (la carte fait ~92 % de sa largeur).
+    // Le canvas est plus grand que ce cadre (surtout au-dessus et sur les côtés) pour laisser jaillir les rayons ;
+    // le bas reste à 37,65 % pour ne pas allonger la page.
+    <div className="absolute -inset-x-[75%] -top-[62%] -bottom-[37.65%]">
       {flash > 0 && (
         <motion.div key={flash} className="pointer-events-none fixed inset-0 z-40 bg-white"
           initial={{ opacity: 0.85 }} animate={{ opacity: 0 }} transition={{ duration: 0.7, ease: "easeOut" }} />
@@ -92,7 +99,7 @@ export default function BoosterPack({ disabled, onTear, onTorn }: Props) {
           disabled && !busy ? "opacity-50 grayscale" : ""
         }`}
       >
-        {!loaded && <div className="absolute inset-[18%_22%] animate-pulse rounded-xl bg-zinc-800/60" />}
+        {!loaded && <div className="absolute left-[28.3%] right-[28.3%] top-[23.6%] bottom-[11.4%] animate-pulse rounded-xl bg-zinc-800/60" />}
       </div>
     </div>
   );
