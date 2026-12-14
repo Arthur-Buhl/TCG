@@ -5,6 +5,7 @@ import { DEFAULT_CROP, MAX_ZOOM, drawnSize, minZoomForRotation, type Crop } from
 import type { Rarity } from "@/lib/types";
 import Card from "./Card";
 import { getCachedBlob } from "@/lib/imageCache";
+import { useT } from "./I18nProvider";
 
 type Props = {
   /** URL (signée ou blob:) de l'image à recadrer. */
@@ -28,6 +29,7 @@ function normalizeAngle(deg: number): number {
 
 /** Éditeur direct sur la carte : glisser pour déplacer, molette / curseur pour zoomer, rotation libre ou par ±90°. */
 export default function CropEditor({ src, cacheKey, crop, onCrop, onReady, title, rarity }: Props) {
+  const a = useT().admin;
   const frame = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; crop: Crop } | null>(null);
   const [img, setImg] = useState<HTMLImageElement | null>(null);
@@ -49,7 +51,7 @@ export default function CropEditor({ src, cacheKey, crop, onCrop, onReady, title
         setImg(el);
         onReady(el);
       } catch {
-        if (!cancelled) setError("Impossible de charger cette image.");
+        if (!cancelled) setError(a.loadError);
       }
     })();
     return () => {
@@ -149,23 +151,23 @@ export default function CropEditor({ src, cacheKey, crop, onCrop, onReady, title
       <Card title={title} rarity={rarity} photoSlot={photoSlot} />
 
       <div className="flex items-center gap-2 text-sm">
-        <button type="button" onClick={() => setZoom(zoom / 1.2)} className="rounded-md bg-zinc-800 px-2.5 py-1" aria-label="Dézoomer">−</button>
+        <button type="button" onClick={() => setZoom(zoom / 1.2)} className="rounded-md bg-zinc-800 px-2.5 py-1" aria-label={a.zoomOut}>−</button>
         <input type="range" min={minZoom} max={MAX_ZOOM} step="any" value={zoom} onChange={(e) => setZoom(Number(e.target.value))}
-          className="flex-1 accent-amber-400" aria-label="Zoom" />
-        <button type="button" onClick={() => setZoom(zoom * 1.2)} className="rounded-md bg-zinc-800 px-2.5 py-1" aria-label="Zoomer">+</button>
+          className="flex-1 accent-amber-400" aria-label={a.zoom} />
+        <button type="button" onClick={() => setZoom(zoom * 1.2)} className="rounded-md bg-zinc-800 px-2.5 py-1" aria-label={a.zoomIn}>+</button>
       </div>
 
       <div className="flex items-center gap-2 text-sm">
-        <button type="button" onClick={() => setRotation(normalizeAngle(crop.rotation - 90))} className="rounded-md bg-zinc-800 px-2 py-1 text-xs" aria-label="Pivoter à gauche de 90°">−90°</button>
+        <button type="button" onClick={() => setRotation(normalizeAngle(crop.rotation - 90))} className="rounded-md bg-zinc-800 px-2 py-1 text-xs" aria-label={a.rotateLeft}>−90°</button>
         <input type="range" min={-180} max={180} step={1} value={crop.rotation} onChange={(e) => setRotation(Number(e.target.value))}
-          className="flex-1 accent-amber-400" aria-label="Rotation" />
-        <button type="button" onClick={() => setRotation(normalizeAngle(crop.rotation + 90))} className="rounded-md bg-zinc-800 px-2 py-1 text-xs" aria-label="Pivoter à droite de 90°">+90°</button>
+          className="flex-1 accent-amber-400" aria-label={a.rotation} />
+        <button type="button" onClick={() => setRotation(normalizeAngle(crop.rotation + 90))} className="rounded-md bg-zinc-800 px-2 py-1 text-xs" aria-label={a.rotateRight}>+90°</button>
         <span className="w-10 text-right font-mono text-xs text-zinc-400">{Math.round(crop.rotation)}°</span>
       </div>
 
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-zinc-500">Glisse sur la carte pour déplacer, molette pour zoomer.</p>
-        <button type="button" onClick={() => onCrop(DEFAULT_CROP)} className="shrink-0 rounded-md bg-zinc-800 px-2.5 py-1 text-xs text-zinc-300">Réinitialiser</button>
+        <p className="text-xs text-zinc-500">{a.cropHint}</p>
+        <button type="button" onClick={() => onCrop(DEFAULT_CROP)} className="shrink-0 rounded-md bg-zinc-800 px-2.5 py-1 text-xs text-zinc-300">{a.reset}</button>
       </div>
     </div>
   );

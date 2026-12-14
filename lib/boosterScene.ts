@@ -17,6 +17,8 @@ export type BoosterScene = {
 
 type Options = {
   reduce: boolean;
+  /** Mention imprimée sous le titre (ex. « BOOSTER · 5 CARTES »). */
+  label: string;
   /** L'utilisateur a ouvert le paquet (clic, Entrée, ou glissé suffisant) ; `progress` = part déjà déchirée (0 → 1). */
   onCommit: (progress: number) => void;
   /** La déchirure avance sous le doigt / la souris (`delta` = part de la largeur gagnée). */
@@ -112,7 +114,7 @@ function foilGold(ctx: CanvasRenderingContext2D, x: number, y: number, w: number
 }
 
 /** Visuel imprimé du paquet (face avant ou arrière). */
-function packTexture(front: boolean) {
+function packTexture(front: boolean, label = "") {
   const cw = 1024, ch = Math.round((1024 * H) / W);
   const c = document.createElement("canvas");
   c.width = cw;
@@ -191,7 +193,6 @@ function packTexture(front: boolean) {
     ctx.shadowBlur = 0;
     // Pastille
     ctx.font = `700 40px ${SERIF}`;
-    const label = "BOOSTER · 5 CARTES";
     const tw = ctx.measureText(label).width + 60;
     ctx.strokeStyle = "#c9a45a";
     ctx.lineWidth = 4;
@@ -248,7 +249,7 @@ function beamTexture() {
   return t;
 }
 
-export function createBoosterScene(host: HTMLElement, { reduce, onCommit, onScrub }: Options): BoosterScene {
+export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit, onScrub }: Options): BoosterScene {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -274,7 +275,7 @@ export function createBoosterScene(host: HTMLElement, { reduce, onCommit, onScru
   const pack = new THREE.Group();
   scene.add(pack);
 
-  const frontTex = packTexture(true);
+  const frontTex = packTexture(true, label);
   const backTex = packTexture(false);
   const foil = (map: THREE.Texture) =>
     new THREE.MeshStandardMaterial({ map, metalness: 0.82, roughness: 0.3, envMapIntensity: 1.25 });

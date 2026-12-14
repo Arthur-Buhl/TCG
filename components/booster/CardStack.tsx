@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import confetti from "canvas-confetti";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { RARITY_LABEL, RARITY_RANK, type Rarity, type Slot } from "@/lib/types";
+import { RARITY_RANK, type Rarity, type Slot } from "@/lib/types";
+import { useT } from "../I18nProvider";
 import { sfxCharge, sfxReveal, sfxSwish } from "@/lib/sfx";
 import InteractiveCard from "../InteractiveCard";
 import CardBack from "./CardBack";
@@ -32,6 +33,7 @@ type Phase = "hidden" | "charge" | "flip" | "revealed";
 /** Étape 2 — pile de cartes : chaque clic passe à la suivante ; la dernière, si L/P/U, arrive de dos et se retourne. */
 export default function CardStack({ slots, onDone }: { slots: Slot[]; onDone: () => void }) {
   const reduce = useReducedMotion() ?? false;
+  const t = useT();
   const [index, setIndex] = useState(0);
   const [dir, setDir] = useState(1);
   const last = slots.length - 1;
@@ -123,7 +125,7 @@ export default function CardStack({ slots, onDone }: { slots: Slot[]; onDone: ()
       </AnimatePresence>
 
       <p className={`relative h-5 text-sm text-zinc-400 ${finalScene ? "z-40" : ""}`}>
-        Carte {Math.min(index + 1, slots.length)} / {slots.length} · {finalScene && phase !== "revealed" ? "la dernière carte…" : "touche la carte pour passer"}
+        {t.open.cardOf(Math.min(index + 1, slots.length), slots.length)} · {finalScene && phase !== "revealed" ? t.open.lastCard : t.open.tapToNext}
       </p>
 
       <div className={`relative aspect-[3/4] booster-w ${finalScene ? "z-40" : ""}`}>
@@ -139,7 +141,7 @@ export default function CardStack({ slots, onDone }: { slots: Slot[]; onDone: ()
       <div className={`relative flex h-[4.25rem] flex-col items-center justify-start text-center ${finalScene ? "z-40" : ""}`}>
         {finalScene && phase === "revealed" && current ? (
           <motion.div initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 12 }}>
-            <p className={`font-serif text-3xl font-black uppercase tracking-widest sm:text-4xl ${fx.text}`}>{RARITY_LABEL[current.card.rarity]} !</p>
+            <p className={`font-serif text-3xl font-black uppercase tracking-widest sm:text-4xl ${fx.text}`}>{t.rarity[current.card.rarity]} !</p>
             <p className="mt-1 text-sm text-zinc-300">
               {current.card.name}
               {current.is_holo && <span className="font-semibold text-sky-300"> · ✦ Holo</span>}
@@ -147,7 +149,7 @@ export default function CardStack({ slots, onDone }: { slots: Slot[]; onDone: ()
           </motion.div>
         ) : showInfo ? (
           <p className="text-sm">
-            <span className="font-semibold text-amber-300">{RARITY_LABEL[current.card.rarity]}</span>
+            <span className="font-semibold text-amber-300">{t.rarity[current.card.rarity]}</span>
             {current.is_holo && <span className="font-semibold text-sky-300"> · ✦ Holo</span>}
             <span className="text-zinc-400"> — {current.card.name}</span>
           </p>
@@ -156,7 +158,7 @@ export default function CardStack({ slots, onDone }: { slots: Slot[]; onDone: ()
 
       <button type="button" onClick={() => advance(1)}
         className={`relative rounded-lg border border-zinc-700 px-5 py-2 text-sm hover:bg-zinc-900 ${finalScene ? "z-40 bg-zinc-950" : ""}`}>
-        {onFinal && phase !== "revealed" ? "Retourner la carte" : index >= last ? "Voir le récapitulatif" : "Carte suivante →"}
+        {onFinal && phase !== "revealed" ? t.open.flip : index >= last ? t.open.seeRecap : t.open.next}
       </button>
     </div>
   );
@@ -167,6 +169,7 @@ type Final = { phase: Phase; fx: NonNullable<(typeof FX)[Rarity]>; reduce: boole
 function StackCard({ slot, depth, dir, onSwipe, final }: {
   slot: Slot; depth: number; dir: number; onSwipe: (d: number) => void; final?: Final;
 }) {
+  const t = useT();
   const isTop = depth === 0;
   const tapRef = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
   const faceDown = final && final.phase !== "revealed";
@@ -215,7 +218,7 @@ function StackCard({ slot, depth, dir, onSwipe, final }: {
             <InteractiveCard card={slot.card} holo={slot.is_holo} tilt={isTop} />
             <div className="pointer-events-none absolute -right-2 -top-2 z-20 flex flex-col items-end gap-1">
               {slot.is_new && (
-                <span className="rounded-full bg-amber-400 px-2.5 py-0.5 text-xs font-bold text-zinc-950 shadow">NOUVEAU</span>
+                <span className="rounded-full bg-amber-400 px-2.5 py-0.5 text-xs font-bold text-zinc-950 shadow">{t.open.isNew}</span>
               )}
               {slot.is_holo && (
                 <span className="rounded-full bg-gradient-to-r from-sky-300 via-fuchsia-300 to-amber-200 px-2.5 py-0.5 text-xs font-bold text-zinc-950 shadow">

@@ -1,12 +1,13 @@
 import CollectionGrid, { type CollectionEntry } from "@/components/CollectionGrid";
 import { requireProfile } from "@/lib/supabase/server";
+import { getT } from "@/lib/i18n-server";
 import { cardNo, type Card as CardT } from "@/lib/types";
 
 type CardRow = CardT & { discoverer: { username: string } | null };
 type FeedRow = { id: number; created_at: string; is_holo: boolean; profiles: { username: string } | null; cards: { card_number: number; name: string } | null };
 
 export default async function CollectionPage() {
-  const { supabase } = await requireProfile();
+  const [{ supabase }, t] = await Promise.all([requireProfile(), getT()]);
 
   const [{ data: cards }, { data: owned }, { data: feed }] = await Promise.all([
     supabase.from("cards").select("*, discoverer:profiles!cards_first_discovered_by_fkey(username)").order("card_number"),
@@ -30,7 +31,7 @@ export default async function CollectionPage() {
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-2xl font-bold">Code Omerta</h1>
         {total > 0 && count === total && (
-          <span className="rounded-full bg-amber-400 px-3 py-1 text-sm font-bold text-zinc-950">Collection complète ★</span>
+          <span className="rounded-full bg-amber-400 px-3 py-1 text-sm font-bold text-zinc-950">{t.collection.complete}</span>
         )}
       </div>
 
@@ -46,23 +47,23 @@ export default async function CollectionPage() {
       <CollectionGrid entries={entries} />
 
       <section className="mt-12">
-        <h2 className="mb-3 text-lg font-semibold">Derniers exploits</h2>
+        <h2 className="mb-3 text-lg font-semibold">{t.collection.feedTitle}</h2>
         {feed?.length ? (
           <ul className="divide-y divide-zinc-800 rounded-xl border border-zinc-800">
             {(feed as unknown as FeedRow[]).map((f) => (
               <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
                 <span>
-                  <b>{f.profiles?.username ?? "?"}</b> a tiré{" "}
-                  <span className="text-amber-400">{f.cards ? `${cardNo(f.cards.card_number)} ${f.cards.name}` : "une Légendaire"}</span>{f.is_holo && <span className="text-sky-300"> ✦ holo</span>}
+                  <b>{f.profiles?.username ?? "?"}</b> {t.collection.pulled}{" "}
+                  <span className="text-amber-400">{f.cards ? `${cardNo(f.cards.card_number)} ${f.cards.name}` : t.collection.aLegendary}</span>{f.is_holo && <span className="text-sky-300"> ✦ holo</span>}
                 </span>
                 <time className="text-xs text-zinc-500" dateTime={f.created_at}>
-                  {new Date(f.created_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Paris" })}
+                  {new Date(f.created_at).toLocaleString(t.locale, { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Paris" })}
                 </time>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-zinc-500">Personne n&apos;a encore réussi l&apos;exploit.</p>
+          <p className="text-sm text-zinc-500">{t.collection.feedEmpty}</p>
         )}
       </section>
     </main>

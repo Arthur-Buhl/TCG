@@ -1,10 +1,12 @@
-// Sons du booster, synthétisés avec Web Audio (aucun fichier). Coupables via le bouton son (localStorage).
+// Sons du booster, synthétisés avec Web Audio (aucun fichier). Son coupé / volume : menu Réglages (localStorage).
 import type { Rarity } from "./types";
 
 const KEY = "sfx-muted";
+const VOL_KEY = "sfx-volume";
 const listeners = new Set<() => void>();
 let ctx: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
+let master: GainNode | null = null;
 
 export function isMuted() {
   if (typeof window === "undefined") return false;
@@ -12,6 +14,17 @@ export function isMuted() {
 }
 export function setMuted(m: boolean) {
   localStorage.setItem(KEY, m ? "1" : "0");
+  listeners.forEach((l) => l());
+}
+/** Volume 0 → 1 (0,7 par défaut). */
+export function getVolume() {
+  if (typeof window === "undefined") return 0.7;
+  const v = Number(localStorage.getItem(VOL_KEY));
+  return localStorage.getItem(VOL_KEY) === null || Number.isNaN(v) ? 0.7 : Math.min(1, Math.max(0, v));
+}
+export function setVolume(v: number) {
+  localStorage.setItem(VOL_KEY, String(v));
+  if (master && ctx) master.gain.setTargetAtTime(v, ctx.currentTime, 0.02);
   listeners.forEach((l) => l());
 }
 export function subscribeMuted(l: () => void) {
@@ -29,6 +42,9 @@ export function unlockAudio() {
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    master = ctx.createGain();
+    master.gain.value = getVolume();
+    master.connect(ctx.destination);
   }
   if (ctx.state === "suspended") void ctx.resume();
 }
@@ -36,7 +52,7 @@ export function unlockAudio() {
 function audio() {
   if (isMuted()) return null;
   unlockAudio();
-  return ctx && noise ? { c: ctx, n: noise } : null;
+  return ctx && noise && master ? { c: ctx, n: noise, out: master } : null;
 }
 
 /** Bruit filtré (déchirure, froissement, souffle). */
@@ -56,7 +72,7 @@ function burst(o: { dur: number; gain: number; freq: number; freqEnd?: number; q
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(o.gain, t + (o.attack ?? 0.005));
   g.gain.exponentialRampToValueAtTime(0.0001, t + o.dur);
-  src.connect(f).connect(g).connect(a.c.destination);
+  src.connect(f).connect(g).connect(a.out);
   src.start(t, Math.random() * 0.5, o.dur + 0.05);
 }
 
@@ -73,7 +89,7 @@ function tone(o: { freq: number; freqEnd?: number; dur: number; gain: number; ty
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(o.gain, t + 0.01);
   g.gain.exponentialRampToValueAtTime(0.0001, t + o.dur);
-  osc.connect(g).connect(a.c.destination);
+  osc.connect(g).connect(a.out);
   osc.start(t);
   osc.stop(t + o.dur + 0.05);
 }

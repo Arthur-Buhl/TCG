@@ -3,7 +3,8 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
-export type AuthState = { error?: string; info?: string };
+/** Codes traduits par la page (lib/i18n.ts) ; `errorRaw` = message brut de Supabase. */
+export type AuthState = { error?: "credentials" | "username" | "invite"; errorRaw?: string; info?: "confirm" };
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
@@ -13,13 +14,13 @@ export async function signIn(_: AuthState, form: FormData): Promise<AuthState> {
     email: str(form, "email"),
     password: String(form.get("password") ?? ""),
   });
-  if (error) return { error: "Email ou mot de passe incorrect." };
+  if (error) return { error: "credentials" };
   redirect("/open");
 }
 
 export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
   const username = str(form, "username");
-  if (username.length < 2 || username.length > 24) return { error: "Pseudo : 2 à 24 caractères." };
+  if (username.length < 2 || username.length > 24) return { error: "username" };
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
@@ -29,11 +30,9 @@ export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
     options: { data: { username, invite_code: str(form, "invite_code") } },
   });
   if (error) {
-    return { error: error.message.includes("Database error")
-      ? "Code d'invitation invalide ou pseudo déjà pris."
-      : error.message };
+    return error.message.includes("Database error") ? { error: "invite" } : { errorRaw: error.message };
   }
-  if (!data.session) return { info: "Compte créé ! Confirme ton email puis connecte-toi." };
+  if (!data.session) return { info: "confirm" };
   redirect("/open");
 }
 

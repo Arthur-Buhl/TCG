@@ -2,10 +2,11 @@ import { notFound } from "next/navigation";
 import AdminCards from "@/components/AdminCards";
 import InviteManager, { type Invite } from "@/components/InviteManager";
 import { requireProfile } from "@/lib/supabase/server";
+import { getT } from "@/lib/i18n-server";
 import type { AdminImage, Card } from "@/lib/types";
 
 export default async function AdminPage() {
-  const { supabase, profile } = await requireProfile();
+  const [{ supabase, profile }, t] = await Promise.all([requireProfile(), getT()]);
   if (!profile.is_admin) notFound();
 
   const { data } = await supabase.from("cards").select("*").order("card_number");
@@ -36,7 +37,7 @@ export default async function AdminPage() {
     <main className="mx-auto w-full max-w-5xl px-4 py-8">
       <h1 className="mb-6 text-2xl font-bold">Admin</h1>
       <InviteManager invites={invites} />
-      <h2 className="mb-4 text-lg font-semibold">Cartes</h2>
+      <h2 className="mb-4 text-lg font-semibold">{t.admin.cards}</h2>
       <AdminCards cards={cards} nextNumber={nextNumber} images={images} />
     </main>
   );

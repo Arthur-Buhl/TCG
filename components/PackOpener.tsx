@@ -7,6 +7,7 @@ import BoosterPack from "./booster/BoosterPack";
 import CardStack from "./booster/CardStack";
 import Recap from "./booster/Recap";
 import Countdown from "./Countdown";
+import { useT } from "./I18nProvider";
 
 type Stage = "sealed" | "stack" | "recap";
 
@@ -20,6 +21,7 @@ export default function PackOpener({ initialNextAt, unlimited = false }: { initi
   const [nextAt, setNextAt] = useState(initialNextAt);
   const [ready, setReady] = useState(() => initialNextAt <= Date.now());
   const [error, setError] = useState<string | null>(null);
+  const t = useT();
 
   const onCooldownDone = useCallback(() => setReady(true), []);
   const onStackDone = useCallback(() => setStage("recap"), []);
@@ -52,7 +54,7 @@ export default function PackOpener({ initialNextAt, unlimited = false }: { initi
 
   return (
     <div className="flex w-full touch-manipulation flex-col items-center gap-4 sm:gap-6">
-      <p className="h-5 text-sm text-zinc-400">{ready ? "Ton booster est prêt" : "Booster en recharge"}</p>
+      <p className="h-5 text-sm text-zinc-400">{ready ? t.open.ready : t.open.recharging}</p>
       {/* Même zone que la pile de cartes : le paquet et la 1re carte occupent la même place */}
       <div className="relative aspect-[3/4] booster-w">
         <div aria-hidden className={`pointer-events-none absolute inset-0 rounded-full bg-amber-400/20 blur-3xl ${ready ? "animate-pulse" : "opacity-30"}`} />
@@ -60,10 +62,10 @@ export default function PackOpener({ initialNextAt, unlimited = false }: { initi
       </div>
       <div className="flex h-[4.25rem] flex-col items-center justify-start text-center">
         {ready ? (
-          <p className="text-sm text-zinc-400">Glisse de gauche à droite sur le paquet pour le déchirer, ou touche-le.</p>
+          <p className="text-sm text-zinc-400">{t.open.hint}</p>
         ) : (
           <>
-            <p className="mb-1 text-sm text-zinc-400">Prochain booster dans</p>
+            <p className="mb-1 text-sm text-zinc-400">{t.open.nextIn}</p>
             <Countdown target={nextAt} onDone={onCooldownDone} />
           </>
         )}

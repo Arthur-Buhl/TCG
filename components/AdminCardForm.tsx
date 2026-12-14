@@ -4,15 +4,18 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { DEFAULT_CROP, renderCrop, type Crop } from "@/lib/cropImage";
-import { cardNo, RARITIES, RARITY_LABEL, type AdminImage, type Card as CardT, type Rarity } from "@/lib/types";
+import { cardNo, RARITIES, type AdminImage, type Card as CardT, type Rarity } from "@/lib/types";
 import Card from "./Card";
 import CropEditor from "./CropEditor";
 import { ImageGrid, uploadToLibrary } from "./ImageLibrary";
+import { useT } from "./I18nProvider";
 
 const input = "w-full rounded-lg bg-zinc-900 border border-zinc-700 px-3 py-2 text-sm outline-none focus:border-amber-400";
 
 export default function AdminCardForm({ cardNumber, card, images, onDeleted }: { cardNumber: number; card?: CardT; images: AdminImage[]; onDeleted?: () => void }) {
   const router = useRouter();
+  const t = useT();
+  const a = t.admin;
   const [name, setName] = useState(card?.name ?? "");
   const [rarity, setRarity] = useState<Rarity>(card?.rarity ?? "commun");
   const [src, setSrc] = useState<string | null>(card?.image_url ?? null); // image source à recadrer
@@ -44,24 +47,24 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
 
   async function importFile(f: File | undefined) {
     if (!f) return;
-    setStatus("Import dans la bibliothèque…");
+    setStatus(a.importing);
     try {
       pickImage(await uploadToLibrary(f));
       setStatus(null);
       router.refresh();
     } catch (err) {
-      setStatus(`Erreur : ${err instanceof Error ? err.message : String(err)}`);
+      setStatus(a.error(err instanceof Error ? err.message : String(err)));
     }
   }
 
   async function remove() {
     if (!card) return;
-    if (!window.confirm(`Supprimer définitivement ${cardNo(cardNumber)} « ${card.name} » ?\nElle disparaîtra aussi des collections des joueurs.`)) return;
+    if (!window.confirm(a.deleteConfirm(cardNo(cardNumber), card.name))) return;
     setSaving(true);
     setStatus(null);
     const { data, error } = await createClient().from("cards").delete().eq("id", card.id).select("id");
     setSaving(false);
-    if (error || !data?.length) return setStatus(`Erreur : ${error?.message ?? "suppression refusée (droits admin ?)"}`);
+    if (error || !data?.length) return setStatus(a.error(error?.message ?? a.deleteRefused));
     onDeleted?.();
     router.refresh();
   }
@@ -75,7 +78,7 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
       let image_url = card?.image_url ?? null;
 
       if (src && imageDirty) {
-        if (!img) throw new Error("L'image n'est pas encore chargée.");
+        if (!img) throw new Error(a.imageNotLoaded);
         const blob = await renderCrop(img, crop);
         // Nom unique à chaque upload : avec un cache d'1 an, réutiliser le même nom servirait l'ancienne photo.
         const path = `card-${String(cardNumber).padStart(3, "0")}-${Date.now()}.webp`;
@@ -97,10 +100,10 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
 
       if (!card) pickImage(null);
       else setImageDirty(false);
-      setStatus("Enregistré ✓");
+      setStatus(a.saved);
       router.refresh();
     } catch (err) {
-      setStatus(`Erreur : ${err instanceof Error ? err.message : String(err)}`);
+      setStatus(a.error(err instanceof Error ? err.message : String(err)));
     } finally {
       setSaving(false);
     }
@@ -110,27 +113,27 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
     <form onSubmit={save} className="grid gap-6 rounded-xl border border-zinc-800 p-4 md:grid-cols-[1fr_340px]">
       <div className="space-y-3">
         <h2 className="font-mono text-lg font-semibold">{cardNo(cardNumber)}</h2>
-        <label className="block text-sm">Titre (1-2 lignes)
+        <label className="block text-sm">{a.title}
           <input value={name} onChange={(e) => setName(e.target.value)} required className={input} />
         </label>
-        <label className="block text-sm">Type de carte (cadre)
+        <label className="block text-sm">{a.rarityLabel}
           <select value={rarity} onChange={(e) => setRarity(e.target.value as Rarity)} className={input}>
-            {RARITIES.map((r) => <option key={r} value={r}>{RARITY_LABEL[r]}</option>)}
+            {RARITIES.map((r) => <option key={r} value={r}>{t.rarity[r]}</option>)}
           </select>
         </label>
         <div className="space-y-2 text-sm">
-          <p>Photo</p>
+          <p>{a.photo}</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => setShowLibrary((v) => !v)} className="rounded-md bg-zinc-800 px-3 py-1.5 text-zinc-200">
-              {showLibrary ? "Fermer la bibliothèque" : `Choisir dans la bibliothèque (${images.filter((i) => !i.done).length} à faire)`}
+              {showLibrary ? a.closeLibrary : a.pickFromLibrary(images.filter((i) => !i.done).length)}
             </button>
             <label className="cursor-pointer rounded-md bg-zinc-800 px-3 py-1.5 text-zinc-200">
-              Importer une image
+              {a.importPhoto}
               <input type="file" accept="image/*" className="hidden" onChange={(e) => { importFile(e.target.files?.[0]); e.target.value = ""; }} />
             </label>
             {sourceImage && src !== sourceImage.url && (
               <button type="button" onClick={() => pickImage(sourceImage)} className="rounded-md bg-zinc-800 px-3 py-1.5 text-zinc-200">
-                Repartir de l&apos;image d&apos;origine
+                {a.sourceImage}
               </button>
             )}
           </div>
@@ -138,23 +141,23 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
         </div>
         <div className="flex items-center gap-3">
           <button disabled={saving} className="rounded-lg bg-amber-400 px-4 py-2 text-sm font-semibold text-zinc-950 disabled:opacity-50">
-            {saving ? "Enregistrement…" : card ? "Enregistrer" : "Créer la carte"}
+            {saving ? a.saving : card ? a.save : a.create}
           </button>
           {card && (
             <button type="button" onClick={remove} disabled={saving}
               className="rounded-lg border border-red-500/60 px-4 py-2 text-sm text-red-400 hover:bg-red-500/10 disabled:opacity-50">
-              Supprimer
+              {a.delete}
             </button>
           )}
           {status && <span className="text-sm text-zinc-400">{status}</span>}
         </div>
       </div>
       <div className="mx-auto w-full max-w-[340px]">
-        <p className="mb-2 text-xs text-zinc-500">{src ? "Édition directe sur la carte" : "Aperçu"}</p>
+        <p className="mb-2 text-xs text-zinc-500">{src ? a.directEdit : a.preview}</p>
         {src ? (
-          <CropEditor key={src} src={src} cacheKey={srcPath} crop={crop} onCrop={handleCrop} onReady={setImg} title={name || "Nom de la carte"} rarity={rarity} />
+          <CropEditor key={src} src={src} cacheKey={srcPath} crop={crop} onCrop={handleCrop} onReady={setImg} title={name || a.cardNamePlaceholder} rarity={rarity} />
         ) : (
-          <Card title={name || "Nom de la carte"} imageUrl={card?.image_url} rarity={rarity} />
+          <Card title={name || a.cardNamePlaceholder} imageUrl={card?.image_url} rarity={rarity} />
         )}
       </div>
     </form>

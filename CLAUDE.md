@@ -20,6 +20,8 @@ Déployé sur Vercel (`main` → production). Variables : `NEXT_PUBLIC_SUPABASE_
 - `components/Card.tsx` : carte unique (cadre PNG + photo + titre), utilisée partout. `InteractiveCard.tsx` : tilt 3D + holo.
 - `components/PackOpener.tsx` + `components/booster/{BoosterPack,CardStack,Recap}.tsx` : animation d'ouverture.
 - `lib/supabase/server.ts` : `createClient()` appelle `await connection()` (sinon erreur `Date.now()` avec cacheComponents) ; `requireProfile()` redirige vers /login.
+- Textes de l'interface en FR/EN dans `lib/i18n.ts` (jamais en dur) : `getT()` côté serveur (`lib/i18n-server.ts`), `useT()` côté navigateur (`components/I18nProvider.tsx`). Langue dans le cookie `lang`, choisie dans l'engrenage (`components/SettingsMenu.tsx`, avec le son). Les noms de cartes ne se traduisent pas.
+- Sons du booster synthétisés dans `lib/sfx.ts` (son coupé / volume en localStorage). Booster 3D : `lib/boosterScene.ts` (three.js).
 - Chaque route a un `loading.tsx` (sinon avertissement « uncached data outside Suspense »).
 
 ## SQL Supabase (SQL Editor, rien ne se lance tout seul)

@@ -7,6 +7,7 @@ import { compressForLibrary } from "@/lib/compressImage";
 import { putCachedBlob, removeCachedBlob } from "@/lib/imageCache";
 import type { AdminImage } from "@/lib/types";
 import CachedImage from "./CachedImage";
+import { useT } from "./I18nProvider";
 
 /** Envoie une image dans le bucket PRIVÉ `admin-images` et renvoie sa fiche avec une URL signée. */
 export async function uploadToLibrary(file: File): Promise<AdminImage> {
@@ -41,10 +42,11 @@ function FilterBar({
   doneCount: number;
   totalCount: number;
 }) {
+  const a = useT().admin;
   const options: { key: ImageFilter; label: string }[] = [
-    { key: "todo", label: `À faire (${todoCount})` },
-    { key: "done", label: `Déjà faites (${doneCount})` },
-    { key: "all", label: `Toutes (${totalCount})` },
+    { key: "todo", label: a.filterTodo(todoCount) },
+    { key: "done", label: a.filterDone(doneCount) },
+    { key: "all", label: a.filterAll(totalCount) },
   ];
   return (
     <div className="inline-flex rounded-lg bg-zinc-900 p-1 text-xs">
@@ -67,8 +69,9 @@ function FilterBar({
 /** Grille de miniatures cliquables (sélection pour une carte). */
 export function ImageGrid({ images, onPick, selectedId }: { images: AdminImage[]; onPick: (i: AdminImage) => void; selectedId?: string }) {
   const [filter, setFilter] = useState<ImageFilter>("todo");
+  const a = useT().admin;
 
-  if (!images.length) return <p className="text-sm text-zinc-500">Aucune image dans la bibliothèque.</p>;
+  if (!images.length) return <p className="text-sm text-zinc-500">{a.libEmpty}</p>;
 
   const todoCount = images.filter((i) => !i.done).length;
   const doneCount = images.length - todoCount;
@@ -83,13 +86,13 @@ export function ImageGrid({ images, onPick, selectedId }: { images: AdminImage[]
             <button key={i.id} type="button" onClick={() => onPick(i)}
               className={`relative aspect-square overflow-hidden rounded-md border-2 ${selectedId === i.id ? "border-amber-400" : "border-transparent hover:border-zinc-600"}`}>
               <CachedImage path={i.path} url={i.url} className={`h-full w-full object-cover ${i.done ? "opacity-40" : ""}`} />
-              {i.done && <span className="absolute left-1 top-1 rounded bg-emerald-500 px-1 text-[10px] font-semibold text-zinc-950">Fait</span>}
+              {i.done && <span className="absolute left-1 top-1 rounded bg-emerald-500 px-1 text-[10px] font-semibold text-zinc-950">{a.done}</span>}
             </button>
           ))}
         </div>
       ) : (
         <p className="text-sm text-zinc-500">
-          {filter === "todo" ? "Aucune image à faire." : "Aucune image marquée comme faite."}
+          {filter === "todo" ? a.noTodo : a.noDone}
         </p>
       )}
     </div>
@@ -99,6 +102,7 @@ export function ImageGrid({ images, onPick, selectedId }: { images: AdminImage[]
 /** Onglet « Images » : import multiple + suppression. Ces images ne sont pas des cartes. */
 export default function ImageLibrary({ images }: { images: AdminImage[] }) {
   const router = useRouter();
+  const a = useT().admin;
   const input = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -115,13 +119,13 @@ export default function ImageLibrary({ images }: { images: AdminImage[] }) {
     let ok = 0;
     try {
       for (const f of Array.from(files)) {
-        setStatus(`Envoi ${ok + 1}/${files.length}…`);
+        setStatus(a.uploading(ok + 1, files.length));
         await uploadToLibrary(f);
         ok++;
       }
-      setStatus(`${ok} image${ok > 1 ? "s" : ""} ajoutée${ok > 1 ? "s" : ""} ✓`);
+      setStatus(a.added(ok));
     } catch (err) {
-      setStatus(`Erreur après ${ok}/${files.length} : ${err instanceof Error ? err.message : String(err)}`);
+      setStatus(a.errorAfter(ok, files.length, err instanceof Error ? err.message : String(err)));
     } finally {
       setBusy(false);
       if (input.current) input.current.value = "";
@@ -134,25 +138,25 @@ export default function ImageLibrary({ images }: { images: AdminImage[] }) {
     const { data, error } = await createClient().from("admin_images").update({ done }).eq("id", i.id).select("id");
     if (error || !data?.length) {
       setDoneOverride((o) => ({ ...o, [i.id]: !done }));
-      setStatus(`Erreur : ${error?.message ?? "modification refusée"} (as-tu exécuté admin_images_done.sql ?)`);
+      setStatus(a.error(error?.message ?? a.editRefused) + a.runDoneSql);
     }
   }
 
   async function remove(i: AdminImage) {
-    if (!window.confirm("Supprimer cette image de la bibliothèque ?\n(Les cartes déjà créées avec ne changent pas.)")) return;
+    if (!window.confirm(a.deleteImageConfirm)) return;
     setDeletingId(i.id);
     setStatus(null);
     const supabase = createClient();
     const { data, error } = await supabase.from("admin_images").delete().eq("id", i.id).select("id");
     if (error || !data?.length) {
       setDeletingId(null);
-      return setStatus(`Erreur : ${error?.message ?? "suppression refusée"}`);
+      return setStatus(a.error(error?.message ?? a.deleteRefused));
     }
     await supabase.storage.from("admin-images").remove([i.path]);
     await removeCachedBlob(i.path);
     setRemovedIds((r) => ({ ...r, [i.id]: true }));
     setDeletingId(null);
-    setStatus("Image supprimée ✓");
+    setStatus(a.imageDeleted);
     router.refresh();
   }
 
@@ -165,13 +169,13 @@ export default function ImageLibrary({ images }: { images: AdminImage[] }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <label className="cursor-pointer rounded-lg bg-amber-400 px-4 py-2 text-sm font-semibold text-zinc-950 has-[:disabled]:opacity-50">
-          {busy ? "Envoi…" : "Ajouter des images"}
+          {busy ? a.sending : a.addImages}
           <input ref={input} type="file" accept="image/*" multiple disabled={busy} className="hidden" onChange={(e) => upload(e.target.files)} />
         </label>
         {status && <span className="text-sm text-zinc-400">{status}</span>}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-zinc-500">Visibles par les admins uniquement. Une image passe en « Déjà fait » dès qu&apos;une carte est créée avec.</p>
+        <p className="text-xs text-zinc-500">{a.libInfo}</p>
         {visibleImages.length > 0 && (
           <FilterBar filter={filter} onChange={setFilter} todoCount={todoCount} doneCount={doneCount} totalCount={visibleImages.length} />
         )}
@@ -184,9 +188,9 @@ export default function ImageLibrary({ images }: { images: AdminImage[] }) {
                 <CachedImage path={i.path} url={i.url} className={`h-full w-full object-cover ${isDone(i) ? "opacity-40" : ""}`} />
                 <label className="absolute bottom-1 left-1 flex cursor-pointer items-center gap-1 rounded bg-black/70 px-1.5 py-0.5 text-xs text-zinc-100">
                   <input type="checkbox" checked={isDone(i)} onChange={(e) => toggleDone(i, e.target.checked)} className="accent-emerald-500" />
-                  Déjà fait
+                  {a.alreadyDone}
                 </label>
-                <button type="button" onClick={() => remove(i)} disabled={deletingId === i.id} aria-label="Supprimer l'image"
+                <button type="button" onClick={() => remove(i)} disabled={deletingId === i.id} aria-label={a.deleteImage}
                   className="absolute right-1 top-1 rounded bg-black/75 px-2 py-0.5 text-xs font-semibold text-red-400 hover:bg-red-500 hover:text-white disabled:opacity-50">
                   ✕
                 </button>
@@ -195,11 +199,11 @@ export default function ImageLibrary({ images }: { images: AdminImage[] }) {
           </div>
         ) : (
           <p className="text-sm text-zinc-500">
-            {filter === "todo" ? "Aucune image à faire." : "Aucune image marquée comme faite."}
+            {filter === "todo" ? a.noTodo : a.noDone}
           </p>
         )
       ) : (
-        <p className="text-sm text-zinc-500">Aucune image pour l&apos;instant.</p>
+        <p className="text-sm text-zinc-500">{a.noImages}</p>
       )}
     </div>
   );

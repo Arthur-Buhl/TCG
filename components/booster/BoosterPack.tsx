@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from "motion/react";
 import type { Rarity } from "@/lib/types";
 import type { BoosterScene } from "@/lib/boosterScene";
 import { sfxPop, sfxScrub, sfxTear, unlockAudio } from "@/lib/sfx";
+import { useT } from "../I18nProvider";
 
 type Props = {
   disabled: boolean;
@@ -20,6 +21,8 @@ type Props = {
  */
 export default function BoosterPack({ disabled, onTear, onTorn }: Props) {
   const reduce = useReducedMotion() ?? false;
+  const t = useT();
+  const label = t.open.packLabel;
   const host = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<BoosterScene | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -50,7 +53,7 @@ export default function BoosterPack({ disabled, onTear, onTorn }: Props) {
     let scene: BoosterScene | null = null;
     import("@/lib/boosterScene").then(({ createBoosterScene }) => {
       if (cancelled || !host.current) return;
-      scene = createBoosterScene(host.current, { reduce, onCommit: (p) => { commit(p); }, onScrub: sfxScrub });
+      scene = createBoosterScene(host.current, { reduce, label, onCommit: (p) => { commit(p); }, onScrub: sfxScrub });
       sceneRef.current = scene;
       setLoaded(true);
     });
@@ -59,7 +62,7 @@ export default function BoosterPack({ disabled, onTear, onTorn }: Props) {
       scene?.dispose();
       sceneRef.current = null;
     };
-  }, [reduce]);
+  }, [reduce, label]);
 
   useEffect(() => {
     sceneRef.current?.setEnabled(!disabled && !busy);
@@ -79,7 +82,7 @@ export default function BoosterPack({ disabled, onTear, onTorn }: Props) {
         ref={host}
         role="button"
         tabIndex={disabled ? -1 : 0}
-        aria-label="Ouvrir le booster"
+        aria-label={t.open.openPack}
         aria-disabled={disabled}
         onPointerDown={unlockAudio}
         onKeyDown={(e) => {

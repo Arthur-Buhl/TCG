@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Playfair_Display } from "next/font/google";
 import Nav from "@/components/Nav";
+import LangRoot from "@/components/LangRoot";
+import LoadingText from "@/components/LoadingText";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -19,9 +21,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="fr" className={`${geistSans.variable} ${geistMono.variable} ${display.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
-        {/* Next 16 : les accès cookies (session Supabase) doivent être sous Suspense pour le streaming. */}
-        <Suspense fallback={null}><Nav /></Suspense>
-        <Suspense fallback={<p className="p-8 text-center text-sm text-zinc-500">Chargement…</p>}>{children}</Suspense>
+        {/* Next 16 : les accès cookies (session Supabase, langue) doivent être sous Suspense pour le streaming. */}
+        <Suspense fallback={null}>
+          <LangRoot>
+            <Suspense fallback={null}><Nav /></Suspense>
+            <Suspense fallback={<LoadingText />}>{children}</Suspense>
+          </LangRoot>
+        </Suspense>
       </body>
     </html>
   );
