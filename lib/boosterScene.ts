@@ -17,8 +17,10 @@ export type BoosterScene = {
 
 type Options = {
   reduce: boolean;
-  /** L'utilisateur a ouvert le paquet (clic, Entrée, ou glissé suffisant). */
-  onCommit: () => void;
+  /** L'utilisateur a ouvert le paquet (clic, Entrée, ou glissé suffisant) ; `progress` = part déjà déchirée (0 → 1). */
+  onCommit: (progress: number) => void;
+  /** La déchirure avance sous le doigt / la souris (`delta` = part de la largeur gagnée). */
+  onScrub?: (delta: number) => void;
 };
 
 // Dimensions du paquet (unités three)
@@ -246,7 +248,7 @@ function beamTexture() {
   return t;
 }
 
-export function createBoosterScene(host: HTMLElement, { reduce, onCommit }: Options): BoosterScene {
+export function createBoosterScene(host: HTMLElement, { reduce, onCommit, onScrub }: Options): BoosterScene {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -330,25 +332,33 @@ export function createBoosterScene(host: HTMLElement, { reduce, onCommit }: Opti
   let yaw = 0, pitch = 0, tYaw = 0, tPitch = 0;
   let finishResolve: (() => void) | null = null;
 
-  const drag = { active: false, id: -1, x0: 0, y0: 0, moved: false, startPeel: 0 };
+  const drag = { active: false, id: -1, x0: 0, y0: 0, moved: false, startPeel: 0, px: 1 };
+
+  /** Largeur du paquet à l'écran, en px : la déchirure avance d'autant que le curseur. */
+  const packWidthPx = () => {
+    const a = pack.localToWorld(new THREE.Vector3(-W / 2, YT, 0)).project(camera);
+    const b = pack.localToWorld(new THREE.Vector3(W / 2, YT, 0)).project(camera);
+    return Math.max(40, (Math.abs(b.x - a.x) / 2) * el.getBoundingClientRect().width);
+  };
 
   function commit() {
     if (committed || !enabled) return;
     committed = true;
+    const done = peelTarget;
     peelTarget = 1;
     lightTarget = 0.35;
-    onCommit();
+    onCommit(done);
   }
 
   function applyStrip() {
-    const f = W / 2 - peel * (W + 0.2); // front de déchirure
+    const f = -W / 2 + peel * (W + 0.2); // front de déchirure, de gauche à droite
     const ang = 0.55;
     [stripFront, stripBack].forEach((g, k) => {
       const base = stripBase[k];
       const arr = g.getAttribute("position").array as Float32Array;
       for (let i = 0; i < arr.length; i += 3) {
         const x = base[i], y = base[i + 1], z = base[i + 2];
-        const d = x - f;
+        const d = f - x; // partie déjà arrachée : à gauche du front
         if (d <= 0) {
           arr[i] = x; arr[i + 1] = y; arr[i + 2] = z;
           continue;
@@ -356,7 +366,7 @@ export function createBoosterScene(host: HTMLElement, { reduce, onCommit }: Opti
         // Courbure : rotation autour du point d'arrachement, plus forte en s'éloignant
         const a = ang * Math.min(1, d / 0.9) + 0.25 * peel;
         const dy = y - YT;
-        arr[i] = f + d * Math.cos(a) - dy * Math.sin(a);
+        arr[i] = f - d * Math.cos(a) + dy * Math.sin(a);
         arr[i + 1] = YT + d * Math.sin(a) + dy * Math.cos(a);
         arr[i + 2] = z + 0.22 * d * d * 0.4;
       }
@@ -375,7 +385,8 @@ export function createBoosterScene(host: HTMLElement, { reduce, onCommit }: Opti
     drag.y0 = e.clientY;
     drag.moved = false;
     drag.startPeel = peel;
-    el.setPointerCapture(e.pointerId);
+    drag.px = packWidthPx();
+    try { el.setPointerCapture(e.pointerId); } catch { /* pointeur déjà relâché */ }
   };
   const onMove = (e: PointerEvent) => {
     const r = el.getBoundingClientRect();
@@ -388,9 +399,12 @@ export function createBoosterScene(host: HTMLElement, { reduce, onCommit }: Opti
     }
     const dx = e.clientX - drag.x0;
     if (Math.hypot(dx, e.clientY - drag.y0) > 8) drag.moved = true;
-    // Glisser vers la gauche (ou la droite) fait avancer la déchirure, comme un curseur
-    peelTarget = Math.min(1, drag.startPeel + Math.abs(dx) / (r.width * 0.9));
-    tYaw = nx * 0.4;
+    // Glisser de gauche à droite : le front de déchirure suit le curseur (revenir en arrière recolle)
+    const prev = peelTarget;
+    peelTarget = Math.min(1, Math.max(0, drag.startPeel + dx / drag.px));
+    if (peelTarget > prev) onScrub?.(peelTarget - prev);
+    tYaw = 0;
+    tPitch = 0;
     if (peelTarget >= 1) {
       drag.active = false;
       commit();
@@ -400,7 +414,7 @@ export function createBoosterScene(host: HTMLElement, { reduce, onCommit }: Opti
     if (!drag.active || drag.id !== e.pointerId) return;
     drag.active = false;
     if (!drag.moved) return commit(); // simple clic
-    if (peelTarget > 0.45) commit();
+    if (peelTarget > 0.6) commit();
     else peelTarget = 0;
   };
   const onLeave = () => {
@@ -449,10 +463,10 @@ export function createBoosterScene(host: HTMLElement, { reduce, onCommit }: Opti
 
     // Bande qui s'envole
     const sm = [stripMatF, stripMatB];
-    const ox = fly * 1.4, oy = fly * 1.1;
+    const ox = -fly * 1.4, oy = fly * 1.1;
     stripMeshes.forEach((m) => {
       m.position.set(ox, oy, fly * 0.8);
-      m.rotation.z = fly * 0.5;
+      m.rotation.z = -fly * 0.5;
     });
     sm.forEach((m) => (m.opacity = 1 - smooth(0.4, 1, fly)));
 

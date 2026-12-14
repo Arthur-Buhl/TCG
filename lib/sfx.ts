@@ -1,0 +1,135 @@
+// Sons du booster, synthétisés avec Web Audio (aucun fichier). Coupables via le bouton son (localStorage).
+import type { Rarity } from "./types";
+
+const KEY = "sfx-muted";
+const listeners = new Set<() => void>();
+let ctx: AudioContext | null = null;
+let noise: AudioBuffer | null = null;
+
+export function isMuted() {
+  if (typeof window === "undefined") return false;
+  return localStorage.getItem(KEY) === "1";
+}
+export function setMuted(m: boolean) {
+  localStorage.setItem(KEY, m ? "1" : "0");
+  listeners.forEach((l) => l());
+}
+export function subscribeMuted(l: () => void) {
+  listeners.add(l);
+  return () => listeners.delete(l);
+}
+
+/** À appeler sur un geste (clic / toucher) : les navigateurs bloquent le son avant. */
+export function unlockAudio() {
+  if (typeof window === "undefined") return;
+  if (!ctx) {
+    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AC) return;
+    ctx = new AC();
+    noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  if (ctx.state === "suspended") void ctx.resume();
+}
+
+function audio() {
+  if (isMuted()) return null;
+  unlockAudio();
+  return ctx && noise ? { c: ctx, n: noise } : null;
+}
+
+/** Bruit filtré (déchirure, froissement, souffle). */
+function burst(o: { dur: number; gain: number; freq: number; freqEnd?: number; q?: number; type?: BiquadFilterType; delay?: number; attack?: number }) {
+  const a = audio();
+  if (!a) return;
+  const t = a.c.currentTime + (o.delay ?? 0);
+  const src = a.c.createBufferSource();
+  src.buffer = a.n;
+  src.playbackRate.value = 0.8 + Math.random() * 0.4;
+  const f = a.c.createBiquadFilter();
+  f.type = o.type ?? "bandpass";
+  f.Q.value = o.q ?? 1.2;
+  f.frequency.setValueAtTime(o.freq, t);
+  if (o.freqEnd) f.frequency.exponentialRampToValueAtTime(o.freqEnd, t + o.dur);
+  const g = a.c.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(o.gain, t + (o.attack ?? 0.005));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + o.dur);
+  src.connect(f).connect(g).connect(a.c.destination);
+  src.start(t, Math.random() * 0.5, o.dur + 0.05);
+}
+
+/** Note (carillon, impact grave). */
+function tone(o: { freq: number; freqEnd?: number; dur: number; gain: number; type?: OscillatorType; delay?: number }) {
+  const a = audio();
+  if (!a) return;
+  const t = a.c.currentTime + (o.delay ?? 0);
+  const osc = a.c.createOscillator();
+  osc.type = o.type ?? "sine";
+  osc.frequency.setValueAtTime(o.freq, t);
+  if (o.freqEnd) osc.frequency.exponentialRampToValueAtTime(o.freqEnd, t + o.dur);
+  const g = a.c.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(o.gain, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + o.dur);
+  osc.connect(g).connect(a.c.destination);
+  osc.start(t);
+  osc.stop(t + o.dur + 0.05);
+}
+
+let lastScrub = 0;
+/** Petit bout de déchirure pendant le glissé (volume selon la vitesse). */
+export function sfxScrub(delta: number) {
+  const now = performance.now();
+  if (now - lastScrub < 35) return;
+  lastScrub = now;
+  const v = Math.min(1, delta * 12);
+  burst({ dur: 0.07, gain: 0.08 + 0.35 * v, freq: 2600 + Math.random() * 1500, q: 1.5 });
+  if (Math.random() < 0.5) burst({ dur: 0.04, gain: 0.1 * v + 0.03, freq: 5500, q: 3, delay: 0.02 });
+}
+
+/** Déchirure complète (clic) ou fin de déchirure (glissé déjà avancé). */
+export function sfxTear(remaining: number) {
+  const dur = 0.12 + 0.35 * remaining;
+  const n = Math.max(2, Math.round(10 * remaining));
+  for (let i = 0; i < n; i++) {
+    burst({ dur: 0.06 + Math.random() * 0.05, gain: 0.25 + Math.random() * 0.2, freq: 2000 + Math.random() * 2500, q: 1.4, delay: (i / n) * dur });
+  }
+  burst({ dur: dur + 0.1, gain: 0.12, freq: 3500, freqEnd: 1500, q: 0.8 });
+}
+
+/** La bande s'arrache et la lumière sort. */
+export function sfxPop() {
+  tone({ freq: 220, freqEnd: 70, dur: 0.18, gain: 0.35 });
+  burst({ dur: 0.9, gain: 0.12, freq: 600, freqEnd: 4000, q: 0.7, attack: 0.25 });
+  [784, 1175, 1568].forEach((f, i) => tone({ freq: f, dur: 0.9, gain: 0.05, type: "triangle", delay: 0.12 + i * 0.07 }));
+}
+
+/** Carte qui part de la pile. */
+export function sfxSwish() {
+  burst({ dur: 0.18, gain: 0.12, freq: 900, freqEnd: 2800, q: 0.9, attack: 0.04 });
+}
+
+/** Montée de tension pendant que la dernière carte se charge. */
+export function sfxCharge(ms: number) {
+  const s = ms / 1000;
+  burst({ dur: s, gain: 0.18, freq: 150, freqEnd: 1800, q: 1.1, attack: s * 0.9 });
+  tone({ freq: 55, freqEnd: 110, dur: s, gain: 0.12, type: "sawtooth" });
+}
+
+const CHORDS: Partial<Record<Rarity, number[]>> = {
+  legendaire: [523, 659, 784, 1047],
+  prismatique: [587, 740, 880, 1175, 1480],
+  unique: [440, 554, 659, 880, 1109, 1319],
+};
+
+/** La carte se retourne : impact + carillon selon la rareté. */
+export function sfxReveal(r: Rarity) {
+  tone({ freq: 160, freqEnd: 40, dur: 0.5, gain: 0.45 });
+  burst({ dur: 0.5, gain: 0.25, freq: 3000, freqEnd: 800, q: 0.6 });
+  (CHORDS[r] ?? CHORDS.legendaire!).forEach((f, i) => {
+    tone({ freq: f, dur: 1.6, gain: 0.07, type: "triangle", delay: 0.08 + i * 0.09 });
+    tone({ freq: f * 2, dur: 1.2, gain: 0.025, delay: 0.08 + i * 0.09 });
+  });
+}

@@ -60,7 +60,7 @@ export default function PackOpener({ initialNextAt, unlimited = false }: { initi
       </div>
       <div className="flex h-[4.25rem] flex-col items-center justify-start text-center">
         {ready ? (
-          <p className="text-sm text-zinc-400">Touche le paquet (ou fais glisser le doigt dessus) pour l&apos;ouvrir.</p>
+          <p className="text-sm text-zinc-400">Glisse de gauche à droite sur le paquet pour le déchirer, ou touche-le.</p>
         ) : (
           <>
             <p className="mb-1 text-sm text-zinc-400">Prochain booster dans</p>

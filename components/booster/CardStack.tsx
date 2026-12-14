@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import confetti from "canvas-confetti";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { RARITY_LABEL, RARITY_RANK, type Rarity, type Slot } from "@/lib/types";
+import { sfxCharge, sfxReveal, sfxSwish } from "@/lib/sfx";
 import InteractiveCard from "../InteractiveCard";
 import CardBack from "./CardBack";
 
@@ -49,6 +50,7 @@ export default function CardStack({ slots, onDone }: { slots: Slot[]; onDone: ()
   const advance = useCallback((d: number) => {
     if (onFinal && phase !== "revealed") return flip();
     setDir(d);
+    sfxSwish();
     setIndex((i) => i + 1);
   }, [onFinal, phase, flip]);
 
@@ -59,11 +61,13 @@ export default function CardStack({ slots, onDone }: { slots: Slot[]; onDone: ()
   // Fin de la charge : la carte se retourne toute seule
   useEffect(() => {
     if (phase !== "charge" || !fx) return;
+    sfxCharge(reduce ? 300 : fx.charge);
     const t = setTimeout(flip, reduce ? 300 : fx.charge);
     return () => clearTimeout(t);
   }, [phase, fx, reduce, flip]);
   useEffect(() => {
     if (phase !== "flip" || !fx) return;
+    sfxReveal(slots[last].card.rarity);
     const t1 = setTimeout(() => {
       const shoot = (x: number, angle: number) =>
         confetti({ particleCount: 140, angle, spread: 70, startVelocity: 60, origin: { x, y: 0.7 }, colors: fx.confetti, disableForReducedMotion: true });
@@ -73,7 +77,7 @@ export default function CardStack({ slots, onDone }: { slots: Slot[]; onDone: ()
     }, reduce ? 0 : 380);
     const t2 = setTimeout(() => setPhase("revealed"), reduce ? 100 : 900);
     return () => { clearTimeout(t1); clearTimeout(t2); };
-  }, [phase, fx, reduce]);
+  }, [phase, fx, reduce, slots, last]);
 
   // Confettis quand une carte holo apparaît face visible sur le dessus de la pile
   useEffect(() => {
