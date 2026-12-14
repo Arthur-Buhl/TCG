@@ -147,7 +147,7 @@ export default function CropEditor({ src, crop, onCrop, onReady, title, rarity }
 
       <div className="flex items-center gap-2 text-sm">
         <button type="button" onClick={() => setZoom(zoom / 1.2)} className="rounded-md bg-zinc-800 px-2.5 py-1" aria-label="Dézoomer">−</button>
-        <input type="range" min={minZoom} max={MAX_ZOOM} step={0.01} value={zoom} onChange={(e) => setZoom(Number(e.target.value))}
+        <input type="range" min={minZoom} max={MAX_ZOOM} step="any" value={zoom} onChange={(e) => setZoom(Number(e.target.value))}
           className="flex-1 accent-amber-400" aria-label="Zoom" />
         <button type="button" onClick={() => setZoom(zoom * 1.2)} className="rounded-md bg-zinc-800 px-2.5 py-1" aria-label="Zoomer">+</button>
       </div>
