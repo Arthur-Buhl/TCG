@@ -2,7 +2,7 @@
 
 import { motion } from "motion/react";
 import { cardNo, RARITY_LABEL, type Slot } from "@/lib/types";
-import { TornPack } from "./BoosterPack";
+import TornPack from "./TornPack";
 import InteractiveCard from "../InteractiveCard";
 
 /** Étape 3 — toutes les cartes tirées côte à côte. */

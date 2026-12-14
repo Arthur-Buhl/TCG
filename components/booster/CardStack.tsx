@@ -2,31 +2,86 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import confetti from "canvas-confetti";
-import { AnimatePresence, motion } from "motion/react";
-import { RARITY_LABEL, type Slot } from "@/lib/types";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { RARITY_LABEL, RARITY_RANK, type Rarity, type Slot } from "@/lib/types";
 import InteractiveCard from "../InteractiveCard";
+import CardBack from "./CardBack";
 
-/** Étape 2 — pile de cartes : clic/tap pour passer à la suivante, appui maintenu pour incliner en 3D. */
+/** Révélation spéciale : uniquement pour la dernière carte, et seulement si elle est légendaire, prismatique ou unique. */
+const isSpecial = (r: Rarity) => RARITY_RANK[r] >= RARITY_RANK.legendaire;
+
+const FX: Partial<Record<Rarity, { glow: string; rays: string; text: string; confetti: string[]; charge: number }>> = {
+  legendaire: {
+    glow: "#f5c451", rays: "rgba(245,196,81,0.28)", text: "text-amber-300",
+    confetti: ["#f5c451", "#fde68a", "#ffffff"], charge: 1500,
+  },
+  prismatique: {
+    glow: "#c4b5fd", rays: "rgba(196,181,253,0.3)",
+    text: "bg-gradient-to-r from-sky-300 via-fuchsia-300 to-amber-200 bg-clip-text text-transparent",
+    confetti: ["#7dd3fc", "#f0abfc", "#fde68a", "#86efac", "#ffffff"], charge: 1900,
+  },
+  unique: {
+    glow: "#ef4444", rays: "rgba(255,255,255,0.3)", text: "text-white",
+    confetti: ["#ffffff", "#f5c451", "#ef4444"], charge: 2600,
+  },
+};
+
+type Phase = "hidden" | "charge" | "flip" | "revealed";
+
+/** Étape 2 — pile de cartes : chaque clic passe à la suivante ; la dernière, si L/P/U, arrive de dos et se retourne. */
 export default function CardStack({ slots, onDone }: { slots: Slot[]; onDone: () => void }) {
+  const reduce = useReducedMotion() ?? false;
   const [index, setIndex] = useState(0);
   const [dir, setDir] = useState(1);
+  const last = slots.length - 1;
+  const special = last >= 0 && isSpecial(slots[last].card.rarity);
+  const [rawPhase, setPhase] = useState<Phase>(special ? "hidden" : "revealed");
+  const onFinal = special && index === last;
+  // Dès que la dernière carte arrive sur le dessus, elle se charge
+  const phase: Phase = rawPhase === "hidden" && onFinal ? "charge" : rawPhase;
+  const fx = special ? FX[slots[last].card.rarity] : undefined;
+
+  /** Retourne la dernière carte (fin de la charge, ou clic impatient). */
+  const flip = useCallback(() => {
+    setPhase((p) => (p === "hidden" || p === "charge" ? "flip" : p));
+  }, []);
 
   const advance = useCallback((d: number) => {
+    if (onFinal && phase !== "revealed") return flip();
     setDir(d);
     setIndex((i) => i + 1);
-  }, []);
+  }, [onFinal, phase, flip]);
 
   useEffect(() => {
     if (index >= slots.length) onDone();
   }, [index, slots.length, onDone]);
 
-  // Confettis uniquement quand une carte holo apparaît sur le dessus de la pile
+  // Fin de la charge : la carte se retourne toute seule
+  useEffect(() => {
+    if (phase !== "charge" || !fx) return;
+    const t = setTimeout(flip, reduce ? 300 : fx.charge);
+    return () => clearTimeout(t);
+  }, [phase, fx, reduce, flip]);
+  useEffect(() => {
+    if (phase !== "flip" || !fx) return;
+    const t1 = setTimeout(() => {
+      const shoot = (x: number, angle: number) =>
+        confetti({ particleCount: 140, angle, spread: 70, startVelocity: 60, origin: { x, y: 0.7 }, colors: fx.confetti, disableForReducedMotion: true });
+      confetti({ particleCount: 200, spread: 140, startVelocity: 50, origin: { y: 0.45 }, colors: fx.confetti, disableForReducedMotion: true });
+      shoot(0, 60);
+      shoot(1, 120);
+    }, reduce ? 0 : 380);
+    const t2 = setTimeout(() => setPhase("revealed"), reduce ? 100 : 900);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, [phase, fx, reduce]);
+
+  // Confettis quand une carte holo apparaît face visible sur le dessus de la pile
   useEffect(() => {
     const s = slots[index];
-    if (s?.is_holo) {
+    if (s?.is_holo && !(index === last && special)) {
       confetti({ particleCount: 120, spread: 80, origin: { y: 0.55 }, colors: ["#7dd3fc", "#f0abfc", "#fde68a", "#ffffff"] });
     }
-  }, [index, slots]);
+  }, [index, slots, last, special]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -39,44 +94,78 @@ export default function CardStack({ slots, onDone }: { slots: Slot[]; onDone: ()
 
   const visible = slots.map((s, i) => ({ s, i })).filter(({ i }) => i >= index && i < index + 4).reverse();
   const current = slots[index];
+  const finalScene = onFinal && fx;
+  const showInfo = current && !(onFinal && phase !== "revealed");
 
   return (
-    <div className="flex flex-col items-center gap-6">
-      <p className="text-sm text-zinc-400">
-        Carte {Math.min(index + 1, slots.length)} / {slots.length} · clique sur la carte pour passer
+    <div className="flex w-full touch-manipulation flex-col items-center gap-4 sm:gap-6">
+      {/* Assombrissement + rayons pendant la révélation finale */}
+      <AnimatePresence>
+        {finalScene && (
+          <motion.div key="final-bg" aria-hidden className="pointer-events-none fixed inset-0 z-30 overflow-hidden bg-black/85"
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.5 }}>
+            <motion.div className="absolute left-1/2 top-1/2 h-[220vmax] w-[220vmax] -translate-x-1/2 -translate-y-1/2"
+              style={{
+                background: `repeating-conic-gradient(from 0deg, ${fx.rays} 0deg 6deg, transparent 6deg 18deg)`,
+                maskImage: "radial-gradient(circle, black 0, transparent 38%)", WebkitMaskImage: "radial-gradient(circle, black 0, transparent 38%)",
+              }}
+              animate={{ rotate: 360, opacity: phase === "revealed" || phase === "flip" ? 1 : 0.25, scale: phase === "charge" ? 0.8 : 1 }}
+              transition={{ rotate: { duration: 26, repeat: Infinity, ease: "linear" }, opacity: { duration: 0.6 }, scale: { duration: 0.6 } }} />
+            {phase === "flip" && (
+              <motion.div className="absolute inset-0 bg-white" initial={{ opacity: 0 }} animate={{ opacity: [0, 0.95, 0] }} transition={{ duration: 0.7, times: [0, 0.45, 1] }} />
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <p className={`relative h-5 text-sm text-zinc-400 ${finalScene ? "z-40" : ""}`}>
+        Carte {Math.min(index + 1, slots.length)} / {slots.length} · {finalScene && phase !== "revealed" ? "la dernière carte…" : "touche la carte pour passer"}
       </p>
 
-      <div className="relative aspect-[3/4] w-64 sm:w-72">
+      <div className={`relative aspect-[3/4] booster-w ${finalScene ? "z-40" : ""}`}>
         <AnimatePresence custom={dir}>
           {visible.map(({ s, i }) => (
-            <StackCard key={i} slot={s} depth={i - index} dir={dir} onSwipe={advance} />
+            <StackCard key={i} slot={s} depth={i - index} dir={dir} onSwipe={advance}
+              final={i === last && special ? { phase, fx: fx!, reduce } : undefined} />
           ))}
         </AnimatePresence>
       </div>
 
-      <div className="h-10 text-center">
-        {current && (
+      {/* Hauteur fixe : l'annonce de rareté ne pousse pas le bouton */}
+      <div className={`relative flex h-[4.25rem] flex-col items-center justify-start text-center ${finalScene ? "z-40" : ""}`}>
+        {finalScene && phase === "revealed" && current ? (
+          <motion.div initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 12 }}>
+            <p className={`font-serif text-3xl font-black uppercase tracking-widest sm:text-4xl ${fx.text}`}>{RARITY_LABEL[current.card.rarity]} !</p>
+            <p className="mt-1 text-sm text-zinc-300">
+              {current.card.name}
+              {current.is_holo && <span className="font-semibold text-sky-300"> · ✦ Holo</span>}
+            </p>
+          </motion.div>
+        ) : showInfo ? (
           <p className="text-sm">
             <span className="font-semibold text-amber-300">{RARITY_LABEL[current.card.rarity]}</span>
             {current.is_holo && <span className="font-semibold text-sky-300"> · ✦ Holo</span>}
             <span className="text-zinc-400"> — {current.card.name}</span>
           </p>
-        )}
+        ) : null}
       </div>
 
       <button type="button" onClick={() => advance(1)}
-        className="rounded-lg border border-zinc-700 px-5 py-2 text-sm hover:bg-zinc-900">
-        {index >= slots.length - 1 ? "Voir le récapitulatif" : "Carte suivante →"}
+        className={`relative rounded-lg border border-zinc-700 px-5 py-2 text-sm hover:bg-zinc-900 ${finalScene ? "z-40 bg-zinc-950" : ""}`}>
+        {onFinal && phase !== "revealed" ? "Retourner la carte" : index >= last ? "Voir le récapitulatif" : "Carte suivante →"}
       </button>
     </div>
   );
 }
 
-function StackCard({ slot, depth, dir, onSwipe }: {
-  slot: Slot; depth: number; dir: number; onSwipe: (d: number) => void;
+type Final = { phase: Phase; fx: NonNullable<(typeof FX)[Rarity]>; reduce: boolean };
+
+function StackCard({ slot, depth, dir, onSwipe, final }: {
+  slot: Slot; depth: number; dir: number; onSwipe: (d: number) => void; final?: Final;
 }) {
   const isTop = depth === 0;
   const tapRef = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
+  const faceDown = final && final.phase !== "revealed";
 
   return (
     <motion.div
@@ -108,19 +197,65 @@ function StackCard({ slot, depth, dir, onSwipe }: {
         }}
         onPointerCancel={() => { tapRef.current = null; }}
       >
-        <InteractiveCard card={slot.card} holo={slot.is_holo} tilt={isTop} />
-
-        <div className="pointer-events-none absolute -right-2 -top-2 z-20 flex flex-col items-end gap-1">
-          {slot.is_new && (
-            <span className="rounded-full bg-amber-400 px-2.5 py-0.5 text-xs font-bold text-zinc-950 shadow">NOUVEAU</span>
-          )}
-          {slot.is_holo && (
-            <span className="rounded-full bg-gradient-to-r from-sky-300 via-fuchsia-300 to-amber-200 px-2.5 py-0.5 text-xs font-bold text-zinc-950 shadow">
-              ✦ HOLO
-            </span>
-          )}
-        </div>
+        {faceDown && isTop ? (
+          <FlipCard slot={slot} final={final} />
+        ) : faceDown ? (
+          <CardBack />
+        ) : (
+          <>
+            {final && (
+              <motion.div aria-hidden className="pointer-events-none absolute -inset-6 rounded-[10%] blur-2xl"
+                style={{ background: final.fx.glow }} initial={{ opacity: 0.9 }} animate={{ opacity: [0.45, 0.7, 0.45] }}
+                transition={{ duration: 2.4, repeat: Infinity }} />
+            )}
+            <InteractiveCard card={slot.card} holo={slot.is_holo} tilt={isTop} />
+            <div className="pointer-events-none absolute -right-2 -top-2 z-20 flex flex-col items-end gap-1">
+              {slot.is_new && (
+                <span className="rounded-full bg-amber-400 px-2.5 py-0.5 text-xs font-bold text-zinc-950 shadow">NOUVEAU</span>
+              )}
+              {slot.is_holo && (
+                <span className="rounded-full bg-gradient-to-r from-sky-300 via-fuchsia-300 to-amber-200 px-2.5 py-0.5 text-xs font-bold text-zinc-950 shadow">
+                  ✦ HOLO
+                </span>
+              )}
+            </div>
+          </>
+        )}
       </div>
     </motion.div>
+  );
+}
+
+/** Dernière carte : de dos, elle tremble et se charge de lumière, puis se retourne. */
+function FlipCard({ slot, final }: { slot: Slot; final: Final }) {
+  const { phase, fx, reduce } = final;
+  const charging = phase === "charge" || phase === "hidden";
+
+  return (
+    <div className="relative h-full w-full" style={{ perspective: 1200 }}>
+      {/* Halo de rareté derrière la carte */}
+      <motion.div aria-hidden className="absolute -inset-6 rounded-[10%] blur-2xl"
+        style={{ background: fx.glow }}
+        animate={charging
+          ? { opacity: reduce ? 0.5 : [0.15, 0.7, 0.3, 0.9], scale: reduce ? 1 : [0.95, 1.05, 1, 1.1] }
+          : { opacity: [0.9, 1, 0.7], scale: [1.1, 1.35, 1.15] }}
+        transition={charging ? { duration: 1.2, repeat: Infinity, repeatType: "mirror" } : { duration: 0.9 }} />
+
+      <motion.div className="relative h-full w-full" style={{ transformStyle: "preserve-3d" }}
+        initial={{ rotateY: 0 }}
+        animate={charging
+          ? { rotateY: 0, x: reduce ? 0 : [0, -3, 3, -4, 4, -2, 0], rotate: reduce ? 0 : [0, -0.8, 0.8, 0] }
+          : { rotateY: 180, scale: [1, 1.18, 1], x: 0, rotate: 0 }}
+        transition={charging
+          ? { duration: 0.45, repeat: Infinity }
+          : { duration: reduce ? 0.01 : 0.85, ease: [0.2, 0.8, 0.2, 1] }}>
+        <div className="absolute inset-0 [backface-visibility:hidden]">
+          <CardBack />
+        </div>
+        <div className="absolute inset-0 [backface-visibility:hidden] [transform:rotateY(180deg)]">
+          <InteractiveCard card={slot.card} holo={slot.is_holo} tilt={false} />
+        </div>
+      </motion.div>
+    </div>
   );
 }

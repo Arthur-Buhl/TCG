@@ -6,10 +6,9 @@ import { RARITY_RANK, type PackResult, type Rarity, type Slot } from "@/lib/type
 import BoosterPack from "./booster/BoosterPack";
 import CardStack from "./booster/CardStack";
 import Recap from "./booster/Recap";
-import Secret from "./booster/Secret";
 import Countdown from "./Countdown";
 
-type Stage = "sealed" | "secret" | "stack" | "recap";
+type Stage = "sealed" | "stack" | "recap";
 
 const bestRarity = (slots: Slot[]) => slots.reduce((b, s) => (RARITY_RANK[s.card.rarity] > RARITY_RANK[b] ? s.card.rarity : b), "commun" as Rarity);
 
@@ -25,7 +24,7 @@ export default function PackOpener({ initialNextAt, unlimited = false }: { initi
   const onCooldownDone = useCallback(() => setReady(true), []);
   const onStackDone = useCallback(() => setStage("recap"), []);
 
-  /** Appelé quand le paquet est déchiré : RPC serveur (tirage atomique) + durée minimale de l'animation. */
+  /** Appelé quand le paquet est ouvert : RPC serveur (tirage atomique) + durée minimale de l'animation. */
   async function open(): Promise<Rarity | null> {
     setError(null);
     const [{ data, error }] = await Promise.all([createClient().rpc("open_pack"), wait(700)]);
@@ -45,31 +44,31 @@ export default function PackOpener({ initialNextAt, unlimited = false }: { initi
     return bestRarity(res.slots);
   }
 
-  /** Après la lumière de déchirure : animation secrète si légendaire ou mieux, sinon la pile de cartes. */
-  function afterTear(best: Rarity) {
-    setStage(RARITY_RANK[best] >= RARITY_RANK.legendaire ? "secret" : "stack");
-  }
+  /** Après l'ouverture : la pile de cartes (la révélation des légendaires et + se fait sur la dernière carte). */
+  const afterTear = useCallback(() => setStage("stack"), []);
 
-  const secret = slots.find((s) => s.card.rarity === bestRarity(slots));
-  if (stage === "secret" && secret) return <Secret card={secret.card} onDone={() => setStage("stack")} />;
   if (stage === "stack") return <CardStack slots={slots} onDone={onStackDone} />;
   if (stage === "recap") return <Recap slots={slots} onAgain={() => setStage("sealed")} />;
 
   return (
-    <div className="flex flex-col items-center gap-6">
-      <div className="relative">
-        <div aria-hidden className={`pointer-events-none absolute -inset-16 rounded-full bg-amber-400/20 blur-3xl ${ready ? "animate-pulse" : "opacity-30"}`} />
+    <div className="flex w-full touch-manipulation flex-col items-center gap-4 sm:gap-6">
+      <p className="h-5 text-sm text-zinc-400">{ready ? "Ton booster est prêt" : "Booster en recharge"}</p>
+      {/* Même zone que la pile de cartes : le paquet et la 1re carte occupent la même place */}
+      <div className="relative aspect-[3/4] booster-w">
+        <div aria-hidden className={`pointer-events-none absolute inset-0 rounded-full bg-amber-400/20 blur-3xl ${ready ? "animate-pulse" : "opacity-30"}`} />
         <BoosterPack disabled={!ready} onTear={open} onTorn={afterTear} />
       </div>
-      {ready ? (
-        <p className="text-sm text-zinc-400">Déchire le haut du paquet pour l&apos;ouvrir.</p>
-      ) : (
-        <div className="text-center">
-          <p className="mb-2 text-sm text-zinc-400">Prochain booster dans</p>
-          <Countdown target={nextAt} onDone={onCooldownDone} />
-        </div>
-      )}
-      {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+      <div className="flex h-[4.25rem] flex-col items-center justify-start text-center">
+        {ready ? (
+          <p className="text-sm text-zinc-400">Touche le paquet (ou fais glisser le doigt dessus) pour l&apos;ouvrir.</p>
+        ) : (
+          <>
+            <p className="mb-1 text-sm text-zinc-400">Prochain booster dans</p>
+            <Countdown target={nextAt} onDone={onCooldownDone} />
+          </>
+        )}
+        {error && <p role="alert" className="mt-1 text-sm text-red-400">{error}</p>}
+      </div>
     </div>
   );
 }

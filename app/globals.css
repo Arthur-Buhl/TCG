@@ -12,6 +12,23 @@
   --color-amber-950: #1c1608;
 }
 
+/* Rien ne doit élargir la page sur téléphone (cartes qui partent sur le côté, halos). */
+html,
+body {
+  overflow-x: clip;
+}
+
+/* Largeur du paquet et des cartes pendant l'ouverture : s'adapte à la hauteur de l'écran
+   (titre, textes et bouton compris) pour que tout tienne sans défiler sur téléphone. */
+.booster-w {
+  width: clamp(10rem, calc((100dvh - 380px) * 0.75), 16rem);
+}
+@media (min-width: 640px) {
+  .booster-w {
+    width: clamp(12rem, calc((100dvh - 420px) * 0.75), 18rem);
+  }
+}
+
 body {
   background: #0a0908;
   color: #e8e2d4;
