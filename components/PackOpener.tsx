@@ -2,13 +2,16 @@
 
 import { useCallback, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import type { PackResult, Slot } from "@/lib/types";
+import { RARITY_RANK, type PackResult, type Rarity, type Slot } from "@/lib/types";
 import BoosterPack from "./booster/BoosterPack";
 import CardStack from "./booster/CardStack";
 import Recap from "./booster/Recap";
+import Secret from "./booster/Secret";
 import Countdown from "./Countdown";
 
-type Stage = "sealed" | "stack" | "recap";
+type Stage = "sealed" | "secret" | "stack" | "recap";
+
+const bestRarity = (slots: Slot[]) => slots.reduce((b, s) => (RARITY_RANK[s.card.rarity] > RARITY_RANK[b] ? s.card.rarity : b), "commun" as Rarity);
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -23,7 +26,7 @@ export default function PackOpener({ initialNextAt, unlimited = false }: { initi
   const onStackDone = useCallback(() => setStage("recap"), []);
 
   /** Appelé quand le paquet est déchiré : RPC serveur (tirage atomique) + durée minimale de l'animation. */
-  async function open(): Promise<boolean> {
+  async function open(): Promise<Rarity | null> {
     setError(null);
     const [{ data, error }] = await Promise.all([createClient().rpc("open_pack"), wait(700)]);
     if (error) {
@@ -31,7 +34,7 @@ export default function PackOpener({ initialNextAt, unlimited = false }: { initi
         setNextAt(new Date(error.details).getTime());
         setReady(false);
       } else setError(error.message);
-      return false;
+      return null;
     }
     const res = data as PackResult;
     setSlots(res.slots);
@@ -39,10 +42,16 @@ export default function PackOpener({ initialNextAt, unlimited = false }: { initi
       setNextAt(new Date(res.next_at).getTime());
       setReady(false);
     }
-    setStage("stack");
-    return true;
+    return bestRarity(res.slots);
   }
 
+  /** Après la lumière de déchirure : animation secrète si légendaire ou mieux, sinon la pile de cartes. */
+  function afterTear(best: Rarity) {
+    setStage(RARITY_RANK[best] >= RARITY_RANK.legendaire ? "secret" : "stack");
+  }
+
+  const secret = slots.find((s) => s.card.rarity === bestRarity(slots));
+  if (stage === "secret" && secret) return <Secret card={secret.card} onDone={() => setStage("stack")} />;
   if (stage === "stack") return <CardStack slots={slots} onDone={onStackDone} />;
   if (stage === "recap") return <Recap slots={slots} onAgain={() => setStage("sealed")} />;
 
@@ -50,7 +59,7 @@ export default function PackOpener({ initialNextAt, unlimited = false }: { initi
     <div className="flex flex-col items-center gap-6">
       <div className="relative">
         <div aria-hidden className={`pointer-events-none absolute -inset-16 rounded-full bg-amber-400/20 blur-3xl ${ready ? "animate-pulse" : "opacity-30"}`} />
-        <BoosterPack disabled={!ready} onTear={open} />
+        <BoosterPack disabled={!ready} onTear={open} onTorn={afterTear} />
       </div>
       {ready ? (
         <p className="text-sm text-zinc-400">Déchire le haut du paquet pour l&apos;ouvrir.</p>
