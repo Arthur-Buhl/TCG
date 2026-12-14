@@ -32,6 +32,7 @@ Déployé sur Vercel (`main` → production). Variables : `NEXT_PUBLIC_SUPABASE_
 
 6. `admin_images.sql` : bibliothèque d'images admin (table `admin_images` + bucket PRIVÉ `admin-images`, tout en `is_admin()`).
 7. `admin_images_done.sql` : case « Déjà fait » sur les images de la bibliothèque (partagée entre admins).
+8. `cards_source_image.sql` : colonne `cards.source_image_id` + trigger qui synchronise automatiquement `admin_images.done`.
 
 Après ta propre inscription : `update public.profiles set is_admin = true where username = 'TON_PSEUDO';`
 

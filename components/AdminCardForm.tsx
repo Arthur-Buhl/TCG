@@ -78,8 +78,10 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
         image_url = supabase.storage.from("cards").getPublicUrl(path).data.publicUrl;
       }
 
+      const source_image_id = src ? (srcId ?? null) : (card?.source_image_id ?? null);
+
       const { error } = await supabase.from("cards").upsert(
-        { card_number: cardNumber, name: name.trim(), rarity, image_url },
+        { card_number: cardNumber, name: name.trim(), rarity, image_url, source_image_id },
         { onConflict: "card_number" },
       );
       if (error) throw error;
@@ -110,7 +112,7 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
           <p>Photo</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => setShowLibrary((v) => !v)} className="rounded-md bg-zinc-800 px-3 py-1.5 text-zinc-200">
-              {showLibrary ? "Fermer la bibliothèque" : `Choisir dans la bibliothèque (${images.length})`}
+              {showLibrary ? "Fermer la bibliothèque" : `Choisir dans la bibliothèque (${images.filter((i) => !i.done).length} à faire)`}
             </button>
             <label className="cursor-pointer rounded-md bg-zinc-800 px-3 py-1.5 text-zinc-200">
               Importer une image

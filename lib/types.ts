@@ -19,6 +19,7 @@ export type Card = {
   is_holo: boolean;
   frame_style: string;
   image_url: string | null;
+  source_image_id?: string | null;
   first_discovered_by: string | null;
 };
 
