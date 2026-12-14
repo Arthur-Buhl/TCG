@@ -77,7 +77,7 @@ export default function CardStack({ slots, onDone }: { slots: Slot[]; onDone: ()
       shoot(0, 60);
       shoot(1, 120);
     }, reduce ? 0 : 380);
-    const t2 = setTimeout(() => setPhase("revealed"), reduce ? 100 : 900);
+    const t2 = setTimeout(() => setPhase("revealed"), reduce ? 100 : 850);
     return () => { clearTimeout(t1); clearTimeout(t2); };
   }, [phase, fx, reduce, slots, last]);
 
@@ -132,6 +132,7 @@ export default function CardStack({ slots, onDone }: { slots: Slot[]; onDone: ()
         <AnimatePresence custom={dir}>
           {visible.map(({ s, i }) => (
             <StackCard key={i} slot={s} depth={i - index} dir={dir} onSwipe={advance}
+              hideBehind={current?.card.rarity === "prismatique"}
               final={i === last && special ? { phase, fx: fx!, reduce } : undefined} />
           ))}
         </AnimatePresence>
@@ -166,8 +167,8 @@ export default function CardStack({ slots, onDone }: { slots: Slot[]; onDone: ()
 
 type Final = { phase: Phase; fx: NonNullable<(typeof FX)[Rarity]>; reduce: boolean };
 
-function StackCard({ slot, depth, dir, onSwipe, final }: {
-  slot: Slot; depth: number; dir: number; onSwipe: (d: number) => void; final?: Final;
+function StackCard({ slot, depth, dir, onSwipe, hideBehind, final }: {
+  slot: Slot; depth: number; dir: number; onSwipe: (d: number) => void; hideBehind?: boolean; final?: Final;
 }) {
   const t = useT();
   const isTop = depth === 0;
@@ -179,7 +180,7 @@ function StackCard({ slot, depth, dir, onSwipe, final }: {
       className="absolute inset-0"
       style={{ zIndex: 10 - depth }}
       initial={{ opacity: 0, y: 40, scale: 0.9 }}
-      animate={{ opacity: depth > 2 ? 0 : 1, y: depth * 14, scale: 1 - depth * 0.05 }}
+      animate={{ opacity: depth > 2 || (depth > 0 && hideBehind) ? 0 : 1, y: depth * 14, scale: 1 - depth * 0.05 }}
       variants={{ exit: (d: number) => ({ x: d * 520, rotate: d * 18, opacity: 0, transition: { duration: 0.35 } }) }}
       exit="exit"
       custom={dir}
@@ -210,11 +211,6 @@ function StackCard({ slot, depth, dir, onSwipe, final }: {
           <CardBack />
         ) : (
           <>
-            {final && (
-              <motion.div aria-hidden className="pointer-events-none absolute -inset-6 rounded-[10%] blur-2xl"
-                style={{ background: final.fx.glow }} initial={{ opacity: 0.9 }} animate={{ opacity: [0.45, 0.7, 0.45] }}
-                transition={{ duration: 2.4, repeat: Infinity }} />
-            )}
             <InteractiveCard card={slot.card} holo={slot.is_holo} tilt={isTop} />
             <div className="pointer-events-none absolute -right-2 -top-2 z-20 flex flex-col items-end gap-1">
               {slot.is_new && (

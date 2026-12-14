@@ -183,6 +183,10 @@ h1, h2 {
   perspective: 950px;
 }
 
+.booster-w .card-wrapper[data-interactive="true"] {
+  perspective: calc(var(--bw) * 2.97);
+}
+
 .card-wrapper[data-interactive="true"] .card-3d-body {
   transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
   transform-style: preserve-3d;
