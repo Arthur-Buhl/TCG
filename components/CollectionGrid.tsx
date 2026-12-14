@@ -28,9 +28,14 @@ export default function CollectionGrid({ entries }: { entries: CollectionEntry[]
 
   useEffect(() => {
     if (!openId) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpenId(null); };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
   }, [openId]);
 
   return (
@@ -49,7 +54,7 @@ export default function CollectionGrid({ entries }: { entries: CollectionEntry[]
             <button key={c.id} type="button" onClick={() => inspect(c.id)} aria-label={`Inspecter ${c.name}`}
               className="group text-left">
               <div className="transition-transform group-hover:-translate-y-1">
-                <Card title={c.name} imageUrl={c.image_url} rarity={c.rarity} />
+                <Card title={c.name} imageUrl={c.image_url} rarity={c.rarity} isHolo={holoQuantity > 0} />
               </div>
               <div className="mt-2 flex items-center justify-between gap-2 text-sm text-zinc-400">
                 <span className="font-mono">{cardNo(c.card_number)} · {RARITY_LABEL[c.rarity]}</span>
@@ -76,7 +81,7 @@ export default function CollectionGrid({ entries }: { entries: CollectionEntry[]
       {selected && (
         <div role="dialog" aria-modal="true" aria-label={`Inspection de ${selected.card.name}`}
           onClick={() => setOpenId(null)}
-          className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/85 p-4 backdrop-blur-sm">
+          className="fixed inset-0 z-50 grid place-items-center overflow-hidden bg-black/85 p-4 backdrop-blur-sm">
           <div onClick={(e) => e.stopPropagation()} className="relative w-72 sm:w-80">
             <button type="button" onClick={() => setOpenId(null)} aria-label="Fermer"
               className="absolute -top-2 right-0 z-10 -translate-y-full rounded-full px-3 py-1 text-sm text-zinc-300 hover:text-white">

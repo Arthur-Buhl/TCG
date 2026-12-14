@@ -15,19 +15,28 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
   const router = useRouter();
   const [name, setName] = useState(card?.name ?? "");
   const [rarity, setRarity] = useState<Rarity>(card?.rarity ?? "commun");
-  const [src, setSrc] = useState<string | null>(null);        // image source à recadrer (URL signée de la bibliothèque)
+  const [src, setSrc] = useState<string | null>(card?.image_url ?? null); // image source à recadrer
   const [srcId, setSrcId] = useState<string | undefined>();
   const [crop, setCrop] = useState<Crop>(DEFAULT_CROP);
   const [img, setImg] = useState<HTMLImageElement | null>(null);
+  const [imageDirty, setImageDirty] = useState(false);
   const [showLibrary, setShowLibrary] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const sourceImage = card?.source_image_id ? images.find((i) => i.id === card.source_image_id) : undefined;
+
+  function handleCrop(next: Crop) {
+    setCrop(next);
+    setImageDirty(true);
+  }
 
   function pickImage(i: AdminImage | null) {
     setSrc(i?.url ?? null);
     setSrcId(i?.id);
     setCrop(DEFAULT_CROP);
     setImg(null);
+    setImageDirty(Boolean(i));
     setShowLibrary(false);
   }
 
@@ -63,7 +72,7 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
       const supabase = createClient();
       let image_url = card?.image_url ?? null;
 
-      if (src) {
+      if (src && imageDirty) {
         if (!img) throw new Error("L'image n'est pas encore chargée.");
         const blob = await renderCrop(img, crop);
         // Nom unique à chaque upload : avec un cache d'1 an, réutiliser le même nom servirait l'ancienne photo.
@@ -76,7 +85,7 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
         image_url = supabase.storage.from("cards").getPublicUrl(path).data.publicUrl;
       }
 
-      const source_image_id = src ? (srcId ?? null) : (card?.source_image_id ?? null);
+      const source_image_id = srcId ?? card?.source_image_id ?? null;
 
       const { error } = await supabase.from("cards").upsert(
         { card_number: cardNumber, name: name.trim(), rarity, image_url, source_image_id },
@@ -84,7 +93,8 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
       );
       if (error) throw error;
 
-      pickImage(null);
+      if (!card) pickImage(null);
+      else setImageDirty(false);
       setStatus("Enregistré ✓");
       router.refresh();
     } catch (err) {
@@ -116,9 +126,13 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
               Importer une image
               <input type="file" accept="image/*" className="hidden" onChange={(e) => { importFile(e.target.files?.[0]); e.target.value = ""; }} />
             </label>
+            {sourceImage && src !== sourceImage.url && (
+              <button type="button" onClick={() => pickImage(sourceImage)} className="rounded-md bg-zinc-800 px-3 py-1.5 text-zinc-200">
+                Repartir de l&apos;image d&apos;origine
+              </button>
+            )}
           </div>
           {showLibrary && <ImageGrid images={images} selectedId={srcId} onPick={pickImage} />}
-          {!src && card?.image_url && <p className="text-xs text-zinc-500">Photo actuelle conservée tant que tu n&apos;en choisis pas une autre.</p>}
         </div>
         <div className="flex items-center gap-3">
           <button disabled={saving} className="rounded-lg bg-amber-400 px-4 py-2 text-sm font-semibold text-zinc-950 disabled:opacity-50">
@@ -136,7 +150,7 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
       <div className="mx-auto w-full max-w-[340px]">
         <p className="mb-2 text-xs text-zinc-500">{src ? "Édition directe sur la carte" : "Aperçu"}</p>
         {src ? (
-          <CropEditor key={src} src={src} crop={crop} onCrop={setCrop} onReady={setImg} title={name || "Nom de la carte"} rarity={rarity} />
+          <CropEditor key={src} src={src} crop={crop} onCrop={handleCrop} onReady={setImg} title={name || "Nom de la carte"} rarity={rarity} />
         ) : (
           <Card title={name || "Nom de la carte"} imageUrl={card?.image_url} rarity={rarity} />
         )}

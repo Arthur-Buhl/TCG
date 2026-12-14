@@ -1,22 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import { cardNo, RARITY_LABEL, type AdminImage, type Card } from "@/lib/types";
+import { cardNo, RARITY_LABEL, type AdminImage, type Card as CardT } from "@/lib/types";
 import AdminCardForm from "./AdminCardForm";
+import Card from "./Card";
+import CollectionGrid from "./CollectionGrid";
 import ImageLibrary from "./ImageLibrary";
 
-const input = "w-full rounded-lg bg-zinc-900 border border-zinc-700 px-3 py-2 text-sm outline-none focus:border-amber-400";
-
-export default function AdminCards({ cards, nextNumber, images }: { cards: Card[]; nextNumber: number; images: AdminImage[] }) {
-  const [tab, setTab] = useState<"create" | "edit" | "images">("create");
+export default function AdminCards({ cards, nextNumber, images }: { cards: CardT[]; nextNumber: number; images: AdminImage[] }) {
+  const [tab, setTab] = useState<"create" | "edit" | "collection" | "images">("create");
   const [selectedId, setSelectedId] = useState("");
   const selected = cards.find((c) => c.id === selectedId);
 
   return (
     <section>
-      <div className="mb-4 grid max-w-lg grid-cols-3 rounded-lg bg-zinc-900 p-1 text-sm">
-        {([["create", "Créer une carte"], ["edit", `Modifier (${cards.length})`], ["images", `Images (${images.length})`]] as const).map(([k, label]) => (
-          <button key={k} type="button" onClick={() => setTab(k)}
+      <div className="mb-4 grid max-w-2xl grid-cols-2 gap-1 rounded-lg bg-zinc-900 p-1 text-sm sm:grid-cols-4">
+        {([["create", "Créer une carte"], ["edit", `Modifier (${cards.length})`], ["collection", `Collection (${cards.length})`], ["images", `Images (${images.length})`]] as const).map(([k, label]) => (
+          <button key={k} type="button" onClick={() => { setTab(k); setSelectedId(""); }}
             className={`rounded-md py-2 ${tab === k ? "bg-zinc-700 text-white" : "text-zinc-400"}`}>
             {label}
           </button>
@@ -25,20 +25,35 @@ export default function AdminCards({ cards, nextNumber, images }: { cards: Card[
 
       {tab === "images" ? (
         <ImageLibrary images={images} />
+      ) : tab === "collection" ? (
+        <CollectionGrid entries={cards.map((card) => ({ card, discoverer: null, quantity: 1, holoQuantity: 1 }))} />
       ) : tab === "create" ? (
         <AdminCardForm key={`new-${nextNumber}`} cardNumber={nextNumber} images={images} />
+      ) : !selected ? (
+        !cards.length ? (
+          <p className="text-sm text-zinc-400">Aucune carte pour l&apos;instant.</p>
+        ) : (
+          <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4">
+            {cards.map((c) => (
+              <button key={c.id} type="button" onClick={() => setSelectedId(c.id)} aria-label={`Modifier ${c.name}`}
+                className="group text-left">
+                <div className="transition-transform group-hover:-translate-y-1">
+                  <Card title={c.name} imageUrl={c.image_url} rarity={c.rarity} />
+                </div>
+                <div className="mt-2 flex items-center justify-between gap-2 text-sm text-zinc-400">
+                  <span className="font-mono">{cardNo(c.card_number)} · {RARITY_LABEL[c.rarity]}</span>
+                </div>
+              </button>
+            ))}
+          </div>
+        )
       ) : (
         <div className="space-y-4">
-          <select value={selectedId} onChange={(e) => setSelectedId(e.target.value)} className={input} aria-label="Choisir une carte">
-            <option value="">{cards.length ? "Choisir une carte…" : "Aucune carte pour l'instant"}</option>
-            {cards.map((c) => (
-              <option key={c.id} value={c.id}>{cardNo(c.card_number)} — {c.name} ({RARITY_LABEL[c.rarity]})</option>
-            ))}
-          </select>
-          {selected && (
-            <AdminCardForm key={`${selected.id}-${selected.image_url}`} cardNumber={selected.card_number} card={selected} images={images}
-              onDeleted={() => setSelectedId("")} />
-          )}
+          <button type="button" onClick={() => setSelectedId("")} className="rounded-lg bg-zinc-800 px-3 py-1.5 text-sm text-zinc-200 hover:bg-zinc-700">
+            ← Retour aux cartes
+          </button>
+          <AdminCardForm key={`${selected.id}-${selected.image_url}`} cardNumber={selected.card_number} card={selected} images={images}
+            onDeleted={() => setSelectedId("")} />
         </div>
       )}
     </section>
