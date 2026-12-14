@@ -4,10 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { DEFAULT_CROP, MAX_ZOOM, drawnSize, minZoomForRotation, type Crop } from "@/lib/cropImage";
 import type { Rarity } from "@/lib/types";
 import Card from "./Card";
+import { getCachedBlob } from "@/lib/imageCache";
 
 type Props = {
   /** URL (signée ou blob:) de l'image à recadrer. */
   src: string;
+  /** Chemin de l'image dans la bibliothèque : active le cache local. */
+  cacheKey?: string;
   crop: Crop;
   onCrop: (c: Crop) => void;
   /** Image chargée (même origine via blob:, donc exportable en canvas). */
@@ -24,7 +27,7 @@ function normalizeAngle(deg: number): number {
 }
 
 /** Éditeur direct sur la carte : glisser pour déplacer, molette / curseur pour zoomer, rotation libre ou par ±90°. */
-export default function CropEditor({ src, crop, onCrop, onReady, title, rarity }: Props) {
+export default function CropEditor({ src, cacheKey, crop, onCrop, onReady, title, rarity }: Props) {
   const frame = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; crop: Crop } | null>(null);
   const [img, setImg] = useState<HTMLImageElement | null>(null);
@@ -37,7 +40,7 @@ export default function CropEditor({ src, crop, onCrop, onReady, title, rarity }
     let objectUrl: string | null = null;
     (async () => {
       try {
-        const blob = await (await fetch(src)).blob();
+        const blob = cacheKey ? await getCachedBlob(cacheKey, src) : await (await fetch(src)).blob();
         objectUrl = URL.createObjectURL(blob);
         const el = new Image();
         el.src = objectUrl;

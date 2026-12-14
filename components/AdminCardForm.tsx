@@ -17,6 +17,7 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
   const [rarity, setRarity] = useState<Rarity>(card?.rarity ?? "commun");
   const [src, setSrc] = useState<string | null>(card?.image_url ?? null); // image source à recadrer
   const [srcId, setSrcId] = useState<string | undefined>();
+  const [srcPath, setSrcPath] = useState<string | undefined>();
   const [crop, setCrop] = useState<Crop>(DEFAULT_CROP);
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   const [imageDirty, setImageDirty] = useState(false);
@@ -34,6 +35,7 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
   function pickImage(i: AdminImage | null) {
     setSrc(i?.url ?? null);
     setSrcId(i?.id);
+    setSrcPath(i?.path);
     setCrop(DEFAULT_CROP);
     setImg(null);
     setImageDirty(Boolean(i));
@@ -150,7 +152,7 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
       <div className="mx-auto w-full max-w-[340px]">
         <p className="mb-2 text-xs text-zinc-500">{src ? "Édition directe sur la carte" : "Aperçu"}</p>
         {src ? (
-          <CropEditor key={src} src={src} crop={crop} onCrop={handleCrop} onReady={setImg} title={name || "Nom de la carte"} rarity={rarity} />
+          <CropEditor key={src} src={src} cacheKey={srcPath} crop={crop} onCrop={handleCrop} onReady={setImg} title={name || "Nom de la carte"} rarity={rarity} />
         ) : (
           <Card title={name || "Nom de la carte"} imageUrl={card?.image_url} rarity={rarity} />
         )}

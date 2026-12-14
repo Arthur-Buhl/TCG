@@ -4,7 +4,9 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { compressForLibrary } from "@/lib/compressImage";
+import { putCachedBlob, removeCachedBlob } from "@/lib/imageCache";
 import type { AdminImage } from "@/lib/types";
+import CachedImage from "./CachedImage";
 
 /** Envoie une image dans le bucket PRIVÉ `admin-images` et renvoie sa fiche avec une URL signée. */
 export async function uploadToLibrary(file: File): Promise<AdminImage> {
@@ -18,6 +20,7 @@ export async function uploadToLibrary(file: File): Promise<AdminImage> {
     await supabase.storage.from("admin-images").remove([path]);
     throw e2;
   }
+  await putCachedBlob(path, blob); // déjà en cache : pas de re-téléchargement
   const signed = await supabase.storage.from("admin-images").createSignedUrl(path, 3600);
   if (signed.error) throw signed.error;
   return { id: data.id, path, url: signed.data.signedUrl, done: false };
@@ -79,8 +82,7 @@ export function ImageGrid({ images, onPick, selectedId }: { images: AdminImage[]
           {filtered.map((i) => (
             <button key={i.id} type="button" onClick={() => onPick(i)}
               className={`relative aspect-square overflow-hidden rounded-md border-2 ${selectedId === i.id ? "border-amber-400" : "border-transparent hover:border-zinc-600"}`}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- URL signée du bucket privé */}
-              <img src={i.url} alt="" loading="lazy" className={`h-full w-full object-cover ${i.done ? "opacity-40" : ""}`} />
+              <CachedImage path={i.path} url={i.url} className={`h-full w-full object-cover ${i.done ? "opacity-40" : ""}`} />
               {i.done && <span className="absolute left-1 top-1 rounded bg-emerald-500 px-1 text-[10px] font-semibold text-zinc-950">Fait</span>}
             </button>
           ))}
@@ -147,6 +149,7 @@ export default function ImageLibrary({ images }: { images: AdminImage[] }) {
       return setStatus(`Erreur : ${error?.message ?? "suppression refusée"}`);
     }
     await supabase.storage.from("admin-images").remove([i.path]);
+    await removeCachedBlob(i.path);
     setRemovedIds((r) => ({ ...r, [i.id]: true }));
     setDeletingId(null);
     setStatus("Image supprimée ✓");
@@ -178,8 +181,7 @@ export default function ImageLibrary({ images }: { images: AdminImage[] }) {
           <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
             {filteredImages.map((i) => (
               <div key={i.id} className="group relative aspect-square overflow-hidden rounded-md bg-zinc-900">
-                {/* eslint-disable-next-line @next/next/no-img-element -- URL signée du bucket privé */}
-                <img src={i.url} alt="" loading="lazy" className={`h-full w-full object-cover ${isDone(i) ? "opacity-40" : ""}`} />
+                <CachedImage path={i.path} url={i.url} className={`h-full w-full object-cover ${isDone(i) ? "opacity-40" : ""}`} />
                 <label className="absolute bottom-1 left-1 flex cursor-pointer items-center gap-1 rounded bg-black/70 px-1.5 py-0.5 text-xs text-zinc-100">
                   <input type="checkbox" checked={isDone(i)} onChange={(e) => toggleDone(i, e.target.checked)} className="accent-emerald-500" />
                   Déjà fait
