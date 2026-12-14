@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { cardNo, RARITY_LABEL, type Card as CardT } from "@/lib/types";
+import { cardNo, RARITY_LABEL, RARITY_RANK, type Card as CardT } from "@/lib/types";
 import Card from "./Card";
 import InteractiveCard from "./InteractiveCard";
 
@@ -16,6 +16,9 @@ export type CollectionEntry = {
 export default function CollectionGrid({ entries }: { entries: CollectionEntry[] }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [showHolo, setShowHolo] = useState(false);
+  const [sort, setSort] = useState<"number" | "rarity">("number");
+  const sorted = sort === "number" ? entries
+    : [...entries].sort((a, b) => RARITY_RANK[a.card.rarity] - RARITY_RANK[b.card.rarity] || a.card.card_number - b.card.card_number);
   const selected = entries.find((e) => e.card.id === openId && e.quantity > 0);
 
   function inspect(id: string) {
@@ -32,8 +35,16 @@ export default function CollectionGrid({ entries }: { entries: CollectionEntry[]
 
   return (
     <>
+      <label className="mb-4 flex items-center gap-2 text-sm text-zinc-400">
+        Trier par
+        <select value={sort} onChange={(e) => setSort(e.target.value as "number" | "rarity")}
+          className="rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1 text-zinc-200">
+          <option value="number">Numéro</option>
+          <option value="rarity">Rareté</option>
+        </select>
+      </label>
       <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4">
-        {entries.map(({ card: c, quantity, holoQuantity }) =>
+        {sorted.map(({ card: c, quantity, holoQuantity }) =>
           quantity > 0 ? (
             <button key={c.id} type="button" onClick={() => inspect(c.id)} aria-label={`Inspecter ${c.name}`}
               className="group text-left">

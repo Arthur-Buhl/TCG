@@ -10,7 +10,7 @@ export default function LoginPage() {
 
   return (
     <main className="mx-auto w-full max-w-sm px-4 py-16">
-      <h1 className="text-center text-3xl font-bold tracking-tight">Cartodex</h1>
+      <h1 className="text-center text-3xl font-bold tracking-tight">Code Omerta</h1>
       <p className="mb-8 text-center text-sm text-zinc-400">3 Légendaires. 0,1 %. Bonne chance.</p>
 
       <div className="mb-6 grid grid-cols-2 rounded-lg bg-zinc-900 p-1 text-sm">

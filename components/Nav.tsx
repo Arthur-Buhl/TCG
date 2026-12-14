@@ -11,7 +11,7 @@ export default async function Nav() {
   return (
     <nav className="sticky top-0 z-20 border-b border-zinc-800 bg-zinc-950/90 backdrop-blur">
       <div className="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3 text-sm">
-        <Link href="/open" className="font-bold">Cartodex</Link>
+        <Link href="/open" className="font-bold">Code Omerta</Link>
         <Link href="/open" className="text-zinc-400 hover:text-white">Booster</Link>
         <Link href="/collection" className="text-zinc-400 hover:text-white">Collection</Link>
         {profile?.is_admin && <Link href="/admin" className="text-zinc-400 hover:text-white">Admin</Link>}

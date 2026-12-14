@@ -28,7 +28,7 @@ export default async function CollectionPage() {
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-2xl font-bold">Cartodex</h1>
+        <h1 className="text-2xl font-bold">Code Omerta</h1>
         {total > 0 && count === total && (
           <span className="rounded-full bg-amber-400 px-3 py-1 text-sm font-bold text-zinc-950">Collection complète ★</span>
         )}

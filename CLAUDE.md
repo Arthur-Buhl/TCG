@@ -1,4 +1,4 @@
-# Cartodex (TCG entre potes)
+# Code Omerta (TCG entre potes)
 
 Lire aussi `AGENTS.md` : ce Next.js 16 a des changements incompatibles, lire `node_modules/next/dist/docs/` avant de coder.
 Les cadres de cartes sont spécifiés dans `CARDS_SPECS.md` (phase 1 faite, phase 2 = effets visuels).
