@@ -20,16 +20,16 @@ body {
 
 /* Largeur des cartes pendant l'ouverture (--bw) : s'adapte à la hauteur de l'écran
    (titre, textes et bouton compris) pour que tout tienne sans défiler.
-   Le paquet scellé est 2/3 plus grand que cette zone (voir BoosterPack) : il déborde dessus et dessous.
+   Les cartes font ~92 % de la largeur du paquet scellé, qui déborde donc un peu dessus et dessous (voir BoosterPack).
    --pack-over = débord du paquet sous la zone, en fraction de --bw (le texte d'aide est poussé d'autant). */
 :root {
-  --bw: clamp(10rem, calc((100dvh - 380px) * 0.75), 16rem);
-  --pack-over: 0.258;
+  --bw: clamp(10rem, calc((100dvh - 380px) * 0.75), 17.2rem);
+  --pack-over: 0.198;
 }
 @media (min-width: 640px) {
   :root {
-    --bw: clamp(12rem, calc((100dvh - 290px) * 0.4327), 18rem);
-    --pack-over: 0.489;
+    --bw: clamp(12rem, calc((100dvh - 290px) * 0.578), 24rem);
+    --pack-over: 0.198;
   }
 }
 .booster-w {

@@ -7,17 +7,20 @@ import SortSelect from "./SortSelect";
 import AdminCardForm from "./AdminCardForm";
 import Card from "./Card";
 import CollectionGrid from "./CollectionGrid";
+import DropRates from "./DropRates";
 import ImageLibrary from "./ImageLibrary";
 import { useT } from "./I18nProvider";
 
-export default function AdminCards({ cards, nextNumber, images, owned = {} }: {
+export default function AdminCards({ cards, nextNumber, images, owned = {}, weights = null }: {
   cards: CardT[]; nextNumber: number; images: AdminImage[];
   /** Exemplaires possédés par l'admin, par id de carte. */
   owned?: Record<string, number>;
+  /** Poids de drop en ‰ (null = drop_rates.sql pas exécuté). */
+  weights?: Record<Rarity, number> | null;
 }) {
   const t = useT();
   const a = t.admin;
-  const [tab, setTab] = useState<"create" | "edit" | "collection" | "images">("create");
+  const [tab, setTab] = useState<"create" | "edit" | "collection" | "images" | "drop">("create");
   const [selectedId, setSelectedId] = useState("");
   const selected = cards.find((c) => c.id === selectedId);
   const [sort, setSort] = useState<SortKey>("number");
@@ -27,8 +30,8 @@ export default function AdminCards({ cards, nextNumber, images, owned = {} }: {
 
   return (
     <section>
-      <div className="mb-4 grid max-w-2xl grid-cols-2 gap-1 rounded-lg bg-zinc-900 p-1 text-sm sm:grid-cols-4">
-        {([["create", a.tabCreate], ["edit", a.tabEdit(cards.length)], ["collection", a.tabCollection(cards.length)], ["images", a.tabImages(images.length)]] as const).map(([k, label]) => (
+      <div className="mb-4 grid max-w-2xl grid-cols-3 gap-1 rounded-lg bg-zinc-900 p-1 text-sm sm:grid-cols-5">
+        {([["create", a.tabCreate], ["edit", a.tabEdit(cards.length)], ["collection", a.tabCollection(cards.length)], ["images", a.tabImages(images.length)], ["drop", a.tabDrop]] as const).map(([k, label]) => (
           <button key={k} type="button" onClick={() => { setTab(k); setSelectedId(""); }}
             className={`rounded-md py-2 ${tab === k ? "bg-zinc-700 text-white" : "text-zinc-400"}`}>
             {label}
@@ -36,7 +39,9 @@ export default function AdminCards({ cards, nextNumber, images, owned = {} }: {
         ))}
       </div>
 
-      {tab === "images" ? (
+      {tab === "drop" ? (
+        <DropRates weights={weights} />
+      ) : tab === "images" ? (
         <ImageLibrary images={images} />
       ) : tab === "collection" ? (
         // Toutes les cartes sont visibles (même non possédées) ; la quantité réelle sert au tri par doublons

@@ -7,7 +7,7 @@ export const RARITY_LABEL: Record<Rarity, string> = {
   epique: "Épique",
   legendaire: "Légendaire",
   prismatique: "Prismatique",
-  unique: "Unique 1/1",
+  unique: "Secrète",
 };
 
 export type Card = {

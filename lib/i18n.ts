@@ -11,7 +11,7 @@ const fr = {
   locale: "fr-FR",
   loading: "Chargement…",
   rarity: {
-    commun: "Commun", rare: "Rare", epique: "Épique", legendaire: "Légendaire", prismatique: "Prismatique", unique: "Unique 1/1",
+    commun: "Commun", rare: "Rare", epique: "Épique", legendaire: "Légendaire", prismatique: "Prismatique", unique: "Secrète",
   } satisfies Record<Rarity, string>,
   nav: { booster: "Booster", collection: "Collection", trades: "Échanges", admin: "Admin", logout: "Déconnexion", pendingTrades: (n: number) => `${n} proposition${n > 1 ? "s" : ""} d'échange en attente` },
   settings: {
@@ -98,7 +98,9 @@ const fr = {
     cards: "Cartes", invitations: "Invitations", generate: "Générer un code", noInvite: "Aucune invitation pour l'instant.",
     usedBy: (u: string) => `utilisé par ${u}`, copy: "Copier", copied: "Copié ✓",
     tabCreate: "Créer une carte", tabEdit: (n: number) => `Modifier (${n})`, tabCollection: (n: number) => `Collection (${n})`,
-    tabImages: (n: number) => `Images (${n})`, noCards: "Aucune carte pour l'instant.", edit: (name: string) => `Modifier ${name}`,
+    tabImages: (n: number) => `Images (${n})`, tabDrop: "Drop",
+    dropHint: "Chance qu'une carte tirée soit de chaque type. Le total doit faire 100 %. S'applique aux prochains boosters (admins compris).",
+    dropTotal: (p: string) => `Total : ${p} %`, dropSql: "Exécute drop_rates.sql dans Supabase pour régler les pourcentages.", noCards: "Aucune carte pour l'instant.", edit: (name: string) => `Modifier ${name}`,
     backToCards: "← Retour aux cartes",
     // Formulaire de carte
     title: "Titre (1-2 lignes)", rarityLabel: "Type de carte (cadre)", photo: "Photo", closeLibrary: "Fermer la bibliothèque",
@@ -133,7 +135,7 @@ export type Dict = typeof fr;
 const en: Dict = {
   locale: "en-GB",
   loading: "Loading…",
-  rarity: { commun: "Common", rare: "Rare", epique: "Epic", legendaire: "Legendary", prismatique: "Prismatic", unique: "Unique 1/1" },
+  rarity: { commun: "Common", rare: "Rare", epique: "Epic", legendaire: "Legendary", prismatique: "Prismatic", unique: "Secret" },
   nav: { booster: "Booster", collection: "Collection", trades: "Trades", admin: "Admin", logout: "Log out", pendingTrades: (n) => `${n} pending trade offer${n > 1 ? "s" : ""}` },
   settings: { open: "Settings", title: "Settings", sound: "Sound", soundOn: "On", soundOff: "Off", volume: "Volume", language: "Language" },
   login: {
@@ -216,7 +218,9 @@ const en: Dict = {
     cards: "Cards", invitations: "Invitations", generate: "Generate a code", noInvite: "No invitations yet.",
     usedBy: (u) => `used by ${u}`, copy: "Copy", copied: "Copied ✓",
     tabCreate: "Create a card", tabEdit: (n) => `Edit (${n})`, tabCollection: (n) => `Collection (${n})`,
-    tabImages: (n) => `Images (${n})`, noCards: "No cards yet.", edit: (name) => `Edit ${name}`,
+    tabImages: (n) => `Images (${n})`, tabDrop: "Drop",
+    dropHint: "Chance for a pulled card to be of each type. The total must be 100%. Applies to the next boosters (admins included).",
+    dropTotal: (p) => `Total: ${p}%`, dropSql: "Run drop_rates.sql in Supabase to set the percentages.", noCards: "No cards yet.", edit: (name) => `Edit ${name}`,
     backToCards: "← Back to cards",
     title: "Title (1-2 lines)", rarityLabel: "Card type (frame)", photo: "Photo", closeLibrary: "Close the library",
     pickFromLibrary: (n) => `Pick from the library (${n} to do)`, importPhoto: "Import an image",

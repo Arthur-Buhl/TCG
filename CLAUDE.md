@@ -11,7 +11,7 @@ Déployé sur Vercel (`main` → production). Variables : `NEXT_PUBLIC_SUPABASE_
 - Connexion email + mot de passe ; inscription avec pseudo + code d'invitation + email (confirmation par mail).
 - Code d'invitation : soit le code maître (`app_secrets.invite_code`), soit un code à usage unique généré dans `/admin`.
 - Booster : 5 cartes toutes les 90 min (les admins n'ont pas de délai). Tirage atomique côté base (`open_pack()`), pondéré par rareté ; pas de doublon dans un pack ; une carte Unique ne tombe qu'une fois ; 1 chance sur 20 de version holo. Cartes renvoyées de la moins rare à la plus rare.
-- Raretés (cadres de Matis, `public/frames/*.webp`, originaux dans `carte_model/`) : commun, rare, épique, légendaire, prismatique, unique. Poids en ‰ dans `admin_pool.sql` : 600 / 250 / 100 / 40 / 9 / 1.
+- Raretés (cadres de Matis, `public/frames/*.webp`, originaux dans `carte_model/`) : commun, rare, épique, légendaire, prismatique, unique (affichée « Secrète », la clé reste `unique`). Poids en ‰ réglables dans `/admin` → onglet Drop (table `rarity_weights`, défaut 600 / 250 / 100 / 40 / 9 / 1).
 - `/admin` (réservé aux `profiles.is_admin`) : onglet Créer (titre, type de carte, photo), onglet Modifier (menu déroulant, suppression), invitations.
 - Bibliothèque d'images (onglet Images de `/admin`) : upload multiple, bucket privé, URL signées ; en créant/modifiant une carte l'admin choisit une image puis la recadre (zoom/déplacement, `CropEditor` + `lib/cropImage.ts`) ; le recadrage est « cuit » en WebP 600×725 dans `cards.image_url`.
 - `/collection` : cartes possédées, inspection, version holo ; `/open` : ouverture du booster.
@@ -21,7 +21,7 @@ Déployé sur Vercel (`main` → production). Variables : `NEXT_PUBLIC_SUPABASE_
 ## Code
 - `components/Card.tsx` : carte unique (cadre PNG + photo + titre), utilisée partout. `InteractiveCard.tsx` : tilt 3D + holo.
 - `components/PackOpener.tsx` + `components/booster/{BoosterPack,CardStack,Recap}.tsx` : animation d'ouverture.
-- Tailles pendant l'ouverture (`app/globals.css`) : `--bw` = largeur des cartes (dépend de la hauteur d'écran). Le paquet scellé est 2/3 plus grand (canvas de `BoosterPack` en `-inset-[43.75%]` téléphone / `-inset-[67.1875%]` PC) et déborde de la zone : `.booster-top` descend la zone (paquet ET pile de cartes, pour que la 1re carte apparaisse à la place du paquet), `.pack-below` pousse le texte d'aide sous le paquet.
+- Tailles pendant l'ouverture (`app/globals.css`) : `--bw` = largeur des cartes (dépend de la hauteur d'écran). Les cartes font ~92 % de la largeur du paquet scellé (canvas de `BoosterPack` en `-inset-[37.65%]`) et déborde de la zone : `.booster-top` descend la zone (paquet ET pile de cartes, pour que la 1re carte apparaisse à la place du paquet), `.pack-below` pousse le texte d'aide sous le paquet.
 - `lib/supabase/server.ts` : `createClient()` appelle `await connection()` (sinon erreur `Date.now()` avec cacheComponents) ; `requireProfile()` redirige vers /login.
 - Textes de l'interface en FR/EN dans `lib/i18n.ts` (jamais en dur) : `getT()` côté serveur (`lib/i18n-server.ts`), `useT()` côté navigateur (`components/I18nProvider.tsx`). Langue dans le cookie `lang`, choisie dans l'engrenage (`components/SettingsMenu.tsx`, avec le son). Les noms de cartes ne se traduisent pas.
 - Sons du booster synthétisés dans `lib/sfx.ts` (son coupé / volume en localStorage). Booster 3D : `lib/boosterScene.ts` (three.js).
@@ -42,6 +42,7 @@ Déployé sur Vercel (`main` → production). Variables : `NEXT_PUBLIC_SUPABASE_
 10. `trades.sql` : échanges (table `trade_offers`, `profiles.last_trade_at`, fonctions `trade_overview`, `create_trade_offer`, `respond_trade_offer`, `cancel_trade_offer`).
 11. `trades_market.sql` : marché des échanges (table `trade_listings`, `trade_offers.listing_id`, fonctions `create_listing`, `cancel_listing`, `offer_on_listing` ; remplace `trade_overview`, `respond_trade_offer` et `trade_cleanup`).
 12. `usernames_unique.sql` : pseudos uniques sans tenir compte des majuscules (index sur `lower(trim(username))`) + `username_available()` vérifiée à l'inscription.
+13. `drop_rates.sql` : table `rarity_weights` + `set_rarity_weights()` (admin, total 1000 ‰) ; remplace `open_pack()` pour lire les poids. Après ça, ne plus ré-exécuter `admin_pool.sql` ni `open_pack_v2.sql`.
 
 Après ta propre inscription : `update public.profiles set is_admin = true where username = 'TON_PSEUDO';`
 
