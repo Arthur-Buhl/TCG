@@ -69,7 +69,7 @@ export default function CardInspector({ card, holoQuantity: holoProp, quantity, 
         <div className="mt-4 space-y-1 text-center text-sm">
           <p className="font-semibold">{card.name}</p>
           <p className="font-mono text-xs text-zinc-400">
-            {cardNo(card.card_number)} · {t.rarity[card.rarity]}{quantity !== undefined && ` · x${quantity}`}
+            {cardNo(card.card_number)} · {t.rarity[card.rarity]}{quantity !== undefined && quantity > 1 && ` · +${quantity - 1}`}
           </p>
           {discoverer && <p className="text-xs text-zinc-500">{t.collection.firstDrop} : {discoverer}</p>}
           {showTab && holoQuantity === 0 && <p className="pt-1 text-xs text-zinc-600">{t.collection.holoNotUnlocked}</p>}

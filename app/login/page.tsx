@@ -42,7 +42,7 @@ export default function LoginPage() {
 function AuthForm({ mode }: { mode: "in" | "up" }) {
   const [state, action, pending] = useActionState<AuthState, FormData>(mode === "in" ? signIn : signUp, {});
   const t = useT().login;
-  const ERR = { credentials: t.errCredentials, username: t.errUsername, invite: t.errInvite } as const;
+  const ERR = { credentials: t.errCredentials, username: t.errUsername, taken: t.errTaken, invite: t.errInvite } as const;
   const error = state.error ? ERR[state.error] : state.errorRaw;
   return (
       <form action={action} className="space-y-3">

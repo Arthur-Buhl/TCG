@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { cardNo, RARITY_RANK, type Card as CardT } from "@/lib/types";
+import { cardNo, type Card as CardT, type Rarity } from "@/lib/types";
+import { sortCards, type SortKey } from "@/lib/sortCards";
+import SortSelect from "./SortSelect";
 import Card from "./Card";
 import CardInspector from "./CardInspector";
 import { useT } from "./I18nProvider";
@@ -17,22 +19,15 @@ export type CollectionEntry = {
 export default function CollectionGrid({ entries }: { entries: CollectionEntry[] }) {
   const t = useT();
   const [openId, setOpenId] = useState<string | null>(null);
-  const [sort, setSort] = useState<"number" | "rarity">("number");
-  const sorted = sort === "number" ? entries
-    : [...entries].sort((a, b) => RARITY_RANK[a.card.rarity] - RARITY_RANK[b.card.rarity] || a.card.card_number - b.card.card_number);
+  const [sort, setSort] = useState<SortKey>("number");
+  const [rarity, setRarity] = useState<Rarity | "">("");
+  const sorted = sortCards(entries.filter((e) => !rarity || e.card.rarity === rarity), sort, (e) => e.card, (e) => e.quantity - 1);
   const selected = entries.find((e) => e.card.id === openId && e.quantity > 0);
   const close = useCallback(() => setOpenId(null), []);
 
   return (
     <>
-      <label className="mb-4 flex items-center gap-2 text-sm text-zinc-400">
-        {t.collection.sortBy}
-        <select value={sort} onChange={(e) => setSort(e.target.value as "number" | "rarity")}
-          className="rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1 text-zinc-200">
-          <option value="number">{t.collection.sortNumber}</option>
-          <option value="rarity">{t.collection.sortRarity}</option>
-        </select>
-      </label>
+      <SortSelect value={sort} onChange={setSort} rarity={rarity} onRarity={setRarity} count={sorted.length} className="mb-4" />
       <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4">
         {sorted.map(({ card: c, quantity, holoQuantity }) =>
           quantity > 0 ? (
@@ -49,7 +44,7 @@ export default function CollectionGrid({ entries }: { entries: CollectionEntry[]
                       ✦ HOLO
                     </span>
                   )}
-                  {quantity > 1 && <span className="font-bold text-amber-400">x{quantity}</span>}
+                  {quantity > 1 && <span className="font-bold text-amber-400">+{quantity - 1}</span>}
                 </span>
               </div>
             </button>

@@ -2,11 +2,13 @@
 
 import { useCallback, useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { cardNo, type Card as CardT } from "@/lib/types";
+import { cardNo, type Card as CardT, type Rarity } from "@/lib/types";
 import {
   cancelListing, cancelTrade, listCard, offerOnListing, proposeTrade, respondTrade, type TradeResult,
 } from "@/app/trades/actions";
+import { sortCards, type SortKey } from "@/lib/sortCards";
 import Card from "./Card";
+import SortSelect from "./SortSelect";
 import CardInspector from "./CardInspector";
 import { useT } from "./I18nProvider";
 
@@ -85,9 +87,21 @@ export default function TradeCenter({ data }: { data: TradeOverview }) {
   const [listingId, setListingId] = useState<string | null>(null);
   const [offerGive, setOfferGive] = useState<string | null>(null);
   const [inspect, setInspect] = useState<CardT | null>(null);
+  // Tri des grilles et filtre par joueur (marché + doublons des autres)
+  const [sort, setSort] = useState<SortKey>("number");
+  const [player, setPlayer] = useState("");
+  const [rarity, setRarity] = useState<Rarity | "">("");
+  const byRarity = (c: CardT) => !rarity || c.rarity === rarity;
   const closeInspect = useCallback(() => setInspect(null), []);
 
-  const market = data.market ?? [];
+  const marketAll = data.market ?? [];
+  const market = sortCards(marketAll.filter((l) => (!player || l.user_id === player) && byRarity(l.card)), sort, (l) => l.card);
+  const mine = sortCards(data.mine.filter((e) => byRarity(e.card)), sort, (e) => e.card, (e) => e.spare);
+  const players = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const o of [...data.others, ...(data.market ?? [])]) m.set(o.user_id, o.username);
+    return [...m].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+  }, [data.others, data.market]);
   const myListings = data.my_listings ?? [];
   const marketOn = data.market !== undefined;
 
@@ -102,15 +116,14 @@ export default function TradeCenter({ data }: { data: TradeOverview }) {
   const alreadyListed = !!give && myListings.some((l) => l.card.id === give.card.id);
   const matches = useMemo(() => {
     if (!give) return [];
-    return data.others
-      .filter((o) => o.card.rarity === give.card.rarity && o.card.id !== give.card.id)
-      // Les cartes qui te manquent d'abord
-      .sort((a, b) => Number(a.owned) - Number(b.owned) || a.card.card_number - b.card.card_number);
-  }, [data.others, give]);
+    const list = data.others.filter((o) => o.card.rarity === give.card.rarity && o.card.id !== give.card.id && (!player || o.user_id === player));
+    // Trié selon le menu, puis les cartes qui te manquent d'abord (tri stable)
+    return sortCards(list, sort, (o) => o.card, (o) => o.spare).sort((a, b) => Number(a.owned) - Number(b.owned));
+  }, [data.others, give, player, sort]);
   const target = matches.find((o) => o.user_id === pick?.user && o.card.id === pick?.card) ?? null;
 
   const listing = market.find((l) => l.id === listingId) ?? null;
-  const offerChoices = listing ? data.mine.filter((e) => e.card.rarity === listing.card.rarity && e.card.id !== listing.card.id) : [];
+  const offerChoices = listing ? mine.filter((e) => e.card.rarity === listing.card.rarity && e.card.id !== listing.card.id) : [];
   const offerCard = offerChoices.find((e) => e.card.id === offerGive) ?? null;
 
   const errorText = (r: TradeResult) => {
@@ -143,6 +156,20 @@ export default function TradeCenter({ data }: { data: TradeOverview }) {
       }`}>
         {data.is_admin ? tr.adminPool : cooldown && data.next_trade_at ? tr.cooldown(left(data.next_trade_at)) : tr.ready}
       </p>
+
+      {/* Trier les cartes et ne voir qu'un joueur */}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <SortSelect value={sort} onChange={setSort} rarity={rarity} onRarity={(r) => { setRarity(r); setGiveId(null); setPick(null); setListingId(null); setOfferGive(null); }}
+          count={mine.length + market.length} />
+        <label className="flex items-center gap-2 text-sm text-zinc-400">
+          {tr.player}
+          <select value={player} onChange={(e) => { setPlayer(e.target.value); setPick(null); setListingId(null); setOfferGive(null); }}
+            className="max-w-[12rem] rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1 text-zinc-200">
+            <option value="">{tr.allPlayers}</option>
+            {players.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </label>
+      </div>
 
       {msg && (
         <p role="status" className={`text-sm ${msg.ok ? "text-emerald-400" : "text-red-400"}`}>{msg.text}</p>
@@ -189,7 +216,7 @@ export default function TradeCenter({ data }: { data: TradeOverview }) {
         <section>
           <h2 className="mb-1 text-lg font-semibold">{tr.market}</h2>
           <p className="mb-3 text-sm text-zinc-400">{tr.marketHint}</p>
-          {market.length === 0 ? <p className="text-sm text-zinc-500">{tr.marketEmpty}</p> : (
+          {market.length === 0 ? <p className="text-sm text-zinc-500">{player ? tr.nothingFromPlayer : tr.marketEmpty}</p> : (
             <div className={gridCls}>
               {market.map((l) => {
                 const on = l.id === listingId;
@@ -240,7 +267,7 @@ export default function TradeCenter({ data }: { data: TradeOverview }) {
         <h3 className="mb-3 text-sm text-zinc-400">{tr.step1}</h3>
         {data.mine.length === 0 ? <p className="text-sm text-zinc-500">{tr.noDuplicates}</p> : (
           <div className={gridCls}>
-            {data.mine.map((e) => {
+            {mine.map((e) => {
               const on = e.card.id === giveId;
               return (
                 <button key={e.card.id} type="button" aria-pressed={on}
@@ -276,7 +303,7 @@ export default function TradeCenter({ data }: { data: TradeOverview }) {
         {give && (
           <>
             <h3 className="mb-3 mt-6 text-sm text-zinc-400">{tr.step2(t.rarity[give.card.rarity])}</h3>
-            {matches.length === 0 ? <p className="text-sm text-zinc-500">{tr.noMatch}</p> : (
+            {matches.length === 0 ? <p className="text-sm text-zinc-500">{player ? tr.nothingFromPlayer : tr.noMatch}</p> : (
               <div className={gridCls}>
                 {matches.map((o) => {
                   const on = o.user_id === pick?.user && o.card.id === pick?.card;

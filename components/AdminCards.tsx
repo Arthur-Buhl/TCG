@@ -1,19 +1,29 @@
 "use client";
 
 import { useState } from "react";
-import { cardNo, type AdminImage, type Card as CardT } from "@/lib/types";
+import { cardNo, type AdminImage, type Card as CardT, type Rarity } from "@/lib/types";
+import { sortCards, type SortKey } from "@/lib/sortCards";
+import SortSelect from "./SortSelect";
 import AdminCardForm from "./AdminCardForm";
 import Card from "./Card";
 import CollectionGrid from "./CollectionGrid";
 import ImageLibrary from "./ImageLibrary";
 import { useT } from "./I18nProvider";
 
-export default function AdminCards({ cards, nextNumber, images }: { cards: CardT[]; nextNumber: number; images: AdminImage[] }) {
+export default function AdminCards({ cards, nextNumber, images, owned = {} }: {
+  cards: CardT[]; nextNumber: number; images: AdminImage[];
+  /** Exemplaires possédés par l'admin, par id de carte. */
+  owned?: Record<string, number>;
+}) {
   const t = useT();
   const a = t.admin;
   const [tab, setTab] = useState<"create" | "edit" | "collection" | "images">("create");
   const [selectedId, setSelectedId] = useState("");
   const selected = cards.find((c) => c.id === selectedId);
+  const [sort, setSort] = useState<SortKey>("number");
+  const [rarity, setRarity] = useState<Rarity | "">("");
+  const shown = sortCards(cards.filter((c) => !rarity || c.rarity === rarity), sort, (c) => c, (c) => Math.max(0, (owned[c.id] ?? 0) - 1));
+  const dupes = (c: CardT) => Math.max(0, (owned[c.id] ?? 0) - 1);
 
   return (
     <section>
@@ -29,15 +39,18 @@ export default function AdminCards({ cards, nextNumber, images }: { cards: CardT
       {tab === "images" ? (
         <ImageLibrary images={images} />
       ) : tab === "collection" ? (
-        <CollectionGrid entries={cards.map((card) => ({ card, discoverer: null, quantity: 1, holoQuantity: 1 }))} />
+        // Toutes les cartes sont visibles (même non possédées) ; la quantité réelle sert au tri par doublons
+        <CollectionGrid entries={cards.map((card) => ({ card, discoverer: null, quantity: Math.max(1, owned[card.id] ?? 0), holoQuantity: 1 }))} />
       ) : tab === "create" ? (
         <AdminCardForm key={`new-${nextNumber}`} cardNumber={nextNumber} images={images} />
       ) : !selected ? (
         !cards.length ? (
           <p className="text-sm text-zinc-400">{a.noCards}</p>
         ) : (
+          <>
+          <SortSelect value={sort} onChange={setSort} rarity={rarity} onRarity={setRarity} count={shown.length} className="mb-4" />
           <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4">
-            {cards.map((c) => (
+            {shown.map((c) => (
               <button key={c.id} type="button" onClick={() => setSelectedId(c.id)} aria-label={a.edit(c.name)}
                 className="group text-left">
                 <div className="transition-transform group-hover:-translate-y-1">
@@ -45,10 +58,12 @@ export default function AdminCards({ cards, nextNumber, images }: { cards: CardT
                 </div>
                 <div className="mt-2 flex items-center justify-between gap-2 text-sm text-zinc-400">
                   <span className="font-mono">{cardNo(c.card_number)} · {t.rarity[c.rarity]}</span>
+                  {dupes(c) > 0 && <span className="font-bold text-amber-400">+{dupes(c)}</span>}
                 </div>
               </button>
             ))}
           </div>
+          </>
         )
       ) : (
         <div className="space-y-4">

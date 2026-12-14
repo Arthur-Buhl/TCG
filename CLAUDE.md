@@ -15,7 +15,8 @@ Déployé sur Vercel (`main` → production). Variables : `NEXT_PUBLIC_SUPABASE_
 - `/admin` (réservé aux `profiles.is_admin`) : onglet Créer (titre, type de carte, photo), onglet Modifier (menu déroulant, suppression), invitations.
 - Bibliothèque d'images (onglet Images de `/admin`) : upload multiple, bucket privé, URL signées ; en créant/modifiant une carte l'admin choisit une image puis la recadre (zoom/déplacement, `CropEditor` + `lib/cropImage.ts`) ; le recadrage est « cuit » en WebP 600×725 dans `cards.image_url`.
 - `/collection` : cartes possédées, inspection, version holo ; `/open` : ouverture du booster.
-- `/trades` (`components/TradeCenter.tsx`) : un doublon contre un doublon de même rareté d'un autre joueur ; copies normales seulement (pas les holo), on garde toujours 1 exemplaire ; 1 échange accepté / 12 h par joueur (admins illimités, et entre admins seulement) ; propositions expirées après 48 h ou annulées si la carte n'est plus dispo. Marché : « Proposer à tout le monde » (2 appuis) met un doublon au marché, les autres y font une offre, le vendeur accepte celle qu'il veut (l'annonce se ferme). Compteur des propositions reçues dans la barre du haut.
+- Toutes les grilles de cartes se trient par numéro, rareté ou doublons et se filtrent par rareté (avec le nombre de cartes affichées) (`lib/sortCards.ts` + `components/SortSelect.tsx`) ; les doublons s'affichent « +N » (exemplaires en plus).
+- `/trades` (`components/TradeCenter.tsx`, filtre par joueur) : un doublon contre un doublon de même rareté d'un autre joueur ; copies normales seulement (pas les holo), on garde toujours 1 exemplaire ; 1 échange accepté / 12 h par joueur (admins illimités, et entre admins seulement) ; propositions expirées après 48 h ou annulées si la carte n'est plus dispo. Marché : « Proposer à tout le monde » (2 appuis) met un doublon au marché, les autres y font une offre, le vendeur accepte celle qu'il veut (l'annonce se ferme). Compteur des propositions reçues dans la barre du haut.
 
 ## Code
 - `components/Card.tsx` : carte unique (cadre PNG + photo + titre), utilisée partout. `InteractiveCard.tsx` : tilt 3D + holo.
@@ -40,6 +41,7 @@ Déployé sur Vercel (`main` → production). Variables : `NEXT_PUBLIC_SUPABASE_
 9. `admin_pool.sql` : les admins tirent dans un pool à part (nouvelle `open_pack()`, même format de retour) : un Unique tiré par un admin reste tirable par les joueurs, pas de First Drop ni de « Derniers exploits » pour les admins ; nettoie aussi les traces des tests déjà faits.
 10. `trades.sql` : échanges (table `trade_offers`, `profiles.last_trade_at`, fonctions `trade_overview`, `create_trade_offer`, `respond_trade_offer`, `cancel_trade_offer`).
 11. `trades_market.sql` : marché des échanges (table `trade_listings`, `trade_offers.listing_id`, fonctions `create_listing`, `cancel_listing`, `offer_on_listing` ; remplace `trade_overview`, `respond_trade_offer` et `trade_cleanup`).
+12. `usernames_unique.sql` : pseudos uniques sans tenir compte des majuscules (index sur `lower(trim(username))`) + `username_available()` vérifiée à l'inscription.
 
 Après ta propre inscription : `update public.profiles set is_admin = true where username = 'TON_PSEUDO';`
 

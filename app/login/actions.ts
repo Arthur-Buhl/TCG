@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
 /** Codes traduits par la page (lib/i18n.ts) ; `errorRaw` = message brut de Supabase. */
-export type AuthState = { error?: "credentials" | "username" | "invite"; errorRaw?: string; info?: "confirm" };
+export type AuthState = { error?: "credentials" | "username" | "taken" | "invite"; errorRaw?: string; info?: "confirm" };
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
@@ -23,6 +23,9 @@ export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
   if (username.length < 2 || username.length > 24) return { error: "username" };
 
   const supabase = await createClient();
+  // Pseudo déjà pris (majuscules ignorées) ; si usernames_unique.sql n'est pas exécuté, on laisse passer
+  const { data: free } = await supabase.rpc("username_available", { p_username: username });
+  if (free === false) return { error: "taken" };
   const { data, error } = await supabase.auth.signUp({
     email: str(form, "email"),
     password: String(form.get("password") ?? ""),
