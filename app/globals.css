@@ -18,15 +18,35 @@ body {
   overflow-x: clip;
 }
 
-/* Largeur du paquet et des cartes pendant l'ouverture : s'adapte à la hauteur de l'écran
-   (titre, textes et bouton compris) pour que tout tienne sans défiler sur téléphone. */
-.booster-w {
-  width: clamp(10rem, calc((100dvh - 380px) * 0.75), 16rem);
+/* Largeur des cartes pendant l'ouverture (--bw) : s'adapte à la hauteur de l'écran
+   (titre, textes et bouton compris) pour que tout tienne sans défiler.
+   Le paquet scellé est 2/3 plus grand que cette zone (voir BoosterPack) : il déborde dessus et dessous.
+   --pack-over = débord du paquet sous la zone, en fraction de --bw (le texte d'aide est poussé d'autant). */
+:root {
+  --bw: clamp(10rem, calc((100dvh - 380px) * 0.75), 16rem);
+  --pack-over: 0.258;
 }
 @media (min-width: 640px) {
-  .booster-w {
-    width: clamp(12rem, calc((100dvh - 420px) * 0.75), 18rem);
+  :root {
+    --bw: clamp(12rem, calc((100dvh - 290px) * 0.4327), 18rem);
+    --pack-over: 0.489;
   }
+}
+.booster-w {
+  width: var(--bw);
+}
+/* Le haut du paquet dépasse au-dessus de la zone : on descend la zone (au moins la marge du sous-titre, 2rem),
+   pour le paquet ET pour les cartes, afin que la 1re carte apparaisse exactement à la place du paquet. */
+.booster-top {
+  margin-top: max(2rem, calc(var(--bw) * var(--pack-over) - 1.5rem));
+}
+@media (min-width: 640px) {
+  .booster-top {
+    margin-top: max(2rem, calc(var(--bw) * var(--pack-over) - 2rem));
+  }
+}
+.pack-below {
+  margin-top: calc(var(--bw) * var(--pack-over) + 0.75rem);
 }
 
 body {

@@ -27,3 +27,15 @@ export async function respondTrade(id: string, accept: boolean) {
 export async function cancelTrade(id: string) {
   return call("cancel_trade_offer", { p_id: id });
 }
+
+export async function listCard(card: string) {
+  return call("create_listing", { p_card: card });
+}
+
+export async function cancelListing(id: string) {
+  return call("cancel_listing", { p_id: id });
+}
+
+export async function offerOnListing(listing: string, give: string) {
+  return call("offer_on_listing", { p_listing: listing, p_give: give });
+}

@@ -53,14 +53,16 @@ export default function PackOpener({ initialNextAt, unlimited = false }: { initi
   if (stage === "recap") return <Recap slots={slots} onAgain={() => setStage("sealed")} />;
 
   return (
-    <div className="flex w-full touch-manipulation flex-col items-center gap-4 sm:gap-6">
-      <p className="h-5 text-sm text-zinc-400">{ready ? t.open.ready : t.open.recharging}</p>
+    <div className="booster-top flex w-full touch-manipulation flex-col items-center gap-4 sm:gap-6">
+      {/* Place du « Carte 1 / 5 » de la pile : le haut du paquet passe par-dessus, le texte est donc en dessous */}
+      <p aria-hidden className="h-5" />
       {/* Même zone que la pile de cartes : le paquet et la 1re carte occupent la même place */}
       <div className="relative aspect-[3/4] booster-w">
         <div aria-hidden className={`pointer-events-none absolute inset-0 rounded-full bg-amber-400/20 blur-3xl ${ready ? "animate-pulse" : "opacity-30"}`} />
         <BoosterPack disabled={!ready} onTear={open} onTorn={afterTear} />
       </div>
-      <div className="flex h-[4.25rem] flex-col items-center justify-start text-center">
+      <div className="pack-below relative flex min-h-[4.25rem] flex-col items-center justify-start text-center">
+        <p className="mb-1 text-sm font-semibold text-zinc-300">{ready ? t.open.ready : t.open.recharging}</p>
         {ready ? (
           <p className="text-sm text-zinc-400">{t.open.hint}</p>
         ) : (

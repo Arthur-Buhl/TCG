@@ -69,9 +69,9 @@ export default function BoosterPack({ disabled, onTear, onTorn }: Props) {
   }, [disabled, busy, loaded]);
 
   return (
-    // Déborde un peu de la zone de carte (3:4) pour laisser de l'air à la bande qui s'envole.
-    // Sur PC, le canvas (donc le paquet) est 25 % plus grand : 1,125 × 1,25 = 1,40625 → 20,3 % de chaque côté.
-    <div className="absolute -inset-[6.25%] sm:-inset-[20.3125%]">
+    // Déborde de la zone de carte (3:4) : le paquet est 2/3 plus grand que la zone.
+    // Téléphone : 1,125 × 5/3 = 1,875 → 43,75 % de chaque côté. PC : 1,40625 × 5/3 = 2,34375 → 67,19 %.
+    <div className="absolute -inset-[43.75%] sm:-inset-[67.1875%]">
       {flash > 0 && (
         <motion.div key={flash} className="pointer-events-none fixed inset-0 z-40 bg-white"
           initial={{ opacity: 0.85 }} animate={{ opacity: 0 }} transition={{ duration: 0.7, ease: "easeOut" }} />

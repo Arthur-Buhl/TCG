@@ -104,7 +104,7 @@ export default function CardStack({ slots, onDone }: { slots: Slot[]; onDone: ()
   const showInfo = current && !(onFinal && phase !== "revealed");
 
   return (
-    <div className="flex w-full touch-manipulation flex-col items-center gap-4 sm:gap-6">
+    <div className="booster-top flex w-full touch-manipulation flex-col items-center gap-4 sm:gap-6">
       {/* Assombrissement + rayons pendant la révélation finale */}
       <AnimatePresence>
         {finalScene && (

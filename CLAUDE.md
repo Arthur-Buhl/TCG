@@ -15,11 +15,12 @@ Déployé sur Vercel (`main` → production). Variables : `NEXT_PUBLIC_SUPABASE_
 - `/admin` (réservé aux `profiles.is_admin`) : onglet Créer (titre, type de carte, photo), onglet Modifier (menu déroulant, suppression), invitations.
 - Bibliothèque d'images (onglet Images de `/admin`) : upload multiple, bucket privé, URL signées ; en créant/modifiant une carte l'admin choisit une image puis la recadre (zoom/déplacement, `CropEditor` + `lib/cropImage.ts`) ; le recadrage est « cuit » en WebP 600×725 dans `cards.image_url`.
 - `/collection` : cartes possédées, inspection, version holo ; `/open` : ouverture du booster.
-- `/trades` (`components/TradeCenter.tsx`) : un doublon contre un doublon de même rareté d'un autre joueur ; copies normales seulement (pas les holo), on garde toujours 1 exemplaire ; 1 échange accepté / 12 h par joueur (admins illimités, et entre admins seulement) ; propositions expirées après 48 h ou annulées si la carte n'est plus dispo. Compteur des propositions reçues dans la barre du haut.
+- `/trades` (`components/TradeCenter.tsx`) : un doublon contre un doublon de même rareté d'un autre joueur ; copies normales seulement (pas les holo), on garde toujours 1 exemplaire ; 1 échange accepté / 12 h par joueur (admins illimités, et entre admins seulement) ; propositions expirées après 48 h ou annulées si la carte n'est plus dispo. Marché : « Proposer à tout le monde » (2 appuis) met un doublon au marché, les autres y font une offre, le vendeur accepte celle qu'il veut (l'annonce se ferme). Compteur des propositions reçues dans la barre du haut.
 
 ## Code
 - `components/Card.tsx` : carte unique (cadre PNG + photo + titre), utilisée partout. `InteractiveCard.tsx` : tilt 3D + holo.
 - `components/PackOpener.tsx` + `components/booster/{BoosterPack,CardStack,Recap}.tsx` : animation d'ouverture.
+- Tailles pendant l'ouverture (`app/globals.css`) : `--bw` = largeur des cartes (dépend de la hauteur d'écran). Le paquet scellé est 2/3 plus grand (canvas de `BoosterPack` en `-inset-[43.75%]` téléphone / `-inset-[67.1875%]` PC) et déborde de la zone : `.booster-top` descend la zone (paquet ET pile de cartes, pour que la 1re carte apparaisse à la place du paquet), `.pack-below` pousse le texte d'aide sous le paquet.
 - `lib/supabase/server.ts` : `createClient()` appelle `await connection()` (sinon erreur `Date.now()` avec cacheComponents) ; `requireProfile()` redirige vers /login.
 - Textes de l'interface en FR/EN dans `lib/i18n.ts` (jamais en dur) : `getT()` côté serveur (`lib/i18n-server.ts`), `useT()` côté navigateur (`components/I18nProvider.tsx`). Langue dans le cookie `lang`, choisie dans l'engrenage (`components/SettingsMenu.tsx`, avec le son). Les noms de cartes ne se traduisent pas.
 - Sons du booster synthétisés dans `lib/sfx.ts` (son coupé / volume en localStorage). Booster 3D : `lib/boosterScene.ts` (three.js).
@@ -38,6 +39,7 @@ Déployé sur Vercel (`main` → production). Variables : `NEXT_PUBLIC_SUPABASE_
 8. `cards_source_image.sql` : colonne `cards.source_image_id` + trigger qui synchronise automatiquement `admin_images.done`.
 9. `admin_pool.sql` : les admins tirent dans un pool à part (nouvelle `open_pack()`, même format de retour) : un Unique tiré par un admin reste tirable par les joueurs, pas de First Drop ni de « Derniers exploits » pour les admins ; nettoie aussi les traces des tests déjà faits.
 10. `trades.sql` : échanges (table `trade_offers`, `profiles.last_trade_at`, fonctions `trade_overview`, `create_trade_offer`, `respond_trade_offer`, `cancel_trade_offer`).
+11. `trades_market.sql` : marché des échanges (table `trade_listings`, `trade_offers.listing_id`, fonctions `create_listing`, `cancel_listing`, `offer_on_listing` ; remplace `trade_overview`, `respond_trade_offer` et `trade_cleanup`).
 
 Après ta propre inscription : `update public.profiles set is_admin = true where username = 'TON_PSEUDO';`
 
