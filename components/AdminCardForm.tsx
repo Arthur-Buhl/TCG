@@ -19,7 +19,6 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
   const [srcId, setSrcId] = useState<string | undefined>();
   const [crop, setCrop] = useState<Crop>(DEFAULT_CROP);
   const [img, setImg] = useState<HTMLImageElement | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);  // aperçu du recadrage dans la carte
   const [showLibrary, setShowLibrary] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -28,7 +27,6 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
     setSrc(i?.url ?? null);
     setSrcId(i?.id);
     setCrop(DEFAULT_CROP);
-    setPreview(null);
     setImg(null);
     setShowLibrary(false);
   }
@@ -97,7 +95,7 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
   }
 
   return (
-    <form onSubmit={save} className="grid gap-6 rounded-xl border border-zinc-800 p-4 sm:grid-cols-[1fr_220px]">
+    <form onSubmit={save} className="grid gap-6 rounded-xl border border-zinc-800 p-4 md:grid-cols-[1fr_340px]">
       <div className="space-y-3">
         <h2 className="font-mono text-lg font-semibold">{cardNo(cardNumber)}</h2>
         <label className="block text-sm">Titre (1-2 lignes)
@@ -120,7 +118,6 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
             </label>
           </div>
           {showLibrary && <ImageGrid images={images} selectedId={srcId} onPick={pickImage} />}
-          {src && <CropEditor key={src} src={src} crop={crop} onCrop={setCrop} onReady={setImg} onPreview={setPreview} />}
           {!src && card?.image_url && <p className="text-xs text-zinc-500">Photo actuelle conservée tant que tu n&apos;en choisis pas une autre.</p>}
         </div>
         <div className="flex items-center gap-3">
@@ -136,9 +133,13 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
           {status && <span className="text-sm text-zinc-400">{status}</span>}
         </div>
       </div>
-      <div>
-        <p className="mb-2 text-xs text-zinc-500">Aperçu</p>
-        <Card title={name || "Nom de la carte"} imageUrl={src ? preview : card?.image_url} rarity={rarity} />
+      <div className="mx-auto w-full max-w-[340px]">
+        <p className="mb-2 text-xs text-zinc-500">{src ? "Édition directe sur la carte" : "Aperçu"}</p>
+        {src ? (
+          <CropEditor key={src} src={src} crop={crop} onCrop={setCrop} onReady={setImg} title={name || "Nom de la carte"} rarity={rarity} />
+        ) : (
+          <Card title={name || "Nom de la carte"} imageUrl={card?.image_url} rarity={rarity} />
+        )}
       </div>
     </form>
   );

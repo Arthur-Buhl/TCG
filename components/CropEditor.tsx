@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { DEFAULT_CROP, MAX_ZOOM, PHOTO_RATIO, drawCrop, drawnOffset, drawnSize, type Crop } from "@/lib/cropImage";
+import { DEFAULT_CROP, MAX_ZOOM, drawnSize, minZoomForRotation, type Crop } from "@/lib/cropImage";
+import type { Rarity } from "@/lib/types";
+import Card from "./Card";
 
 type Props = {
   /** URL (signée ou blob:) de l'image à recadrer. */
@@ -10,20 +12,24 @@ type Props = {
   onCrop: (c: Crop) => void;
   /** Image chargée (même origine via blob:, donc exportable en canvas). */
   onReady: (img: HTMLImageElement | null) => void;
-  /** Aperçu (data URL) du résultat, pour l'afficher dans la vraie carte. */
-  onPreview: (url: string) => void;
+  title: string;
+  rarity: Rarity;
 };
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
-/** Cadre au ratio de la fenêtre photo : glisser pour déplacer, molette / curseur pour zoomer et dézoomer. */
-export default function CropEditor({ src, crop, onCrop, onReady, onPreview }: Props) {
+function normalizeAngle(deg: number): number {
+  const a = ((deg + 180) % 360 + 360) % 360 - 180;
+  return a === -180 ? 180 : a;
+}
+
+/** Éditeur direct sur la carte : glisser pour déplacer, molette / curseur pour zoomer, rotation libre ou par ±90°. */
+export default function CropEditor({ src, crop, onCrop, onReady, title, rarity }: Props) {
   const frame = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; crop: Crop } | null>(null);
   const [img, setImg] = useState<HTMLImageElement | null>(null);
-  const [width, setWidth] = useState(0);
+  const [size, setSize] = useState({ w: 0, h: 0 });
   const [error, setError] = useState<string | null>(null);
-  const height = width / PHOTO_RATIO;
 
   // Charge l'image en blob: pour pouvoir l'exporter sans « canvas tainted ».
   useEffect(() => {
@@ -53,72 +59,111 @@ export default function CropEditor({ src, crop, onCrop, onReady, onPreview }: Pr
   useEffect(() => {
     const el = frame.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    const update = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    const ro = new ResizeObserver(update);
     ro.observe(el);
-    setWidth(el.clientWidth);
+    update();
     return () => ro.disconnect();
   }, []);
 
-  // Zoom mini : l'image entière tient dans le cadre (dézoom).
-  const minZoom = img ? Math.min(img.width / PHOTO_RATIO / img.height, PHOTO_RATIO * img.height / img.width, 1) : 0.5;
+  const minZoom = img ? minZoomForRotation(img.width, img.height, crop.rotation) : 0.5;
   const zoom = clamp(crop.zoom, minZoom, MAX_ZOOM);
 
-  // Aperçu dans la vraie carte, légèrement différé pendant les gestes.
-  useEffect(() => {
-    if (!img) return;
-    const t = setTimeout(() => {
-      onPreview(drawCrop(img, { ...crop, zoom }, 300, Math.round(300 / PHOTO_RATIO)).toDataURL("image/webp", 0.7));
-    }, 80);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [img, crop.zoom, crop.x, crop.y]);
+  const latestRef = useRef({ crop, zoom, minZoom, onCrop });
+  latestRef.current = { crop, zoom, minZoom, onCrop };
 
-  const d = img && width ? drawnSize(img.width, img.height, width, height, zoom) : null;
-  const o = d ? drawnOffset(d, width, height, { ...crop, zoom }) : null;
+  useEffect(() => {
+    const el = frame.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const { crop: c, zoom: z, minZoom: mz, onCrop: cb } = latestRef.current;
+      cb({ ...c, zoom: clamp(z * (e.deltaY < 0 ? 1.08 : 1 / 1.08), mz, MAX_ZOOM) });
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
+
+  const d = img && size.w && size.h ? drawnSize(img.width, img.height, size.w, size.h, zoom) : null;
 
   function setZoom(z: number) {
     onCrop({ ...crop, zoom: clamp(z, minZoom, MAX_ZOOM) });
   }
 
-  return (
-    <div className="space-y-2">
-      <div
-        ref={frame}
-        className="relative w-full max-w-sm cursor-grab touch-none select-none overflow-hidden active:cursor-grabbing rounded-lg border border-zinc-700 bg-zinc-900"
-        style={{ aspectRatio: PHOTO_RATIO }}
-        onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId);
-          drag.current = { x: e.clientX, y: e.clientY, crop: { ...crop, zoom } };
-        }}
-        onPointerMove={(e) => {
-          if (!drag.current || !d) return;
-          const s = drag.current;
-          onCrop({
-            zoom: s.crop.zoom,
-            x: clamp(s.crop.x - (e.clientX - s.x) / d.w, 0, 1),
-            y: clamp(s.crop.y - (e.clientY - s.y) / d.h, 0, 1),
-          });
-        }}
-        onPointerUp={() => { drag.current = null; }}
-        onPointerCancel={() => { drag.current = null; }}
-        onWheel={(e) => setZoom(zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08))}
-      >
-        {d && o && img && (
-          // eslint-disable-next-line @next/next/no-img-element -- aperçu local (blob:)
-          <img src={img.src} alt="" draggable={false} className="pointer-events-none absolute max-w-none"
-            style={{ left: o.left, top: o.top, width: d.w, height: d.h }} />
-        )}
-        {!img && <div className="grid h-full w-full place-items-center text-xs text-zinc-500">{error ?? "Chargement…"}</div>}
-      </div>
+  function setRotation(deg: number) {
+    const rotation = clamp(deg, -180, 180);
+    const nextMin = img ? minZoomForRotation(img.width, img.height, rotation) : minZoom;
+    onCrop({ ...crop, rotation, zoom: clamp(crop.zoom, nextMin, MAX_ZOOM) });
+  }
 
-      <div className="flex max-w-sm items-center gap-2 text-sm">
+  const photoSlot = (
+    <div
+      ref={frame}
+      className="relative h-full w-full cursor-grab touch-none select-none overflow-hidden active:cursor-grabbing"
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = { x: e.clientX, y: e.clientY, crop: { ...crop, zoom } };
+      }}
+      onPointerMove={(e) => {
+        if (!drag.current || !d) return;
+        const s = drag.current;
+        const dx = e.clientX - s.x;
+        const dy = e.clientY - s.y;
+        const rad = (s.crop.rotation * Math.PI) / 180;
+        const cos = Math.cos(rad);
+        const sin = Math.sin(rad);
+        const dxLocal = dx * cos + dy * sin;
+        const dyLocal = -dx * sin + dy * cos;
+        onCrop({
+          ...s.crop,
+          x: clamp(s.crop.x - dxLocal / d.w, 0, 1),
+          y: clamp(s.crop.y - dyLocal / d.h, 0, 1),
+        });
+      }}
+      onPointerUp={() => { drag.current = null; }}
+      onPointerCancel={() => { drag.current = null; }}
+    >
+      {d && img && (
+        // eslint-disable-next-line @next/next/no-img-element -- aperçu local (blob:)
+        <img
+          src={img.src}
+          alt=""
+          draggable={false}
+          className="pointer-events-none absolute left-0 top-0 max-w-none origin-top-left"
+          style={{
+            width: d.w,
+            height: d.h,
+            transform: `translate(${size.w / 2}px, ${size.h / 2}px) rotate(${crop.rotation}deg) translate(${-crop.x * d.w}px, ${-crop.y * d.h}px)`,
+          }}
+        />
+      )}
+      {!img && <div className="grid h-full w-full place-items-center text-xs text-zinc-500">{error ?? "Chargement…"}</div>}
+    </div>
+  );
+
+  return (
+    <div className="space-y-2.5">
+      <Card title={title} rarity={rarity} photoSlot={photoSlot} />
+
+      <div className="flex items-center gap-2 text-sm">
         <button type="button" onClick={() => setZoom(zoom / 1.2)} className="rounded-md bg-zinc-800 px-2.5 py-1" aria-label="Dézoomer">−</button>
         <input type="range" min={minZoom} max={MAX_ZOOM} step={0.01} value={zoom} onChange={(e) => setZoom(Number(e.target.value))}
           className="flex-1 accent-amber-400" aria-label="Zoom" />
         <button type="button" onClick={() => setZoom(zoom * 1.2)} className="rounded-md bg-zinc-800 px-2.5 py-1" aria-label="Zoomer">+</button>
-        <button type="button" onClick={() => onCrop(DEFAULT_CROP)} className="rounded-md bg-zinc-800 px-2.5 py-1 text-xs text-zinc-300">Réinitialiser</button>
       </div>
-      <p className="text-xs text-zinc-500">Glisse pour déplacer, molette ou curseur pour zoomer / dézoomer.</p>
+
+      <div className="flex items-center gap-2 text-sm">
+        <button type="button" onClick={() => setRotation(normalizeAngle(crop.rotation - 90))} className="rounded-md bg-zinc-800 px-2 py-1 text-xs" aria-label="Pivoter à gauche de 90°">−90°</button>
+        <input type="range" min={-180} max={180} step={1} value={crop.rotation} onChange={(e) => setRotation(Number(e.target.value))}
+          className="flex-1 accent-amber-400" aria-label="Rotation" />
+        <button type="button" onClick={() => setRotation(normalizeAngle(crop.rotation + 90))} className="rounded-md bg-zinc-800 px-2 py-1 text-xs" aria-label="Pivoter à droite de 90°">+90°</button>
+        <span className="w-10 text-right font-mono text-xs text-zinc-400">{Math.round(crop.rotation)}°</span>
+      </div>
+
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-zinc-500">Glisse sur la carte pour déplacer, molette pour zoomer.</p>
+        <button type="button" onClick={() => onCrop(DEFAULT_CROP)} className="shrink-0 rounded-md bg-zinc-800 px-2.5 py-1 text-xs text-zinc-300">Réinitialiser</button>
+      </div>
     </div>
   );
 }

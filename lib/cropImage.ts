@@ -3,9 +3,9 @@ export const PHOTO_RATIO = (0.762 * 3) / (0.691 * 4);
 export const CROP_W = 600;
 export const CROP_H = Math.round(CROP_W / PHOTO_RATIO);
 
-/** zoom 1 = image entière visible (« contain ») ; x/y = point de l'image (0..1) placé au centre du cadre. */
-export type Crop = { zoom: number; x: number; y: number };
-export const DEFAULT_CROP: Crop = { zoom: 1, x: 0.5, y: 0.5 };
+/** zoom 1 = cover ; x/y = point de l'image (0..1) placé au centre du cadre ; rotation en degrés. */
+export type Crop = { zoom: number; x: number; y: number; rotation: number };
+export const DEFAULT_CROP: Crop = { zoom: 1, x: 0.5, y: 0.5, rotation: 0 };
 export const MAX_ZOOM = 4;
 
 /** Taille (px) de l'image affichée dans un cadre w×h pour un zoom donné. Zoom 1 = l'image remplit le cadre (cover). */
@@ -14,9 +14,15 @@ export function drawnSize(natW: number, natH: number, w: number, h: number, zoom
   return { w: natW * s, h: natH * s };
 }
 
-/** Position haut-gauche de l'image dans le cadre. */
-export function drawnOffset(d: { w: number; h: number }, w: number, h: number, c: Crop) {
-  return { left: w / 2 - c.x * d.w, top: h / 2 - c.y * d.h };
+/** Zoom minimum pour que la boîte englobante de l'image pivotée tienne entière dans le cadre. */
+export function minZoomForRotation(natW: number, natH: number, rotation: number): number {
+  const rad = (rotation * Math.PI) / 180;
+  const cos = Math.abs(Math.cos(rad));
+  const sin = Math.abs(Math.sin(rad));
+  const s1 = Math.max(PHOTO_RATIO / natW, 1 / natH);
+  const w1 = natW * s1;
+  const h1 = natH * s1;
+  return Math.min(PHOTO_RATIO / (w1 * cos + h1 * sin), 1 / (w1 * sin + h1 * cos), 1);
 }
 
 /** Dessine la zone visible dans un canvas au ratio de la photo ; fond sombre si l'image ne couvre pas tout. */
@@ -28,8 +34,11 @@ export function drawCrop(img: CanvasImageSource & { width: number; height: numbe
   ctx.fillStyle = "#18181b";
   ctx.fillRect(0, 0, w, h);
   const d = drawnSize(img.width, img.height, w, h, crop.zoom);
-  const o = drawnOffset(d, w, h, crop);
-  ctx.drawImage(img, o.left, o.top, d.w, d.h);
+  ctx.save();
+  ctx.translate(w / 2, h / 2);
+  ctx.rotate((crop.rotation * Math.PI) / 180);
+  ctx.drawImage(img, -crop.x * d.w, -crop.y * d.h, d.w, d.h);
+  ctx.restore();
   return canvas;
 }
 
