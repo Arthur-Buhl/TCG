@@ -1,7 +1,24 @@
 @import "tailwindcss";
 
+/* Thème « dossier » : or terni à la place de l'ambre, titres en serif. Les cartes n'utilisent pas amber-*. */
+@theme inline {
+  --font-serif: var(--font-display), Georgia, serif;
+  --color-amber-100: #efe6cf;
+  --color-amber-200: #dccaa0;
+  --color-amber-300: #cdb27a;
+  --color-amber-400: #b8995a;
+  --color-amber-500: #96793f;
+  --color-amber-700: #5c4a26;
+  --color-amber-950: #1c1608;
+}
+
 body {
-  background: #09090b;
-  color: #f4f4f5;
+  background: #0a0908;
+  color: #e8e2d4;
   font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+h1, h2 {
+  font-family: var(--font-serif);
+  letter-spacing: 0.01em;
 }

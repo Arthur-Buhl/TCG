@@ -74,15 +74,15 @@ export default function BoosterPack({ disabled, onTear }: Props) {
           onPointerMove={onMove}
           onPointerLeave={onLeave}
           style={{ rotateX: reduce ? 0 : rotateX, rotateY: reduce ? 0 : rotateY, transformStyle: "preserve-3d" }}
-          className={`relative mx-auto aspect-[3/5] w-56 select-none overflow-hidden rounded-2xl border border-amber-200/40 bg-gradient-to-br from-amber-200 via-amber-500 to-orange-700 shadow-[0_20px_60px_-10px_rgba(245,158,11,0.45)] sm:w-64 ${
+          className={`relative mx-auto aspect-[3/5] w-56 select-none overflow-hidden rounded-2xl border border-amber-400/50 bg-gradient-to-br from-zinc-800 via-zinc-950 to-black shadow-[0_20px_60px_-10px_rgba(184,153,90,0.35)] sm:w-64 ${
             disabled ? "opacity-50 grayscale" : ""
           }`}
         >
           {/* Motifs + titre */}
-          <div className="absolute inset-0 bg-[repeating-linear-gradient(135deg,rgba(255,255,255,0.08)_0_6px,transparent_6px_14px)]" />
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 pt-10 text-amber-950">
-            <span className="text-2xl font-black tracking-[0.35em]">CARTODEX</span>
-            <span className="rounded-full bg-amber-950/80 px-3 py-0.5 text-xs font-semibold tracking-widest text-amber-200">
+          <div className="absolute inset-0 bg-[repeating-linear-gradient(135deg,rgba(184,153,90,0.07)_0_6px,transparent_6px_14px)]" />
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 pt-10 text-amber-300">
+            <span className="font-serif text-xl font-black tracking-[0.25em]">CODE OMERTA</span>
+            <span className="rounded-full border border-amber-400/60 px-3 py-0.5 text-xs font-semibold tracking-widest text-amber-300">
               BOOSTER · 5 CARTES
             </span>
           </div>

@@ -48,7 +48,10 @@ export default function PackOpener({ initialNextAt, unlimited = false }: { initi
 
   return (
     <div className="flex flex-col items-center gap-6">
-      <BoosterPack disabled={!ready} onTear={open} />
+      <div className="relative">
+        <div aria-hidden className={`pointer-events-none absolute -inset-16 rounded-full bg-amber-400/20 blur-3xl ${ready ? "animate-pulse" : "opacity-30"}`} />
+        <BoosterPack disabled={!ready} onTear={open} />
+      </div>
       {ready ? (
         <p className="text-sm text-zinc-400">Déchire le haut du paquet pour l&apos;ouvrir.</p>
       ) : (
