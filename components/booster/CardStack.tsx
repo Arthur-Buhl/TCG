@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import confetti from "canvas-confetti";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useSpring, type MotionValue } from "motion/react";
 import { RARITY_RANK, type Rarity, type Slot } from "@/lib/types";
 import { useT } from "../I18nProvider";
 import { sfxCharge, sfxReveal, sfxSwish } from "@/lib/sfx";
@@ -103,6 +103,93 @@ export default function CardStack({ slots, onDone }: { slots: Slot[]; onDone: ()
   const finalScene = onFinal && fx;
   const showInfo = current && !(onFinal && phase !== "revealed");
 
+  // Rotation 3D de toute la pile d'un seul bloc (les cartes restent collées ensemble)
+  const deckStageRef = useRef<HTMLDivElement>(null);
+  const deckRef = useRef<HTMLDivElement>(null);
+  const holdRef = useRef<{ id: number; startX: number; startY: number; baseX: number; baseY: number; w: number; h: number; t0: number; moved: boolean } | null>(null);
+  const mx = useMotionValue(0.5);
+  const my = useMotionValue(0.5);
+  const sx = useSpring(mx, { stiffness: 220, damping: 22 });
+  const sy = useSpring(my, { stiffness: 220, damping: 22 });
+  const deckTilt = useMemo(() => ({ sx, sy }), [sx, sy]);
+  const deckActive = !reduce && !(onFinal && phase !== "revealed");
+  const MAX_DECK_TILT_DEG = 22;
+
+  const syncDeck = useCallback((nx: number, ny: number) => {
+    const el = deckRef.current;
+    if (!el) return;
+    const rx = deckActive ? (0.5 - ny) * (MAX_DECK_TILT_DEG * 2) : 0;
+    const ry = deckActive ? (nx - 0.5) * (MAX_DECK_TILT_DEG * 2) : 0;
+    el.style.setProperty("--deck-rx", `${rx.toFixed(2)}deg`);
+    el.style.setProperty("--deck-ry", `${ry.toFixed(2)}deg`);
+  }, [deckActive]);
+
+  useEffect(() => {
+    if (!deckActive) {
+      mx.set(0.5);
+      my.set(0.5);
+    }
+    syncDeck(sx.get(), sy.get());
+  }, [deckActive, mx, my, sx, sy, syncDeck]);
+
+  useMotionValueEvent(sx, "change", (x) => syncDeck(x, sy.get()));
+  useMotionValueEvent(sy, "change", (y) => syncDeck(sx.get(), y));
+
+  const resetDeck = () => {
+    holdRef.current = null;
+    mx.set(0.5);
+    my.set(0.5);
+  };
+
+  const onDeckDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    const r = deckStageRef.current?.getBoundingClientRect();
+    if (!r) return;
+    holdRef.current = {
+      id: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      baseX: e.pointerType === "mouse" ? mx.get() : 0.5,
+      baseY: e.pointerType === "mouse" ? my.get() : 0.5,
+      w: Math.max(80, r.width),
+      h: Math.max(80, r.height),
+      t0: performance.now(),
+      moved: false,
+    };
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* pointeur déjà relâché */ }
+  };
+
+  const onDeckMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const hold = holdRef.current;
+    if (hold && hold.id === e.pointerId) {
+      const dx = e.clientX - hold.startX;
+      const dy = e.clientY - hold.startY;
+      if (Math.hypot(dx, dy) > 10) hold.moved = true;
+      if (deckActive) {
+        mx.set(Math.min(1, Math.max(0, hold.baseX + dx / (hold.w * 0.65))));
+        my.set(Math.min(1, Math.max(0, hold.baseY + dy / (hold.h * 0.65))));
+      }
+      return;
+    }
+    if (!deckActive || e.pointerType !== "mouse") return;
+    const r = deckStageRef.current?.getBoundingClientRect();
+    if (!r) return;
+    mx.set(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)));
+    my.set(Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)));
+  };
+
+  const onDeckUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const hold = holdRef.current;
+    if (!hold || hold.id !== e.pointerId) return;
+    holdRef.current = null;
+    if (e.pointerType !== "mouse") {
+      mx.set(0.5);
+      my.set(0.5);
+    }
+    // Appui simple et bref → carte suivante ; appui maintenu / glissé → rotation 3D de toute la pile
+    if (!hold.moved && performance.now() - hold.t0 < 260) advance(1);
+  };
+
   return (
     <div className="booster-top flex w-full touch-manipulation flex-col items-center gap-4 sm:gap-6">
       {/* Assombrissement + rayons pendant la révélation finale */}
@@ -128,14 +215,26 @@ export default function CardStack({ slots, onDone }: { slots: Slot[]; onDone: ()
         {t.open.cardOf(Math.min(index + 1, slots.length), slots.length)} · {finalScene && phase !== "revealed" ? t.open.lastCard : t.open.tapToNext}
       </p>
 
-      <div className={`relative aspect-[3/4] booster-w ${finalScene ? "z-40" : ""}`}>
-        <AnimatePresence custom={dir}>
-          {visible.map(({ s, i }) => (
-            <StackCard key={i} slot={s} depth={i - index} dir={dir} onSwipe={advance}
-              hideBehind={current?.card.rarity === "prismatique"}
-              final={i === last && special ? { phase, fx: fx!, reduce } : undefined} />
-          ))}
-        </AnimatePresence>
+      <div
+        ref={deckStageRef}
+        onPointerDown={onDeckDown}
+        onPointerMove={onDeckMove}
+        onPointerUp={onDeckUp}
+        onPointerCancel={resetDeck}
+        onPointerLeave={() => { if (!holdRef.current) resetDeck(); }}
+        onContextMenu={(e) => e.preventDefault()}
+        onDragStart={(e) => e.preventDefault()}
+        className={`deck-3d-stage relative aspect-[3/4] booster-w cursor-pointer select-none touch-none ${finalScene ? "z-40" : ""}`}
+      >
+        <div ref={deckRef} className="deck-3d relative h-full w-full">
+          <AnimatePresence custom={dir}>
+            {visible.map(({ s, i }) => (
+              <StackCard key={i} slot={s} depth={i - index} dir={dir} deckTilt={deckTilt}
+                hideBehind={current?.card.rarity === "prismatique"}
+                final={i === last && special ? { phase, fx: fx!, reduce } : undefined} />
+            ))}
+          </AnimatePresence>
+        </div>
       </div>
 
       {/* Hauteur fixe : l'annonce de rareté ne pousse pas le bouton */}
@@ -167,52 +266,32 @@ export default function CardStack({ slots, onDone }: { slots: Slot[]; onDone: ()
 
 type Final = { phase: Phase; fx: NonNullable<(typeof FX)[Rarity]>; reduce: boolean };
 
-function StackCard({ slot, depth, dir, onSwipe, hideBehind, final }: {
-  slot: Slot; depth: number; dir: number; onSwipe: (d: number) => void; hideBehind?: boolean; final?: Final;
+function StackCard({ slot, depth, dir, deckTilt, hideBehind, final }: {
+  slot: Slot; depth: number; dir: number; deckTilt: { sx: MotionValue<number>; sy: MotionValue<number> }; hideBehind?: boolean; final?: Final;
 }) {
   const t = useT();
   const isTop = depth === 0;
-  const tapRef = useRef<{ id: number; x: number; y: number; t0: number; moved: boolean } | null>(null);
   const faceDown = final && final.phase !== "revealed";
 
   return (
     <motion.div
       className="absolute inset-0"
-      style={{ zIndex: 10 - depth }}
-      initial={{ opacity: 0, y: 40, scale: 0.9 }}
-      animate={{ opacity: depth > 2 || (depth > 0 && hideBehind) ? 0 : 1, y: depth * 14, scale: 1 - depth * 0.05 }}
+      style={{ zIndex: 10 - depth, transformStyle: "preserve-3d" }}
+      initial={{ opacity: 0, y: 40, z: -depth * 6, scale: 0.9 }}
+      animate={{ opacity: depth > 2 || (depth > 0 && hideBehind) ? 0 : 1, y: depth * 12, z: -depth * 6, scale: 1 - depth * 0.04 }}
       variants={{ exit: (d: number) => ({ x: d * 520, rotate: d * 18, opacity: 0, transition: { duration: 0.35 } }) }}
       exit="exit"
       custom={dir}
       transition={{ type: "spring", stiffness: 260, damping: 26 }}
     >
-      <div
-        className={`relative h-full w-full ${isTop ? "cursor-pointer" : ""}`}
-        onPointerDown={(e) => {
-          if (!isTop || (e.pointerType === "mouse" && e.button !== 0)) return;
-          tapRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t0: performance.now(), moved: false };
-        }}
-        onPointerMove={(e) => {
-          const tap = tapRef.current;
-          if (!tap || tap.id !== e.pointerId || tap.moved) return;
-          if (Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 10) tap.moved = true;
-        }}
-        onPointerUp={(e) => {
-          const tap = tapRef.current;
-          if (!tap || tap.id !== e.pointerId) return;
-          tapRef.current = null;
-          // Appui simple et bref → carte suivante ; appui maintenu / glissé → rotation 3D sans passer la carte
-          if (!tap.moved && performance.now() - tap.t0 < 260) onSwipe(1);
-        }}
-        onPointerCancel={() => { tapRef.current = null; }}
-      >
+      <div className="relative h-full w-full" style={{ transformStyle: "preserve-3d" }}>
         {faceDown && isTop ? (
           <FlipCard slot={slot} final={final} />
         ) : faceDown ? (
           <CardBack />
         ) : (
           <>
-            <InteractiveCard card={slot.card} holo={slot.is_holo} tilt={isTop} />
+            <InteractiveCard card={slot.card} holo={slot.is_holo} tilt={isTop} externalTilt={isTop ? deckTilt : undefined} />
             <div className="pointer-events-none absolute -right-2 -top-2 z-20 flex flex-col items-end gap-1">
               {slot.is_new && (
                 <span className="rounded-full bg-amber-400 px-2.5 py-0.5 text-xs font-bold text-zinc-950 shadow">{t.open.isNew}</span>

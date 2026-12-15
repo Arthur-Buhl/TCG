@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import { useMotionValue, useMotionValueEvent, useReducedMotion, useSpring } from "motion/react";
+import { useMotionValue, useMotionValueEvent, useReducedMotion, useSpring, type MotionValue } from "motion/react";
 import type { Card as CardT } from "@/lib/types";
 import Card from "./Card";
 import { CardTiltContext, type TiltState } from "./card/CardTiltContext";
@@ -12,6 +12,8 @@ type Props = {
   holo: boolean;
   /** Inclinaison 3D au survol / toucher. */
   tilt?: boolean;
+  /** Tilt piloté par un parent (ex. pile entière de cartes qui tourne d'un bloc). */
+  externalTilt?: { sx: MotionValue<number>; sy: MotionValue<number> };
   className?: string;
 };
 
@@ -22,17 +24,20 @@ const MAX_TILT_DEG = 20;
  * variables CSS (`--rx`, `--ry`, `--mx`, `--my`, `--holo-angle`) pour laisser `.card-vfx-back`
  * fixe derrière, et partage le tilt lissé avec `HoloReliefPhoto`.
  */
-export default function InteractiveCard({ card, holo, tilt = true, className = "" }: Props) {
+export default function InteractiveCard({ card, holo, tilt = true, externalTilt, className = "" }: Props) {
   const reduce = useReducedMotion();
   const active = tilt && !reduce;
+  const selfControlled = active && !externalTilt;
   const hostRef = useRef<HTMLDivElement>(null);
   const tiltRef = useRef<TiltState>({ x: 0.5, y: 0.5 });
   const holdRef = useRef<{ id: number; startX: number; startY: number; baseX: number; baseY: number; w: number; h: number } | null>(null);
 
   const mx = useMotionValue(0.5);
   const my = useMotionValue(0.5);
-  const sx = useSpring(mx, { stiffness: 220, damping: 22 });
-  const sy = useSpring(my, { stiffness: 220, damping: 22 });
+  const localSx = useSpring(mx, { stiffness: 220, damping: 22 });
+  const localSy = useSpring(my, { stiffness: 220, damping: 22 });
+  const sx = externalTilt ? externalTilt.sx : localSx;
+  const sy = externalTilt ? externalTilt.sy : localSy;
 
   const syncVars = useCallback(
     (nx: number, ny: number) => {
@@ -66,7 +71,7 @@ export default function InteractiveCard({ card, holo, tilt = true, className = "
   useMotionValueEvent(sy, "change", (y) => syncVars(sx.get(), y));
 
   function onDown(e: React.PointerEvent<HTMLDivElement>) {
-    if (!active || (e.pointerType === "mouse" && e.button !== 0)) return;
+    if (!selfControlled || (e.pointerType === "mouse" && e.button !== 0)) return;
     const r = hostRef.current?.getBoundingClientRect();
     if (!r) return;
     const baseX = e.pointerType === "mouse" ? mx.get() : 0.5;
@@ -84,7 +89,7 @@ export default function InteractiveCard({ card, holo, tilt = true, className = "
   }
 
   function onMove(e: React.PointerEvent) {
-    if (!active) return;
+    if (!selfControlled) return;
     const hold = holdRef.current;
     if (hold && hold.id === e.pointerId) {
       // Appui maintenu : on tourne/incline la carte fluidement selon le mouvement du doigt ou de la souris
@@ -118,14 +123,15 @@ export default function InteractiveCard({ card, holo, tilt = true, className = "
     <CardTiltContext.Provider value={tiltRef}>
       <div
         ref={hostRef}
-        onPointerDown={onDown}
-        onPointerMove={onMove}
-        onPointerLeave={() => { if (!holdRef.current) resetTilt(); }}
-        onPointerCancel={resetTilt}
-        onPointerUp={onUp}
+        style={externalTilt ? { transformStyle: "preserve-3d" } : undefined}
+        onPointerDown={selfControlled ? onDown : undefined}
+        onPointerMove={selfControlled ? onMove : undefined}
+        onPointerLeave={selfControlled ? () => { if (!holdRef.current) resetTilt(); } : undefined}
+        onPointerCancel={selfControlled ? resetTilt : undefined}
+        onPointerUp={selfControlled ? onUp : undefined}
         onContextMenu={(e) => { if (active) e.preventDefault(); }}
         onDragStart={(e) => e.preventDefault()}
-        className={`relative ${active ? "select-none touch-none" : ""} ${className}`}
+        className={`relative ${selfControlled ? "select-none touch-none" : ""} ${className}`}
       >
         <Card title={card.name} imageUrl={card.image_url} rarity={card.rarity} isHolo={holo} interactive={tilt} />
       </div>

@@ -187,6 +187,26 @@ h1, h2 {
   perspective: calc(var(--bw) * 2.97);
 }
 
+/* Pile de cartes entière qui pivote d'un seul bloc en 3D (les cartes restent collées ensemble) */
+.deck-3d-stage {
+  perspective: calc(var(--bw) * 2.97);
+}
+
+.deck-3d {
+  transform: rotateX(var(--deck-rx, 0deg)) rotateY(var(--deck-ry, 0deg));
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.deck-3d .card-wrapper[data-interactive="true"] {
+  perspective: none;
+  transform-style: preserve-3d;
+}
+
+.deck-3d .card-wrapper[data-interactive="true"] .card-3d-body {
+  transform: none;
+}
+
 .card-wrapper[data-interactive="true"] .card-3d-body {
   transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
   transform-style: preserve-3d;
