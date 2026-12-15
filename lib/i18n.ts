@@ -13,7 +13,8 @@ const fr = {
   rarity: {
     commun: "Commun", rare: "Rare", epique: "Épique", legendaire: "Légendaire", prismatique: "Prismatique", unique: "Secrète",
   } satisfies Record<Rarity, string>,
-  nav: { booster: "Booster", collection: "Collection", trades: "Échanges", admin: "Admin", logout: "Déconnexion", pendingTrades: (n: number) => `${n} proposition${n > 1 ? "s" : ""} d'échange en attente` },
+  nav: { booster: "Booster", collection: "Collection", trades: "Échanges", leaderboard: "Classement", admin: "Admin", logout: "Déconnexion", pendingTrades: (n: number) => `${n} proposition${n > 1 ? "s" : ""} d'échange en attente` },
+  leaderboard: { empty: "Aucun joueur.", sql: "Exécute supabase/leaderboard.sql dans le SQL Editor de Supabase." },
   settings: {
     open: "Réglages", title: "Réglages", sound: "Son", soundOn: "Activé", soundOff: "Coupé", volume: "Volume",
     language: "Langue",
@@ -149,7 +150,8 @@ const en: Dict = {
   locale: "en-GB",
   loading: "Loading…",
   rarity: { commun: "Common", rare: "Rare", epique: "Epic", legendaire: "Legendary", prismatique: "Prismatic", unique: "Secret" },
-  nav: { booster: "Booster", collection: "Collection", trades: "Trades", admin: "Admin", logout: "Log out", pendingTrades: (n) => `${n} pending trade offer${n > 1 ? "s" : ""}` },
+  nav: { booster: "Booster", collection: "Collection", trades: "Trades", leaderboard: "Ranking", admin: "Admin", logout: "Log out", pendingTrades: (n) => `${n} pending trade offer${n > 1 ? "s" : ""}` },
+  leaderboard: { empty: "No players.", sql: "Run supabase/leaderboard.sql in Supabase SQL Editor." },
   settings: { open: "Settings", title: "Settings", sound: "Sound", soundOn: "On", soundOff: "Off", volume: "Volume", language: "Language" },
   login: {
     tagline: "3 Legendaries. 0.1%. Good luck.", signIn: "Sign in", signUp: "Sign up",

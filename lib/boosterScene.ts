@@ -976,7 +976,7 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
     // Le cadre peut changer sans que le canvas change de taille (mise en page, police chargée…) : on suit
     if (frame) {
       const f = frame(), hr = host.getBoundingClientRect();
-      const sig = `${Math.round(f.width)}:${Math.round(f.height)}:${Math.round(hr.left - f.left)}:${Math.round(hr.top - f.top)}:${Math.round(hr.width)}`;
+      const sig = `${Math.round(f.width)}:${Math.round(f.height)}:${Math.round(hr.left - f.left)}:${Math.round(hr.top - f.top)}:${Math.round(hr.width)}:${Math.round(hr.height)}`;
       if (sig !== lastFrame) { lastFrame = sig; resize(); }
     }
     const t = clock.elapsedTime;

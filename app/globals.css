@@ -23,12 +23,12 @@ body {
    Les cartes font ~92 % de la largeur du paquet scellé, qui déborde donc un peu dessus et dessous (voir BoosterPack).
    --pack-over = débord du paquet sous la zone, en fraction de --bw (le texte d'aide est poussé d'autant). */
 :root {
-  --bw: clamp(10rem, calc((100dvh - 380px) * 0.75), 17.2rem);
+  --bw: clamp(11.5rem, calc((100svh - 250px) * 0.75), 17.5rem);
   --pack-over: 0.198;
 }
 @media (min-width: 640px) {
   :root {
-    --bw: clamp(12rem, calc((100dvh - 290px) * 0.578), 24rem);
+    --bw: clamp(12rem, calc((100svh - 220px) * 0.578), 24rem);
     --pack-over: 0.198;
   }
 }

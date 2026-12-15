@@ -13,6 +13,7 @@ export default function NavLinks({ isAdmin, pendingTrades }: { isAdmin: boolean;
     { href: "/open", label: t.nav.booster },
     { href: "/collection", label: t.nav.collection },
     { href: "/trades", label: t.nav.trades, badge: pendingTrades },
+    { href: "/leaderboard", label: t.nav.leaderboard },
     ...(isAdmin ? [{ href: "/admin", label: t.nav.admin }] : []),
   ];
 
