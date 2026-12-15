@@ -43,6 +43,7 @@ Déployé sur Vercel (`main` → production). Variables : `NEXT_PUBLIC_SUPABASE_
 11. `trades_market.sql` : marché des échanges (table `trade_listings`, `trade_offers.listing_id`, fonctions `create_listing`, `cancel_listing`, `offer_on_listing` ; remplace `trade_overview`, `respond_trade_offer` et `trade_cleanup`).
 12. `usernames_unique.sql` : pseudos uniques sans tenir compte des majuscules (index sur `lower(trim(username))`) + `username_available()` vérifiée à l'inscription.
 13. `drop_rates.sql` : table `rarity_weights` + `set_rarity_weights()` (admin, total 1000 ‰) ; remplace `open_pack()` pour lire les poids. Après ça, ne plus ré-exécuter `admin_pool.sql` ni `open_pack_v2.sql`.
+14. `trades_v2.sql` : marché public limité à 24 h + échanges privés en 2 étapes (table `private_trades`, fonctions `create_private_trade`, `counter_private_trade`, `respond_private_trade`, `cancel_private_trade` ; remplace `trade_overview`, `trade_cleanup`, `offer_on_listing` et `respond_trade_offer`).
 
 Après ta propre inscription : `update public.profiles set is_admin = true where username = 'TON_PSEUDO';`
 
