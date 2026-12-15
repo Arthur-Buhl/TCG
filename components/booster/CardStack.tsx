@@ -98,7 +98,7 @@ export default function CardStack({ slots, onDone }: { slots: Slot[]; onDone: ()
     return () => window.removeEventListener("keydown", onKey);
   }, [advance]);
 
-  const visible = slots.map((s, i) => ({ s, i })).filter(({ i }) => i >= index && i < index + 4).reverse();
+  const visible = slots.map((s, i) => ({ s, i })).filter(({ i }) => i >= index).reverse();
   const current = slots[index];
   const finalScene = onFinal && fx;
   const showInfo = current && !(onFinal && phase !== "revealed");
@@ -238,7 +238,7 @@ export default function CardStack({ slots, onDone }: { slots: Slot[]; onDone: ()
       </div>
 
       {/* Hauteur fixe : l'annonce de rareté ne pousse pas le bouton */}
-      <div className={`relative flex h-[4.25rem] flex-col items-center justify-start text-center ${finalScene ? "z-40" : ""}`}>
+      <div className={`relative mt-3 flex h-[4.25rem] flex-col items-center justify-start text-center sm:mt-1 ${finalScene ? "z-40" : ""}`}>
         {finalScene && phase === "revealed" && current ? (
           <motion.div initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 12 }}>
             <p className={`font-serif text-3xl font-black uppercase tracking-widest sm:text-4xl ${fx.text}`}>{t.rarity[current.card.rarity]} !</p>
@@ -277,8 +277,8 @@ function StackCard({ slot, depth, dir, deckTilt, hideBehind, final }: {
     <motion.div
       className="absolute inset-0"
       style={{ zIndex: 10 - depth, transformStyle: "preserve-3d" }}
-      initial={{ opacity: 0, y: 40, z: -depth * 6, scale: 0.9 }}
-      animate={{ opacity: depth > 2 || (depth > 0 && hideBehind) ? 0 : 1, y: depth * 12, z: -depth * 6, scale: 1 - depth * 0.04 }}
+      initial={{ opacity: 0, y: 40, z: -depth * 5, scale: 0.9 }}
+      animate={{ opacity: depth > 0 && hideBehind ? 0 : 1, y: depth * 10, z: -depth * 5, scale: 1 - depth * 0.022 }}
       variants={{ exit: (d: number) => ({ x: d * 520, rotate: d * 18, opacity: 0, transition: { duration: 0.35 } }) }}
       exit="exit"
       custom={dir}
