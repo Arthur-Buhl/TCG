@@ -172,7 +172,11 @@ export default function Card({ title, imageUrl, photoSlot, rarity, isHolo = fals
           className="card-title-layer absolute flex items-center justify-center text-center"
           style={{ left: `${TITLE.left}%`, top: `${TITLE.top}%`, width: `${TITLE.width}%`, height: `${TITLE.height}%` }}
         >
-          <span className="line-clamp-2 text-[clamp(0.55rem,5.2cqw,1.3rem)] font-bold leading-tight text-zinc-900 [text-wrap:balance]">
+          <span
+            className={`line-clamp-2 text-[clamp(0.55rem,5.2cqw,1.3rem)] font-bold leading-tight [text-wrap:balance] ${
+              rarity === "unique" ? "font-serif tracking-wide text-amber-200 drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]" : "text-zinc-900"
+            }`}
+          >
             {title}
           </span>
         </div>

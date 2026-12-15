@@ -23,12 +23,12 @@ body {
    Les cartes font ~92 % de la largeur du paquet scellé, qui déborde donc un peu dessus et dessous (voir BoosterPack).
    --pack-over = débord du paquet sous la zone, en fraction de --bw (le texte d'aide est poussé d'autant). */
 :root {
-  --bw: clamp(10rem, calc((100dvh - 380px) * 0.75), 17.2rem);
+  --bw: clamp(11.5rem, calc((100svh - 250px) * 0.75), 17.5rem);
   --pack-over: 0.198;
 }
 @media (min-width: 640px) {
   :root {
-    --bw: clamp(12rem, calc((100dvh - 290px) * 0.578), 24rem);
+    --bw: clamp(12rem, calc((100svh - 220px) * 0.578), 24rem);
     --pack-over: 0.198;
   }
 }
@@ -166,16 +166,16 @@ h1, h2 {
 }
 
 .card-wrapper[data-rarity="unique"] {
-  --z-frame: 20px;
-  --z-ornaments: 32px;
-  --z-title: 27px;
-  --z-holo: 35px;
-  --z-vfx-front: 36px;
-  --photo-shadow-blur: 26px;
+  --z-frame: 14px;
+  --z-ornaments: 18px;
+  --z-title: 19px;
+  --z-holo: 22px;
+  --z-vfx-front: 23px;
+  --photo-shadow-blur: 24px;
   --photo-shadow-alpha: 0.82;
-  --ornament-shadow-scale: 8px;
-  --frame-sheen-opacity: 0.34;
-  --ornament-sheen-opacity: 0.82;
+  --ornament-shadow-scale: 5px;
+  --frame-sheen-opacity: 0.1;
+  --ornament-sheen-opacity: 0.72;
   --sheen-rgb: 254, 243, 199;
 }
 
@@ -185,6 +185,26 @@ h1, h2 {
 
 .booster-w .card-wrapper[data-interactive="true"] {
   perspective: calc(var(--bw) * 2.97);
+}
+
+/* Pile de cartes entière qui pivote d'un seul bloc en 3D (les cartes restent collées ensemble) */
+.deck-3d-stage {
+  perspective: calc(var(--bw) * 2.97);
+}
+
+.deck-3d {
+  transform: rotateX(var(--deck-rx, 0deg)) rotateY(var(--deck-ry, 0deg));
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.deck-3d .card-wrapper[data-interactive="true"] {
+  perspective: none;
+  transform-style: preserve-3d;
+}
+
+.deck-3d .card-wrapper[data-interactive="true"] .card-3d-body {
+  transform: none;
 }
 
 .card-wrapper[data-interactive="true"] .card-3d-body {

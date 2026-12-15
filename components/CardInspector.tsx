@@ -69,9 +69,6 @@ export default function CardInspector({ card, holoQuantity: holoProp, quantity, 
               {quantity !== undefined && quantity > 1 && ` · +${quantity - 1}`}
             </p>
             {discoverer && <p className="text-xs text-zinc-500">{t.collection.firstDrop} : {discoverer}</p>}
-            {showTab && !isSecret && holoQuantity === 0 && (
-              <p className="pt-1 text-xs text-zinc-600">{t.collection.holoNotUnlocked}</p>
-            )}
           </div>
         </div>
 
