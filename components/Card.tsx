@@ -53,7 +53,14 @@ const HAS_DOMED_ORNAMENTS: Partial<Record<Rarity, boolean>> = {
  */
 export default function Card({ title, imageUrl, photoSlot, rarity, isHolo = false, interactive = false, staticVfx = false, className = "" }: Props) {
   const effectiveHolo = isHolo || rarity === "unique";
-  const frameSrc = interactive && INTERACTIVE_BASE_FRAME[rarity] ? INTERACTIVE_BASE_FRAME[rarity]! : `/frames/${rarity}.webp`;
+  const frameSrc =
+    rarity === "prismatique" && effectiveHolo
+      ? interactive
+        ? "/frames/prismatique-holo-base.webp"
+        : "/frames/prismatique-holo.webp"
+      : interactive && INTERACTIVE_BASE_FRAME[rarity]
+        ? INTERACTIVE_BASE_FRAME[rarity]!
+        : `/frames/${rarity}.webp`;
   const ornamentSrc = `/frames/${rarity}-ornaments.webp`;
 
   return (
@@ -94,6 +101,16 @@ export default function Card({ title, imageUrl, photoSlot, rarity, isHolo = fals
           className="card-frame-layer pointer-events-none absolute inset-0 h-full w-full select-none"
           draggable={false}
         />
+        {!interactive && effectiveHolo && (rarity === "epique" || rarity === "legendaire") && (
+          <div
+            className="card-holo-ornaments pointer-events-none absolute inset-0"
+            style={{
+              maskImage: `url(${ornamentSrc})`,
+              WebkitMaskImage: `url(${ornamentSrc})`,
+            }}
+            aria-hidden="true"
+          />
+        )}
         {interactive && (
           <>
             <div
@@ -107,6 +124,17 @@ export default function Card({ title, imageUrl, photoSlot, rarity, isHolo = fals
                   <DomedOrnamentCanvas
                     src={ornamentSrc}
                     rarity={rarity}
+                    colorOverride={
+                      effectiveHolo
+                        ? rarity === "epique"
+                          ? "gold"
+                          : rarity === "prismatique"
+                            ? "prism-gold"
+                            : rarity === "legendaire"
+                              ? "diamond"
+                              : undefined
+                        : undefined
+                    }
                     className="card-ornaments-layer pointer-events-none absolute inset-0 h-full w-full select-none"
                   />
                   {/* eslint-disable-next-line @next/next/no-img-element -- crête bombée centrée sur les motifs */}

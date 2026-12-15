@@ -341,65 +341,431 @@ h1, h2 {
 }
 
 /* --------------------------------------------------------------------------
-   Variante Holo : Bordure dorée & encadré titre doré (Commun & Rare uniquement)
+   Variante Holo : Bordure dorée métallique (Commun, Rare & Épique) + arabesques dorées (Épique)
    -------------------------------------------------------------------------- */
 .card-wrapper[data-holo="true"][data-rarity="commun"] .card-holo-overlay,
-.card-wrapper[data-holo="true"][data-rarity="rare"] .card-holo-overlay {
+.card-wrapper[data-holo="true"][data-rarity="rare"] .card-holo-overlay,
+.card-wrapper[data-holo="true"][data-rarity="epique"] .card-holo-overlay {
   left: 4.5%;
   top: 3.3%;
   width: 91%;
   height: 93.4%;
   border-radius: 5.4% / 4.1%;
-  border: 4px solid #f5be2e;
   box-shadow:
-    0 0 0 1px rgba(120, 53, 15, 0.85),
-    0 0 14px rgba(245, 190, 46, 0.5),
-    inset 0 0 4px rgba(254, 249, 195, 0.85);
+    0 0 0 1px rgba(105, 45, 8, 0.78),
+    0 0 10px rgba(232, 146, 31, 0.42);
+}
+
+.card-wrapper[data-holo="true"][data-rarity="commun"] .card-holo-overlay::before,
+.card-wrapper[data-holo="true"][data-rarity="rare"] .card-holo-overlay::before,
+.card-wrapper[data-holo="true"][data-rarity="epique"] .card-holo-overlay::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 2.5px;
+  background:
+    linear-gradient(
+      128deg,
+      rgba(110, 48, 8, 0.22) 0%,
+      transparent 22%,
+      rgba(255, 243, 176, 0.42) 45%,
+      rgba(255, 252, 232, 0.65) 50%,
+      rgba(245, 166, 35, 0.3) 56%,
+      transparent 78%,
+      rgba(110, 48, 8, 0.25) 100%
+    ),
+    url("/frames/legendaire.webp") center / 109.89% 107.07% no-repeat,
+    linear-gradient(
+      128deg,
+      #8c4f0c 0%,
+      #d48418 18%,
+      #fde282 34%,
+      #a85f0e 52%,
+      #eb9f26 70%,
+      #fff1b0 85%,
+      #8c4f0c 100%
+    );
+  filter: saturate(1.32) contrast(1.08) brightness(1.04);
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
 }
 
 .card-wrapper[data-holo="true"][data-interactive="true"][data-rarity="commun"] .card-holo-overlay,
-.card-wrapper[data-holo="true"][data-interactive="true"][data-rarity="rare"] .card-holo-overlay {
+.card-wrapper[data-holo="true"][data-interactive="true"][data-rarity="rare"] .card-holo-overlay,
+.card-wrapper[data-holo="true"][data-interactive="true"][data-rarity="epique"] .card-holo-overlay {
   transform: translateZ(calc(var(--z-frame, 6px) + 1px)) scale(var(--s-frame, 1));
-  border-width: 5px;
-  border-color: #f7c538;
   box-shadow:
-    0 0 0 1px rgba(120, 53, 15, 0.9),
-    0 0 18px rgba(245, 190, 46, 0.62),
-    inset 0 0 5px rgba(254, 249, 195, 0.95);
+    0 0 0 1px rgba(105, 45, 8, 0.88),
+    0 0 14px rgba(245, 166, 35, 0.56);
 }
 
-.card-wrapper[data-holo="true"][data-rarity="commun"] .card-title-layer,
-.card-wrapper[data-holo="true"][data-rarity="rare"] .card-title-layer {
+.card-wrapper[data-holo="true"][data-interactive="true"][data-rarity="commun"] .card-holo-overlay::before,
+.card-wrapper[data-holo="true"][data-interactive="true"][data-rarity="rare"] .card-holo-overlay::before,
+.card-wrapper[data-holo="true"][data-interactive="true"][data-rarity="epique"] .card-holo-overlay::before {
+  padding: 3px;
+  background-image:
+    linear-gradient(
+      var(--holo-angle, 125deg),
+      rgba(92, 38, 4, 0.58) 0%,
+      rgba(217, 132, 18, 0.16) 18%,
+      rgba(255, 232, 125, 0.68) 33%,
+      rgba(255, 253, 232, 0.98) 38%,
+      rgba(245, 168, 28, 0.48) 44%,
+      rgba(104, 46, 6, 0.56) 58%,
+      rgba(255, 224, 110, 0.62) 72%,
+      rgba(255, 252, 225, 0.96) 77%,
+      rgba(217, 132, 18, 0.24) 85%,
+      rgba(92, 38, 4, 0.58) 100%
+    ),
+    radial-gradient(
+      circle at var(--mx, 50%) var(--my, 50%),
+      rgba(255, 253, 224, 0.95) 0%,
+      rgba(255, 210, 82, 0.52) 26%,
+      transparent 62%
+    ),
+    url("/frames/legendaire.webp"),
+    linear-gradient(
+      var(--holo-angle, 128deg),
+      #8c4f0c 0%,
+      #d48418 18%,
+      #fde282 34%,
+      #a85f0e 52%,
+      #eb9f26 70%,
+      #fff1b0 85%,
+      #8c4f0c 100%
+    );
+  background-size: 260% 260%, 100% 100%, 109.89% 107.07%, 100% 100%;
+  background-position:
+    calc(50% - var(--tx, 0) * 55%) calc(50% - var(--ty, 0) * 55%),
+    center,
+    center,
+    center;
+  background-repeat: no-repeat;
+  filter: saturate(1.42) contrast(1.12) brightness(1.06);
+}
+
+.card-wrapper[data-holo="true"][data-interactive="true"][data-rarity="epique"] .card-ornaments-crest {
+  filter: sepia(1) saturate(4.5) hue-rotate(-2deg) brightness(1.14) contrast(1.1);
+}
+
+.card-wrapper[data-holo="true"][data-rarity="epique"] .card-holo-ornaments {
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  background:
+    linear-gradient(
+      128deg,
+      rgba(110, 48, 8, 0.25) 0%,
+      transparent 24%,
+      rgba(255, 243, 176, 0.48) 46%,
+      rgba(255, 252, 232, 0.72) 50%,
+      rgba(245, 166, 35, 0.34) 56%,
+      transparent 78%,
+      rgba(110, 48, 8, 0.25) 100%
+    ),
+    url("/frames/legendaire.webp") center / 100% 100% no-repeat,
+    linear-gradient(
+      128deg,
+      #8c4f0c 0%,
+      #d48418 20%,
+      #fde282 40%,
+      #a85f0e 60%,
+      #eb9f26 80%,
+      #fff1b0 100%
+    );
+  filter: saturate(1.32) contrast(1.08) brightness(1.04);
+}
+
+.card-wrapper[data-holo="true"][data-rarity="epique"] .card-title-layer,
+.card-wrapper[data-holo="true"][data-rarity="legendaire"] .card-title-layer {
   isolation: isolate;
 }
 
-.card-wrapper[data-holo="true"][data-rarity="commun"] .card-title-layer span,
-.card-wrapper[data-holo="true"][data-rarity="rare"] .card-title-layer span {
+.card-wrapper[data-holo="true"][data-rarity="epique"] .card-title-layer span,
+.card-wrapper[data-holo="true"][data-rarity="legendaire"] .card-title-layer span {
   position: relative;
   z-index: 1;
 }
 
-.card-wrapper[data-holo="true"][data-rarity="commun"] .card-title-layer::before,
-.card-wrapper[data-holo="true"][data-rarity="rare"] .card-title-layer::before {
+.card-wrapper[data-holo="true"][data-rarity="epique"] .card-title-layer::before {
   content: "";
   position: absolute;
-  inset: -2% -2.4%;
-  border-radius: 4.5% / 48%;
+  inset: 0% -2% -5.5% -2%;
+  border-radius: 4.8% / 48%;
   z-index: -1;
   pointer-events: none;
-  border: 2px solid #92540a;
+  border: 1.5px solid #9a5b0c;
   background: linear-gradient(
-    var(--holo-angle, 125deg),
-    #b4740d 0%,
-    #f5c33b 28%,
-    #fef08a 50%,
-    #d99714 74%,
-    #f5c33b 100%
+    125deg,
+    #b87314 0%,
+    #e8a82c 22%,
+    #fce08b 46%,
+    #fff4c4 54%,
+    #dfa024 78%,
+    #b87314 100%
   );
   box-shadow:
-    inset 0 1px 2px rgba(255, 251, 235, 0.8),
-    inset 0 -1px 2px rgba(120, 53, 15, 0.45),
-    0 0 8px rgba(234, 179, 8, 0.35);
+    inset 0 2px 3px rgba(255, 250, 224, 0.85),
+    inset 0 -2px 3px rgba(110, 48, 8, 0.48),
+    0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.card-wrapper[data-holo="true"][data-interactive="true"][data-rarity="epique"] .card-title-layer::before {
+  background-image:
+    linear-gradient(
+      var(--holo-angle, 125deg),
+      rgba(110, 48, 8, 0.16) 0%,
+      transparent 28%,
+      rgba(255, 245, 198, 0.45) 45%,
+      rgba(255, 253, 238, 0.72) 50%,
+      rgba(245, 178, 42, 0.32) 55%,
+      transparent 72%,
+      rgba(110, 48, 8, 0.16) 100%
+    ),
+    radial-gradient(
+      circle at var(--mx, 50%) var(--my, 50%),
+      rgba(255, 253, 236, 0.62) 0%,
+      rgba(254, 218, 112, 0.28) 28%,
+      transparent 60%
+    ),
+    linear-gradient(
+      125deg,
+      #b87314 0%,
+      #e8a82c 22%,
+      #fce08b 46%,
+      #fff4c4 54%,
+      #dfa024 78%,
+      #b87314 100%
+    );
+  background-size: 180% 180%, 100% 100%, 100% 100%;
+  background-position:
+    calc(50% - var(--tx, 0) * 20%) calc(50% - var(--ty, 0) * 20%),
+    center,
+    center;
+  background-repeat: no-repeat;
+}
+
+/* --------------------------------------------------------------------------
+   Variante Holo : Bordure & arabesques Bleu Diamant (Légendaire)
+   -------------------------------------------------------------------------- */
+.card-wrapper[data-holo="true"][data-rarity="legendaire"] .card-holo-overlay {
+  left: 4.5%;
+  top: 3.3%;
+  width: 91%;
+  height: 93.4%;
+  border-radius: 5.4% / 4.1%;
+  box-shadow:
+    0 0 0 1px rgba(42, 98, 198, 0.82),
+    0 0 12px rgba(92, 186, 255, 0.5);
+}
+
+.card-wrapper[data-holo="true"][data-rarity="legendaire"] .card-holo-overlay::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 2.5px;
+  background:
+    linear-gradient(
+      128deg,
+      rgba(56, 116, 216, 0.14) 0%,
+      transparent 24%,
+      rgba(186, 238, 255, 0.45) 45%,
+      rgba(242, 253, 255, 0.72) 50%,
+      rgba(130, 214, 255, 0.35) 56%,
+      transparent 76%,
+      rgba(56, 116, 216, 0.14) 100%
+    ),
+    linear-gradient(
+      128deg,
+      #3874d8 0%,
+      #5bb4ff 20%,
+      #9be6ff 38%,
+      #4994f5 55%,
+      #7cd4ff 74%,
+      #e8faff 88%,
+      #3874d8 100%
+    );
+  filter: saturate(1.16) contrast(1.06) brightness(1.05);
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+.card-wrapper[data-holo="true"][data-interactive="true"][data-rarity="legendaire"] .card-holo-overlay {
+  transform: translateZ(calc(var(--z-frame, 6px) + 1px)) scale(var(--s-frame, 1));
+  box-shadow:
+    0 0 0 1px rgba(42, 98, 198, 0.88),
+    0 0 15px rgba(105, 196, 255, 0.62);
+}
+
+.card-wrapper[data-holo="true"][data-interactive="true"][data-rarity="legendaire"] .card-holo-overlay::before {
+  padding: 3px;
+  background-image:
+    linear-gradient(
+      var(--holo-angle, 125deg),
+      rgba(56, 116, 216, 0.14) 0%,
+      transparent 28%,
+      rgba(186, 238, 255, 0.45) 45%,
+      rgba(242, 253, 255, 0.72) 50%,
+      rgba(130, 214, 255, 0.35) 55%,
+      transparent 72%,
+      rgba(56, 116, 216, 0.14) 100%
+    ),
+    radial-gradient(
+      circle at var(--mx, 50%) var(--my, 50%),
+      rgba(238, 252, 255, 0.68) 0%,
+      rgba(130, 214, 255, 0.3) 28%,
+      transparent 60%
+    ),
+    linear-gradient(
+      128deg,
+      #3a78dc 0%,
+      #5eb8ff 20%,
+      #9be6ff 38%,
+      #4892f2 55%,
+      #78d2ff 74%,
+      #dff8ff 88%,
+      #3a78dc 100%
+    );
+  background-size: 180% 180%, 100% 100%, 100% 100%;
+  background-position:
+    calc(50% - var(--tx, 0) * 20%) calc(50% - var(--ty, 0) * 20%),
+    center,
+    center;
+  background-repeat: no-repeat;
+  filter: saturate(1.18) contrast(1.06) brightness(1.05);
+}
+
+.card-wrapper[data-holo="true"][data-interactive="true"][data-rarity="legendaire"] .card-ornaments-crest {
+  filter: hue-rotate(168deg) saturate(1.85) brightness(1.26) contrast(1.06);
+}
+
+.card-wrapper[data-holo="true"][data-rarity="legendaire"] .card-holo-ornaments {
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  background:
+    linear-gradient(
+      128deg,
+      rgba(56, 116, 216, 0.14) 0%,
+      transparent 24%,
+      rgba(186, 238, 255, 0.45) 46%,
+      rgba(242, 253, 255, 0.72) 50%,
+      rgba(130, 214, 255, 0.35) 56%,
+      transparent 78%,
+      rgba(56, 116, 216, 0.14) 100%
+    ),
+    linear-gradient(
+      128deg,
+      #3a78dc 0%,
+      #5eb8ff 20%,
+      #9be6ff 40%,
+      #4892f2 60%,
+      #78d2ff 80%,
+      #e6f9ff 100%
+    );
+  filter: saturate(1.16) contrast(1.06) brightness(1.05);
+}
+
+.card-wrapper[data-holo="true"][data-rarity="legendaire"] .card-title-layer::before {
+  content: "";
+  position: absolute;
+  inset: 0% -2% -5.5% -2%;
+  border-radius: 4.8% / 48%;
+  z-index: -1;
+  pointer-events: none;
+  border: 1.5px solid #356fc9;
+  background: linear-gradient(
+    125deg,
+    #4b8fe8 0%,
+    #79c8ff 24%,
+    #c7f1ff 48%,
+    #eefbff 55%,
+    #75c5ff 78%,
+    #4b8fe8 100%
+  );
+  box-shadow:
+    inset 0 2px 3px rgba(244, 253, 255, 0.92),
+    inset 0 -2px 3px rgba(38, 86, 178, 0.45),
+    0 1px 4px rgba(0, 0, 0, 0.32);
+}
+
+.card-wrapper[data-holo="true"][data-interactive="true"][data-rarity="legendaire"] .card-title-layer::before {
+  background-image:
+    linear-gradient(
+      var(--holo-angle, 125deg),
+      rgba(56, 116, 216, 0.14) 0%,
+      transparent 28%,
+      rgba(186, 238, 255, 0.45) 45%,
+      rgba(242, 253, 255, 0.72) 50%,
+      rgba(130, 214, 255, 0.35) 55%,
+      transparent 72%,
+      rgba(56, 116, 216, 0.14) 100%
+    ),
+    radial-gradient(
+      circle at var(--mx, 50%) var(--my, 50%),
+      rgba(238, 252, 255, 0.65) 0%,
+      rgba(130, 214, 255, 0.28) 28%,
+      transparent 60%
+    ),
+    linear-gradient(
+      125deg,
+      #4b8fe8 0%,
+      #79c8ff 24%,
+      #c7f1ff 48%,
+      #eefbff 55%,
+      #75c5ff 78%,
+      #4b8fe8 100%
+    );
+  background-size: 180% 180%, 100% 100%, 100% 100%;
+  background-position:
+    calc(50% - var(--tx, 0) * 20%) calc(50% - var(--ty, 0) * 20%),
+    center,
+    center;
+  background-repeat: no-repeat;
+}
+
+/* --------------------------------------------------------------------------
+   Variante Holo : Blanc creux & Or sculpté (Prismatique)
+   -------------------------------------------------------------------------- */
+.card-wrapper[data-holo="true"][data-rarity="prismatique"] {
+  --frame-sheen-opacity: 0.08;
+  --sheen-rgb: 245, 200, 88;
+  --frame-filter: contrast(1.04) brightness(0.98);
+  --f-ornaments: drop-shadow(calc(var(--tx, 0) * -3px) calc(var(--ty, 0) * -3px + 2px) 2.5px rgba(28, 14, 2, 0.78))
+    drop-shadow(0 0 1px rgba(68, 34, 4, 0.88));
+}
+
+.card-wrapper[data-holo="true"][data-interactive="true"][data-rarity="prismatique"] .card-ornaments-crest {
+  filter: sepia(1) saturate(4.2) hue-rotate(-5deg) brightness(0.9) contrast(1.14);
+  opacity: 0.45;
+}
+
+.card-wrapper[data-holo="true"][data-rarity="prismatique"] .card-vfx-front {
+  opacity: 0.78;
+}
+
+.card-wrapper[data-holo="true"][data-interactive="false"][data-rarity="prismatique"] .card-vfx-back::after {
+  box-shadow:
+    -3px -2px 16px 1px rgba(254, 240, 178, 0.36),
+    3px 2px 16px 1px rgba(245, 178, 42, 0.32);
 }
 
 /* --------------------------------------------------------------------------
