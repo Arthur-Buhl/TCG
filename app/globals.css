@@ -166,16 +166,16 @@ h1, h2 {
 }
 
 .card-wrapper[data-rarity="unique"] {
-  --z-frame: 20px;
-  --z-ornaments: 32px;
-  --z-title: 27px;
-  --z-holo: 35px;
-  --z-vfx-front: 36px;
-  --photo-shadow-blur: 26px;
+  --z-frame: 14px;
+  --z-ornaments: 18px;
+  --z-title: 19px;
+  --z-holo: 22px;
+  --z-vfx-front: 23px;
+  --photo-shadow-blur: 24px;
   --photo-shadow-alpha: 0.82;
-  --ornament-shadow-scale: 8px;
-  --frame-sheen-opacity: 0.34;
-  --ornament-sheen-opacity: 0.82;
+  --ornament-shadow-scale: 5px;
+  --frame-sheen-opacity: 0.1;
+  --ornament-sheen-opacity: 0.72;
   --sheen-rgb: 254, 243, 199;
 }
 
