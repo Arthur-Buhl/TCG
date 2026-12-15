@@ -254,15 +254,11 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
         {finalScene && phase === "revealed" && current ? (
           <motion.div initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 12 }}>
             <p className={`font-serif text-3xl font-black uppercase tracking-widest sm:text-4xl ${fx.text}`}>{t.rarity[current.card.rarity]} !</p>
-            <p className="mt-1 text-sm text-zinc-300">
-              {current.card.name}
-              {current.is_holo && <span className="font-semibold text-sky-300"> · ✦ Holo</span>}
-            </p>
+            <p className="mt-1 text-sm text-zinc-300">{current.card.name}</p>
           </motion.div>
         ) : showInfo ? (
           <p className="text-sm">
             <span className="font-semibold text-amber-300">{t.rarity[current.card.rarity]}</span>
-            {current.is_holo && <span className="font-semibold text-sky-300"> · ✦ Holo</span>}
             <span className="text-zinc-400"> — {current.card.name}</span>
           </p>
         ) : null}
@@ -281,7 +277,6 @@ type Final = { phase: Phase; fx: NonNullable<(typeof FX)[Rarity]>; reduce: boole
 function StackCard({ slot, depth, dir, deckTilt, hideBehind, final }: {
   slot: Slot; depth: number; dir: number; deckTilt: { sx: MotionValue<number>; sy: MotionValue<number> }; hideBehind?: boolean; final?: Final;
 }) {
-  const t = useT();
   const isTop = depth === 0;
   const faceDown = final && final.phase !== "revealed";
 
@@ -302,19 +297,7 @@ function StackCard({ slot, depth, dir, deckTilt, hideBehind, final }: {
         ) : faceDown ? (
           <CardBack />
         ) : (
-          <>
-            <InteractiveCard card={slot.card} holo={slot.is_holo} tilt={isTop} externalTilt={isTop ? deckTilt : undefined} />
-            <div className="pointer-events-none absolute -right-2 -top-2 z-20 flex flex-col items-end gap-1">
-              {slot.is_new && (
-                <span className="rounded-full bg-amber-400 px-2.5 py-0.5 text-xs font-bold text-zinc-950 shadow">{t.open.isNew}</span>
-              )}
-              {slot.is_holo && (
-                <span className="rounded-full bg-gradient-to-r from-sky-300 via-fuchsia-300 to-amber-200 px-2.5 py-0.5 text-xs font-bold text-zinc-950 shadow">
-                  ✦ HOLO
-                </span>
-              )}
-            </div>
-          </>
+          <InteractiveCard card={slot.card} holo={slot.is_holo} tilt={isTop} externalTilt={isTop ? deckTilt : undefined} />
         )}
       </div>
     </motion.div>

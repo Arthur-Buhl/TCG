@@ -540,7 +540,11 @@ export default function TradeCenter({ data }: { data: TradeOverview }) {
 
           {/* Nouvelle demande privée : recherche par pseudo + choix de mon doublon */}
           <section>
-            {pickedPlayer ? (
+            {data.players === undefined ? (
+              <p className="rounded-xl border border-amber-900/60 bg-amber-950/20 px-4 py-3 text-sm text-amber-200">
+                Exécute <code className="font-mono">supabase/trades_v2.sql</code> dans le SQL Editor de Supabase pour activer les échanges privés.
+              </p>
+            ) : pickedPlayer ? (
               <div className="mb-5 flex items-center gap-2">
                 <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/60 bg-amber-400/15 px-3 py-1 text-sm font-semibold text-amber-200">
                   {pickedPlayer.username}
