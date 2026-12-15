@@ -19,21 +19,15 @@ export default function SortSelect({ value, onChange, rarity = "", onRarity, cou
   const c = t.collection;
   const labels: Record<SortKey, string> = { number: c.sortNumber, rarity: c.sortRarity, dupes: c.sortDupes };
   return (
-    <div className={`flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-zinc-400 ${className}`}>
-      <label className="flex items-center gap-2">
-        {c.sortBy}
-        <select value={value} onChange={(e) => onChange(e.target.value as SortKey)} className={selectCls}>
-          {SORT_KEYS.map((k) => <option key={k} value={k}>{labels[k]}</option>)}
-        </select>
-      </label>
+    <div className={`flex flex-wrap items-center gap-3 text-sm text-zinc-400 ${className}`}>
+      <select aria-label={c.sortBy} value={value} onChange={(e) => onChange(e.target.value as SortKey)} className={selectCls}>
+        {SORT_KEYS.map((k) => <option key={k} value={k}>{labels[k]}</option>)}
+      </select>
       {onRarity && (
-        <label className="flex items-center gap-2">
-          {c.show}
-          <select value={rarity} onChange={(e) => onRarity(e.target.value as Rarity | "")} className={selectCls}>
-            <option value="">{c.showAll}</option>
-            {RARITIES.map((r) => <option key={r} value={r}>{c.showOnly(t.rarity[r])}</option>)}
-          </select>
-        </label>
+        <select aria-label={c.show} value={rarity} onChange={(e) => onRarity(e.target.value as Rarity | "")} className={selectCls}>
+          <option value="">{c.showAll}</option>
+          {RARITIES.map((r) => <option key={r} value={r}>{t.rarity[r]}</option>)}
+        </select>
       )}
       {count !== undefined && <span className="text-zinc-500">{c.shown(count)}</span>}
     </div>

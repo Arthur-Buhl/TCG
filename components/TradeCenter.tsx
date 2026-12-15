@@ -276,7 +276,6 @@ export default function TradeCenter({ data }: { data: TradeOverview }) {
 
           {/* Annonces des autres joueurs */}
           <section>
-            <h2 className="mb-3 text-lg font-semibold">{tr.market}</h2>
             {market.length === 0 ? (
               <p className="text-sm text-zinc-500">{tr.marketEmpty}</p>
             ) : (
@@ -541,8 +540,6 @@ export default function TradeCenter({ data }: { data: TradeOverview }) {
 
           {/* Nouvelle demande privée : recherche par pseudo + choix de mon doublon */}
           <section>
-            <h2 className="mb-3 text-lg font-semibold">{tr.privateNew}</h2>
-
             {pickedPlayer ? (
               <div className="mb-5 flex items-center gap-2">
                 <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/60 bg-amber-400/15 px-3 py-1 text-sm font-semibold text-amber-200">

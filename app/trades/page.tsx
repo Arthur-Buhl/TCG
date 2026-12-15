@@ -8,7 +8,6 @@ export default async function TradesPage() {
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8">
-      <h1 className="mb-6 text-2xl font-bold">{t.trades.title}</h1>
       {error || !data ? (
         <p className="rounded-xl border border-red-900 bg-red-950/40 px-4 py-3 text-sm text-red-300">
           {error?.code === "PGRST202" ? t.trades.err.sql : t.trades.err.unknown(error?.message ?? "?")}
