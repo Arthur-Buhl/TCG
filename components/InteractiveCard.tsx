@@ -27,6 +27,7 @@ export default function InteractiveCard({ card, holo, tilt = true, className = "
   const active = tilt && !reduce;
   const hostRef = useRef<HTMLDivElement>(null);
   const tiltRef = useRef<TiltState>({ x: 0.5, y: 0.5 });
+  const holdRef = useRef<{ id: number; startX: number; startY: number; baseX: number; baseY: number; w: number; h: number } | null>(null);
 
   const mx = useMotionValue(0.5);
   const my = useMotionValue(0.5);
@@ -64,8 +65,36 @@ export default function InteractiveCard({ card, holo, tilt = true, className = "
   useMotionValueEvent(sx, "change", (x) => syncVars(x, sy.get()));
   useMotionValueEvent(sy, "change", (y) => syncVars(sx.get(), y));
 
+  function onDown(e: React.PointerEvent<HTMLDivElement>) {
+    if (!active || (e.pointerType === "mouse" && e.button !== 0)) return;
+    const r = hostRef.current?.getBoundingClientRect();
+    if (!r) return;
+    const baseX = e.pointerType === "mouse" ? mx.get() : 0.5;
+    const baseY = e.pointerType === "mouse" ? my.get() : 0.5;
+    holdRef.current = {
+      id: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      baseX,
+      baseY,
+      w: Math.max(80, r.width),
+      h: Math.max(80, r.height),
+    };
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* pointeur déjà relâché */ }
+  }
+
   function onMove(e: React.PointerEvent) {
     if (!active) return;
+    const hold = holdRef.current;
+    if (hold && hold.id === e.pointerId) {
+      // Appui maintenu : on tourne/incline la carte fluidement selon le mouvement du doigt ou de la souris
+      const nx = hold.baseX + (e.clientX - hold.startX) / (hold.w * 0.65);
+      const ny = hold.baseY + (e.clientY - hold.startY) / (hold.h * 0.65);
+      mx.set(Math.min(1, Math.max(0, nx)));
+      my.set(Math.min(1, Math.max(0, ny)));
+      return;
+    }
+    if (e.pointerType !== "mouse") return;
     const r = hostRef.current?.getBoundingClientRect();
     if (!r) return;
     mx.set(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)));
@@ -73,18 +102,28 @@ export default function InteractiveCard({ card, holo, tilt = true, className = "
   }
 
   function resetTilt() {
+    holdRef.current = null;
     mx.set(0.5);
     my.set(0.5);
+  }
+
+  function onUp(e: React.PointerEvent<HTMLDivElement>) {
+    if (holdRef.current?.id === e.pointerId) {
+      holdRef.current = null;
+      if (e.pointerType !== "mouse") resetTilt();
+    }
   }
 
   return (
     <CardTiltContext.Provider value={tiltRef}>
       <div
         ref={hostRef}
+        onPointerDown={onDown}
         onPointerMove={onMove}
-        onPointerLeave={resetTilt}
+        onPointerLeave={() => { if (!holdRef.current) resetTilt(); }}
         onPointerCancel={resetTilt}
-        onPointerUp={(e) => { if (e.pointerType !== "mouse") resetTilt(); }}
+        onPointerUp={onUp}
+        onContextMenu={(e) => { if (active) e.preventDefault(); }}
         onDragStart={(e) => e.preventDefault()}
         className={`relative ${active ? "select-none touch-none" : ""} ${className}`}
       >

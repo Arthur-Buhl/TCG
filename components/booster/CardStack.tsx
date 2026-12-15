@@ -172,7 +172,7 @@ function StackCard({ slot, depth, dir, onSwipe, hideBehind, final }: {
 }) {
   const t = useT();
   const isTop = depth === 0;
-  const tapRef = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
+  const tapRef = useRef<{ id: number; x: number; y: number; t0: number; moved: boolean } | null>(null);
   const faceDown = final && final.phase !== "revealed";
 
   return (
@@ -190,18 +190,19 @@ function StackCard({ slot, depth, dir, onSwipe, hideBehind, final }: {
         className={`relative h-full w-full ${isTop ? "cursor-pointer" : ""}`}
         onPointerDown={(e) => {
           if (!isTop || (e.pointerType === "mouse" && e.button !== 0)) return;
-          tapRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+          tapRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t0: performance.now(), moved: false };
         }}
         onPointerMove={(e) => {
           const tap = tapRef.current;
           if (!tap || tap.id !== e.pointerId || tap.moved) return;
-          if (Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 8) tap.moved = true;
+          if (Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 10) tap.moved = true;
         }}
         onPointerUp={(e) => {
           const tap = tapRef.current;
           if (!tap || tap.id !== e.pointerId) return;
           tapRef.current = null;
-          if (!tap.moved) onSwipe(1);
+          // Appui simple et bref → carte suivante ; appui maintenu / glissé → rotation 3D sans passer la carte
+          if (!tap.moved && performance.now() - tap.t0 < 260) onSwipe(1);
         }}
         onPointerCancel={() => { tapRef.current = null; }}
       >

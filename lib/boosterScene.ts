@@ -298,8 +298,8 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
-  renderer.domElement.style.touchAction = "pan-y"; // défilement vertical possible, glissé horizontal = ouverture
-  renderer.domElement.style.cursor = "pointer";
+  renderer.domElement.style.touchAction = "none"; // glissé gauche→droite = ouverture, appui long = rotation 3D
+  renderer.domElement.style.cursor = "grab";
   host.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -419,7 +419,32 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
   let yaw = 0, pitch = 0, tYaw = 0, tPitch = 0;
   let finishResolve: (() => void) | null = null;
 
-  const drag = { active: false, id: -1, x0: 0, y0: 0, moved: false, startPeel: 0, px: 1 };
+  type DragMode = "none" | "pending" | "tear" | "rotate";
+  const HOLD_MS = 180;
+  const drag: {
+    mode: DragMode;
+    id: number;
+    x0: number;
+    y0: number;
+    lastX: number;
+    lastY: number;
+    rx0: number;
+    ry0: number;
+    startPeel: number;
+    startYaw: number;
+    startPitch: number;
+    px: number;
+    timer: ReturnType<typeof setTimeout> | null;
+  } = {
+    mode: "none", id: -1, x0: 0, y0: 0, lastX: 0, lastY: 0, rx0: 0, ry0: 0,
+    startPeel: 0, startYaw: 0, startPitch: 0, px: 1, timer: null,
+  };
+  const clearHoldTimer = () => {
+    if (drag.timer !== null) {
+      clearTimeout(drag.timer);
+      drag.timer = null;
+    }
+  };
 
   /** Largeur du paquet à l'écran, en px : la déchirure avance d'autant que le curseur. */
   const packWidthPx = () => {
@@ -466,61 +491,120 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
 
   // ---------- Pointeur ----------
   const el = renderer.domElement;
+  const startRotate = (x: number, y: number) => {
+    drag.mode = "rotate";
+    drag.rx0 = x;
+    drag.ry0 = y;
+    drag.startYaw = yaw;
+    drag.startPitch = pitch;
+    el.style.cursor = "grabbing";
+  };
   const onDown = (e: PointerEvent) => {
-    if (!enabled || committed) return;
-    // Seul un appui sur le paquet (pas sur la zone de lumière autour) commence l'ouverture
+    if (committed) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    // Seul un appui sur le paquet (pas sur la zone de lumière autour) démarre l'interaction
     const fr = frameRect();
     if (e.clientX < fr.left || e.clientX > fr.right || e.clientY < fr.top || e.clientY > fr.bottom) return;
-    drag.active = true;
+    clearHoldTimer();
     drag.id = e.pointerId;
-    drag.x0 = e.clientX;
-    drag.y0 = e.clientY;
-    drag.moved = false;
+    drag.x0 = drag.lastX = e.clientX;
+    drag.y0 = drag.lastY = e.clientY;
     drag.startPeel = peel;
     drag.px = packWidthPx();
     try { el.setPointerCapture(e.pointerId); } catch { /* pointeur déjà relâché */ }
+    if (!enabled) {
+      // Paquet en recharge : on peut quand même le faire tourner pour l'observer
+      startRotate(e.clientX, e.clientY);
+      return;
+    }
+    drag.mode = "pending";
+    drag.timer = setTimeout(() => {
+      drag.timer = null;
+      if (drag.mode === "pending") {
+        startRotate(drag.lastX, drag.lastY);
+        try { navigator.vibrate?.(10); } catch { /* optionnel */ }
+      }
+    }, HOLD_MS);
   };
   const onMove = (e: PointerEvent) => {
     const r = frameRect();
     const nx = Math.max(-0.5, Math.min(0.5, (e.clientX - r.left) / r.width - 0.5));
     const ny = Math.max(-0.5, Math.min(0.5, (e.clientY - r.top) / r.height - 0.5));
-    if (!drag.active || drag.id !== e.pointerId) {
+    if (drag.mode === "none" || drag.id !== e.pointerId) {
       const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-      el.style.cursor = inside && enabled && !committed ? "pointer" : "default";
-      if (!committed) {
+      el.style.cursor = inside && !committed ? "grab" : "default";
+      if (!committed && e.pointerType === "mouse") {
         tYaw = nx * 0.75;
         tPitch = ny * 0.35;
       }
       return;
     }
+    drag.lastX = e.clientX;
+    drag.lastY = e.clientY;
+
+    if (drag.mode === "pending") {
+      const dx = e.clientX - drag.x0;
+      const dy = e.clientY - drag.y0;
+      if (Math.hypot(dx, dy) <= 10) return;
+      clearHoldTimer();
+      // Geste net de gauche vers la droite : déchirer le booster ; sinon : tourner le booster
+      if (dx > 6 && dx > Math.abs(dy) * 0.85) {
+        drag.mode = "tear";
+        tYaw = 0;
+        tPitch = 0;
+      } else {
+        startRotate(e.clientX, e.clientY);
+        return;
+      }
+    }
+
+    if (drag.mode === "rotate") {
+      const ddx = e.clientX - drag.rx0;
+      const ddy = e.clientY - drag.ry0;
+      tYaw = drag.startYaw + (ddx / drag.px) * Math.PI * 1.6;
+      tPitch = Math.max(-0.85, Math.min(0.85, drag.startPitch + (ddy / drag.px) * Math.PI * 0.9));
+      return;
+    }
+
+    // Mode "tear" : glisser de gauche à droite déchire le haut du paquet (revenir en arrière recolle)
     const dx = e.clientX - drag.x0;
-    if (Math.hypot(dx, e.clientY - drag.y0) > 8) drag.moved = true;
-    // Glisser de gauche à droite : le front de déchirure suit le curseur (revenir en arrière recolle)
     const prev = peelTarget;
     peelTarget = Math.min(1, Math.max(0, drag.startPeel + dx / drag.px));
     if (peelTarget > prev) onScrub?.(peelTarget - prev);
     tYaw = 0;
     tPitch = 0;
     if (peelTarget >= 1) {
-      drag.active = false;
+      drag.mode = "none";
       commit();
     }
   };
   const onUp = (e: PointerEvent) => {
-    if (!drag.active || drag.id !== e.pointerId) return;
-    drag.active = false;
-    if (!drag.moved) return commit(); // simple clic
-    if (peelTarget > 0.6) commit();
-    else peelTarget = 0;
+    if (drag.mode === "none" || drag.id !== e.pointerId) return;
+    clearHoldTimer();
+    const mode = drag.mode;
+    drag.mode = "none";
+    el.style.cursor = !committed ? "grab" : "default";
+    if (mode === "tear") {
+      if (peelTarget > 0.55) commit();
+      else peelTarget = 0;
+    } else if (mode === "rotate") {
+      // Ramène le paquet de face par le chemin le plus court
+      yaw = ((yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+      tYaw = 0;
+      tPitch = 0;
+    }
+    // En mode "pending" (appui simple rapide) : ne déclenche pas l'ouverture (geste gauche→droite requis)
   };
   const onLeave = () => {
-    if (!drag.active) { tYaw = 0; tPitch = 0; }
+    if (drag.mode === "none") { tYaw = 0; tPitch = 0; }
   };
+  const onContextMenu = (e: MouseEvent) => e.preventDefault();
   el.addEventListener("pointerdown", onDown);
   el.addEventListener("pointermove", onMove);
   el.addEventListener("pointerup", onUp);
   el.addEventListener("pointercancel", onUp);
   el.addEventListener("pointerleave", onLeave);
+  el.addEventListener("contextmenu", onContextMenu);
 
   // ---------- Taille ----------
   const resize = () => {
@@ -565,7 +649,7 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
     const t = clock.elapsedTime;
 
     const prevPeel = peel;
-    peel = approach(peel, peelTarget, drag.active ? 18 : committed ? 4.2 : 7, dt);
+    peel = approach(peel, peelTarget, drag.mode === "tear" ? 18 : committed ? 4.2 : 7, dt);
     if (Math.abs(peel - peelTarget) < 0.002) peel = peelTarget;
     fly = approach(fly, flyTarget, 3.2, dt);
     // La lumière filtre déjà pendant qu'on déchire, puis éclate à l'ouverture
@@ -626,8 +710,11 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
     innerLight.intensity = light * 14;
 
     // Inclinaison + flottement
-    yaw = approach(yaw, tYaw + (reduce ? 0 : Math.sin(t * 0.6) * 0.1), 6, dt);
-    pitch = approach(pitch, tPitch, 6, dt);
+    const rotating = drag.mode === "rotate";
+    const rotSpeed = rotating ? 14 : 6;
+    const idleYaw = reduce || rotating || committed ? 0 : Math.sin(t * 0.6) * 0.1;
+    yaw = approach(yaw, tYaw + idleYaw, rotSpeed, dt);
+    pitch = approach(pitch, tPitch, rotSpeed, dt);
     pack.rotation.set(pitch, yaw, 0);
     pack.position.y = reduce ? 0 : Math.sin(t * 1.3) * 0.06;
     if (committed && !reduce && fly < 0.05) pack.position.x = Math.sin(t * 60) * 0.012 * light;
@@ -641,7 +728,7 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
     open: commit,
     setEnabled(on) {
       enabled = on;
-      el.style.cursor = on ? "pointer" : "not-allowed";
+      el.style.cursor = "grab";
     },
     finish() {
       peelTarget = 1;
@@ -666,6 +753,7 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
       lightTarget = 0;
     },
     dispose() {
+      clearHoldTimer();
       cancelAnimationFrame(raf);
       ro.disconnect();
       el.removeEventListener("pointerdown", onDown);
@@ -673,6 +761,7 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
       el.removeEventListener("pointerup", onUp);
       el.removeEventListener("pointercancel", onUp);
       el.removeEventListener("pointerleave", onLeave);
+      el.removeEventListener("contextmenu", onContextMenu);
       scene.traverse((o) => {
         if (o instanceof THREE.Mesh || o instanceof THREE.Sprite) {
           o.geometry.dispose();

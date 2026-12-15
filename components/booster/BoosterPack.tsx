@@ -92,6 +92,7 @@ export default function BoosterPack({ disabled, onTear, onTorn }: Props) {
         aria-label={t.open.openPack}
         aria-disabled={disabled}
         onPointerDown={unlockAudio}
+        onContextMenu={(e) => e.preventDefault()}
         onKeyDown={(e) => {
           if ((e.key === "Enter" || e.key === " ") && !disabled && !busy) { e.preventDefault(); unlockAudio(); sceneRef.current?.open(); }
         }}
