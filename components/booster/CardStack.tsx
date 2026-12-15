@@ -31,7 +31,7 @@ const FX: Partial<Record<Rarity, { glow: string; rays: string; text: string; con
 type Phase = "hidden" | "charge" | "flip" | "revealed";
 
 /** Étape 2 — pile de cartes : chaque clic passe à la suivante ; la dernière, si L/P/U, arrive de dos et se retourne. */
-export default function CardStack({ slots, onDone }: { slots: Slot[]; onDone: () => void }) {
+export default function CardStack({ slots, emerging = false, onDone }: { slots: Slot[]; emerging?: boolean; onDone: () => void }) {
   const reduce = useReducedMotion() ?? false;
   const t = useT();
   const [index, setIndex] = useState(0);
@@ -83,20 +83,22 @@ export default function CardStack({ slots, onDone }: { slots: Slot[]; onDone: ()
 
   // Confettis quand une carte holo apparaît face visible sur le dessus de la pile
   useEffect(() => {
+    if (emerging) return;
     const s = slots[index];
     if (s?.is_holo && !(index === last && special)) {
       confetti({ particleCount: 120, spread: 80, origin: { y: 0.55 }, colors: ["#7dd3fc", "#f0abfc", "#fde68a", "#ffffff"] });
     }
-  }, [index, slots, last, special]);
+  }, [emerging, index, slots, last, special]);
 
   useEffect(() => {
+    if (emerging) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); advance(1); }
       if (e.key === "ArrowLeft") advance(-1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [advance]);
+  }, [emerging, advance]);
 
   const visible = slots.map((s, i) => ({ s, i })).filter(({ i }) => i >= index).reverse();
   const current = slots[index];
@@ -112,7 +114,7 @@ export default function CardStack({ slots, onDone }: { slots: Slot[]; onDone: ()
   const sx = useSpring(mx, { stiffness: 220, damping: 22 });
   const sy = useSpring(my, { stiffness: 220, damping: 22 });
   const deckTilt = useMemo(() => ({ sx, sy }), [sx, sy]);
-  const deckActive = !reduce && !(onFinal && phase !== "revealed");
+  const deckActive = !reduce && !emerging && !(onFinal && phase !== "revealed");
   const MAX_DECK_TILT_DEG = 22;
 
   const syncDeck = useCallback((nx: number, ny: number) => {
@@ -142,6 +144,7 @@ export default function CardStack({ slots, onDone }: { slots: Slot[]; onDone: ()
   };
 
   const onDeckDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (emerging) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     const r = deckStageRef.current?.getBoundingClientRect();
     if (!r) return;
@@ -211,12 +214,21 @@ export default function CardStack({ slots, onDone }: { slots: Slot[]; onDone: ()
         )}
       </AnimatePresence>
 
-      <p className={`relative h-5 text-sm text-zinc-400 ${finalScene ? "z-40" : ""}`}>
+      <p className={`relative h-5 text-sm text-zinc-400 transition-opacity duration-300 ${emerging ? "opacity-0" : "opacity-100"} ${finalScene ? "z-40" : ""}`}>
         {t.open.cardOf(Math.min(index + 1, slots.length), slots.length)} · {finalScene && phase !== "revealed" ? t.open.lastCard : t.open.tapToNext}
       </p>
 
-      <div
+      <motion.div
         ref={deckStageRef}
+        initial={emerging && !reduce ? { y: 42, scale: 0.88, opacity: 0 } : false}
+        animate={{ y: 0, scale: 1, opacity: 1 }}
+        transition={reduce
+          ? { duration: 0.01 }
+          : {
+              y: { duration: 0.68, ease: [0.22, 1, 0.36, 1] },
+              scale: { duration: 0.68, ease: [0.22, 1, 0.36, 1] },
+              opacity: { duration: 0.14 },
+            }}
         onPointerDown={onDeckDown}
         onPointerMove={onDeckMove}
         onPointerUp={onDeckUp}
@@ -224,7 +236,7 @@ export default function CardStack({ slots, onDone }: { slots: Slot[]; onDone: ()
         onPointerLeave={() => { if (!holdRef.current) resetDeck(); }}
         onContextMenu={(e) => e.preventDefault()}
         onDragStart={(e) => e.preventDefault()}
-        className={`deck-3d-stage relative aspect-[3/4] booster-w cursor-pointer select-none touch-none ${finalScene ? "z-40" : ""}`}
+        className={`deck-3d-stage relative aspect-[3/4] booster-w select-none touch-none ${emerging ? "pointer-events-none" : "cursor-pointer"} ${finalScene ? "z-40" : ""}`}
       >
         <div ref={deckRef} className="deck-3d relative h-full w-full">
           <AnimatePresence custom={dir}>
@@ -235,10 +247,10 @@ export default function CardStack({ slots, onDone }: { slots: Slot[]; onDone: ()
             ))}
           </AnimatePresence>
         </div>
-      </div>
+      </motion.div>
 
       {/* Hauteur fixe : l'annonce de rareté ne pousse pas le bouton */}
-      <div className={`relative flex h-[4.25rem] flex-col items-center justify-start text-center ${finalScene ? "z-40" : ""}`}>
+      <div className={`relative flex h-[4.25rem] flex-col items-center justify-start text-center transition-opacity duration-300 ${emerging ? "opacity-0" : "opacity-100"} ${finalScene ? "z-40" : ""}`}>
         {finalScene && phase === "revealed" && current ? (
           <motion.div initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 12 }}>
             <p className={`font-serif text-3xl font-black uppercase tracking-widest sm:text-4xl ${fx.text}`}>{t.rarity[current.card.rarity]} !</p>
@@ -256,8 +268,8 @@ export default function CardStack({ slots, onDone }: { slots: Slot[]; onDone: ()
         ) : null}
       </div>
 
-      <button type="button" onClick={() => advance(1)}
-        className={`relative rounded-lg border border-zinc-700 px-5 py-2 text-sm hover:bg-zinc-900 ${finalScene ? "z-40 bg-zinc-950" : ""}`}>
+      <button type="button" onClick={() => advance(1)} disabled={emerging}
+        className={`relative rounded-lg border border-zinc-700 px-5 py-2 text-sm transition-opacity duration-300 hover:bg-zinc-900 ${emerging ? "pointer-events-none opacity-0" : "opacity-100"} ${finalScene ? "z-40 bg-zinc-950" : ""}`}>
         {onFinal && phase !== "revealed" ? t.open.flip : index >= last ? t.open.seeRecap : t.open.next}
       </button>
     </div>
@@ -277,7 +289,7 @@ function StackCard({ slot, depth, dir, deckTilt, hideBehind, final }: {
     <motion.div
       className="absolute inset-0"
       style={{ zIndex: 10 - depth, transformStyle: "preserve-3d" }}
-      initial={{ opacity: 0, y: 40, z: -depth * 7, scale: 0.95 }}
+      initial={false}
       animate={{ opacity: depth > 0 && hideBehind ? 0 : 1, y: 0, z: -depth * 7, scale: 1 }}
       variants={{ exit: (d: number) => ({ x: d * 520, rotate: d * 18, opacity: 0, transition: { duration: 0.35 } }) }}
       exit="exit"

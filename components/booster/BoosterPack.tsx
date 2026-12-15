@@ -1,32 +1,34 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { useReducedMotion } from "motion/react";
 import type { Rarity } from "@/lib/types";
 import type { BoosterScene } from "@/lib/boosterScene";
-import { sfxPop, sfxScrub, sfxTear, unlockAudio } from "@/lib/sfx";
+import { sfxPop, sfxScrub, sfxSwish, sfxTear, unlockAudio } from "@/lib/sfx";
 import { useT } from "../I18nProvider";
 
 type Props = {
   disabled: boolean;
   /** Lance l'ouverture côté serveur ; renvoie la meilleure rareté du tirage, ou null si elle a échoué (le paquet se recolle). */
   onTear: () => Promise<Rarity | null>;
-  /** Appelé une fois la bande envolée et la lumière sortie. */
+  /** Appelé dès que la bande s'est envolée et que les cartes commencent à sortir du paquet. */
+  onEmerge?: () => void;
+  /** Appelé une fois le paquet vide descendu et les cartes sorties. */
   onTorn: (best: Rarity) => void;
 };
 
 /**
  * Étape 1 : booster 3D en aluminium (three.js, chargé à la demande, voir lib/boosterScene.ts).
- * Clic ou glissé horizontal sur le paquet : la bande du haut se décolle, s'envole, la lumière sort.
+ * Glissé gauche → droite : la bande du haut se décolle, s'envole, la lumière sort puis les cartes glissent hors du paquet.
  */
-export default function BoosterPack({ disabled, onTear, onTorn }: Props) {
+export default function BoosterPack({ disabled, onTear, onEmerge, onTorn }: Props) {
   const reduce = useReducedMotion() ?? false;
   const t = useT();
   const label = t.open.packLabel;
   const host = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<BoosterScene | null>(null);
   const [loaded, setLoaded] = useState(false);
-  const [flash, setFlash] = useState(0);
+  const [emerging, setEmerging] = useState(false);
   const [busy, setBusy] = useState(false);
 
   // Appelé par la scène (créée une seule fois) : toujours avec les props à jour
@@ -43,8 +45,10 @@ export default function BoosterPack({ disabled, onTear, onTorn }: Props) {
     }
     sfxPop();
     await scene.finish();
-    setFlash((n) => n + 1);
-    await new Promise((r) => setTimeout(r, reduce ? 50 : 220));
+    setEmerging(true);
+    onEmerge?.();
+    sfxSwish();
+    await scene.dropWrapper();
     onTorn(rarity);
   });
 
@@ -79,12 +83,8 @@ export default function BoosterPack({ disabled, onTear, onTorn }: Props) {
     // Le canvas monte haut au-dessus du paquet (-top-[110%]) pour laisser la colonne de lumière verticale
     // s'effacer naturellement sans coupure ; le bas reste à 37,65 % pour ne pas allonger la page.
     <div className="absolute -inset-x-[75%] -top-[110%] -bottom-[37.65%]">
-      {flash > 0 && (
-        <motion.div key={flash} className="pointer-events-none fixed inset-0 z-40 bg-white"
-          initial={{ opacity: 0.85 }} animate={{ opacity: 0 }} transition={{ duration: 0.7, ease: "easeOut" }} />
-      )}
       {/* Ombre au sol */}
-      <div aria-hidden className="absolute bottom-2 left-1/2 h-6 w-40 -translate-x-1/2 rounded-full bg-black/60 blur-xl" />
+      <div aria-hidden className={`absolute bottom-2 left-1/2 h-6 w-40 -translate-x-1/2 rounded-full bg-black/60 blur-xl transition-opacity duration-500 ${emerging ? "opacity-0" : ""}`} />
       <div
         ref={host}
         role="button"

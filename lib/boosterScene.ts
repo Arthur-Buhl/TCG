@@ -10,6 +10,8 @@ export type BoosterScene = {
   setEnabled: (on: boolean) => void;
   /** Termine l'ouverture : la bande s'envole, la lumière sort du paquet. */
   finish: () => Promise<void>;
+  /** Fait glisser le paquet vide vers le bas pendant que les cartes sortent par le haut. */
+  dropWrapper: () => Promise<void>;
   /** Échec côté serveur : la bande se recolle. */
   reseal: () => void;
   dispose: () => void;
@@ -659,9 +661,10 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
   pack.add(new THREE.Mesh(bodyFront, frontMat), new THREE.Mesh(bodyBack, backMat));
 
   // Intérieur sombre, visible par l'ouverture
+  const innerMat = new THREE.MeshBasicMaterial({ color: 0x050403, side: THREE.DoubleSide });
   const inner = new THREE.Mesh(
     new THREE.PlaneGeometry(W - 2 * SIDE - 0.1, YT - YB - SEAL - 0.1),
-    new THREE.MeshBasicMaterial({ color: 0x050403, side: THREE.DoubleSide }),
+    innerMat,
   );
   inner.position.y = (YT - 0.05 + YB + SEAL) / 2;
   pack.add(inner);
@@ -744,7 +747,10 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
   let light = 0;
   let lightTarget = 0;
   let yaw = 0, pitch = 0, tYaw = 0, tPitch = 0;
+  let drop = 0;        // 0 → 1 : le paquet vide glisse vers le bas pendant que les cartes sortent
+  let dropping = false;
   let finishResolve: (() => void) | null = null;
+  let dropResolve: (() => void) | null = null;
 
   type DragMode = "none" | "pending" | "tear" | "rotate";
   const HOLD_MS = 180;
@@ -979,13 +985,27 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
     peel = approach(peel, peelTarget, drag.mode === "tear" ? 18 : committed ? 4.2 : 7, dt);
     if (Math.abs(peel - peelTarget) < 0.002) peel = peelTarget;
     fly = approach(fly, flyTarget, 3.2, dt);
-    // La lumière filtre déjà pendant qu'on déchire, puis éclate à l'ouverture
-    light = approach(light, Math.max(lightTarget, peel * 0.55), 5, dt);
+    // La lumière filtre déjà pendant qu'on déchire, puis éclate à l'ouverture et s'adoucit quand le paquet descend
+    const targetL = dropping ? Math.max(0, 1 - drop * 1.45) : Math.max(lightTarget, peel * 0.55);
+    light = approach(light, targetL, dropping ? 7 : 5, dt);
     if (peel !== prevPeel || peel > 0) applyStrip();
 
-    if (finishResolve && fly > 0.97) {
+    if (finishResolve && fly > 0.84) {
       finishResolve();
       finishResolve = null;
+    }
+
+    if (dropping) {
+      drop = Math.min(1, drop + dt / 0.68);
+      const fade = 1 - smooth(0.45, 0.98, drop);
+      frontMat.opacity = fade;
+      backMat.opacity = fade;
+      innerMat.opacity = fade;
+      tPitch = 0.16 * (drop * drop * (3 - 2 * drop));
+      if (drop >= 1 && dropResolve) {
+        dropResolve();
+        dropResolve = null;
+      }
     }
 
     // Bande qui s'envole
@@ -1043,8 +1063,13 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
     yaw = approach(yaw, tYaw + idleYaw, rotSpeed, dt);
     pitch = approach(pitch, tPitch, rotSpeed, dt);
     pack.rotation.set(pitch, yaw, 0);
-    pack.position.y = reduce ? 0 : Math.sin(t * 1.3) * 0.06;
-    if (committed && !reduce && fly < 0.05) pack.position.x = Math.sin(t * 60) * 0.012 * light;
+    if (dropping) {
+      pack.position.y = -(drop * drop) * 2.9;
+      pack.position.x = 0;
+    } else {
+      pack.position.y = reduce ? 0 : Math.sin(t * 1.3) * 0.06;
+      if (committed && !reduce && fly < 0.05) pack.position.x = Math.sin(t * 60) * 0.012 * light;
+    }
     key.position.x = 2 + Math.sin(t * 0.7) * 1.5;
 
     renderer.render(scene, camera);
@@ -1071,6 +1096,25 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
           finishResolve = null;
           r();
         }, 1800);
+      });
+    },
+    dropWrapper() {
+      if (reduce) {
+        drop = 1;
+        dropping = true;
+        return Promise.resolve();
+      }
+      frontMat.transparent = backMat.transparent = innerMat.transparent = true;
+      frontMat.needsUpdate = backMat.needsUpdate = innerMat.needsUpdate = true;
+      dropping = true;
+      return new Promise((r) => {
+        dropResolve = r;
+        setTimeout(() => {
+          if (dropResolve !== r) return;
+          drop = 1;
+          dropResolve = null;
+          r();
+        }, 1100);
       });
     },
     reseal() {
