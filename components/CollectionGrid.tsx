@@ -34,7 +34,7 @@ export default function CollectionGrid({ entries }: { entries: CollectionEntry[]
             <button key={c.id} type="button" onClick={() => setOpenId(c.id)} aria-label={t.collection.inspect(c.name)}
               className="group text-left">
               <div className="transition-transform group-hover:-translate-y-1">
-                <Card title={c.name} imageUrl={c.image_url} rarity={c.rarity} isHolo={holoQuantity > 0} />
+                <Card title={c.name} imageUrl={c.image_url} rarity={c.rarity} isHolo={holoQuantity > 0} staticVfx />
               </div>
               <div className="mt-2 flex items-center justify-between gap-2 text-sm text-zinc-400">
                 <span className="font-mono">{cardNo(c.card_number)} · {t.rarity[c.rarity]}</span>

@@ -159,10 +159,10 @@ h1, h2 {
   --f-ornaments: none;
   --z-crest: 13px;
   --s-crest: 0.986;
-  --frame-sheen-opacity: 0.14;
+  --frame-sheen-opacity: 0.28;
   --ornament-sheen-opacity: 0.72;
-  --sheen-rgb: 255, 255, 255;
-  --frame-filter: contrast(1.06) brightness(1.04);
+  --sheen-rgb: 226, 242, 255;
+  --frame-filter: contrast(1.05) brightness(1.04);
 }
 
 .card-wrapper[data-rarity="unique"] {

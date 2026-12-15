@@ -14,6 +14,8 @@ type Props = {
   isHolo?: boolean;
   /** Mode interactif (inspection / booster) : tilt 3D, faux relief, particules et shader WebGL. */
   interactive?: boolean;
+  /** Affiche les VFX statiques (sans animation) en mode grille, ex. flux de plasma Prismatique. */
+  staticVfx?: boolean;
   className?: string;
 };
 
@@ -49,7 +51,7 @@ const HAS_DOMED_ORNAMENTS: Partial<Record<Rarity, boolean>> = {
  * Pas de overflow:hidden sur le wrapper (les halos de la Phase 2 doivent déborder) :
  * seul le calque photo est rogné.
  */
-export default function Card({ title, imageUrl, photoSlot, rarity, isHolo = false, interactive = false, className = "" }: Props) {
+export default function Card({ title, imageUrl, photoSlot, rarity, isHolo = false, interactive = false, staticVfx = false, className = "" }: Props) {
   const frameSrc = interactive && INTERACTIVE_BASE_FRAME[rarity] ? INTERACTIVE_BASE_FRAME[rarity]! : `/frames/${rarity}.webp`;
   const ornamentSrc = `/frames/${rarity}-ornaments.webp`;
 
@@ -62,7 +64,7 @@ export default function Card({ title, imageUrl, photoSlot, rarity, isHolo = fals
     >
       <div className="card-3d-body absolute inset-0">
         <div className="card-vfx-back pointer-events-none absolute inset-0" aria-hidden="true">
-          {interactive && <CardVfxBack rarity={rarity} />}
+          {interactive ? <CardVfxBack rarity={rarity} /> : staticVfx && <CardVfxBack rarity={rarity} staticOnly />}
         </div>
         {interactive && <div className="card-thickness-layer pointer-events-none absolute" aria-hidden="true" />}
 
@@ -148,7 +150,7 @@ export default function Card({ title, imageUrl, photoSlot, rarity, isHolo = fals
 
         <div className="card-holo-overlay pointer-events-none absolute" aria-hidden="true" />
         <div className="card-vfx-front pointer-events-none absolute inset-0" aria-hidden="true">
-          {interactive && <CardVfxFront rarity={rarity} />}
+          {interactive ? <CardVfxFront rarity={rarity} /> : staticVfx && <CardVfxFront rarity={rarity} staticOnly />}
         </div>
       </div>
     </div>

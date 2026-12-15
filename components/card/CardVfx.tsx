@@ -70,6 +70,7 @@ function StarGlint({
   color = "#ffffff",
   delay = "0s",
   dur = "3s",
+  animated = true,
 }: {
   x: string;
   y: string;
@@ -77,14 +78,14 @@ function StarGlint({
   color?: string;
   delay?: string;
   dur?: string;
+  animated?: boolean;
 }) {
   const style = {
     left: x,
     top: y,
     width: size,
     height: size,
-    animationDelay: delay,
-    animationDuration: dur,
+    ...(animated ? { animationDelay: delay, animationDuration: dur } : { opacity: 0.78 }),
     color,
     filter: "drop-shadow(0 0 5px currentColor)",
   } as CSSProperties;
@@ -92,7 +93,7 @@ function StarGlint({
   return (
     <svg
       viewBox="0 0 24 24"
-      className="card-vfx-twinkle pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
+      className={`${animated ? "card-vfx-twinkle " : ""}pointer-events-none absolute -translate-x-1/2 -translate-y-1/2`}
       style={style}
       aria-hidden="true"
     >
@@ -112,6 +113,7 @@ function RimFlare({
   delay = "0s",
   dur = "3.2s",
   tone = "gold",
+  animated = true,
 }: {
   x: string;
   y: string;
@@ -119,6 +121,7 @@ function RimFlare({
   delay?: string;
   dur?: string;
   tone?: "gold" | "prism";
+  animated?: boolean;
 }) {
   const glowBg =
     tone === "prism"
@@ -128,8 +131,14 @@ function RimFlare({
 
   return (
     <div
-      className="card-vfx-glint pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
-      style={{ left: x, top: y, width: size, height: size, animationDelay: delay, animationDuration: dur }}
+      className={`${animated ? "card-vfx-glint " : ""}pointer-events-none absolute -translate-x-1/2 -translate-y-1/2`}
+      style={{
+        left: x,
+        top: y,
+        width: size,
+        height: size,
+        ...(animated ? { animationDelay: delay, animationDuration: dur } : { opacity: 0.78 }),
+      }}
       aria-hidden="true"
     >
       <div className="absolute inset-[18%] rounded-full" style={{ background: glowBg }} />
@@ -144,13 +153,13 @@ function RimFlare({
   );
 }
 
-function ParticleDots({ items }: { items: Particle[] }) {
+function ParticleDots({ items, animated = true, opacityClass = "" }: { items: Particle[]; animated?: boolean; opacityClass?: string }) {
   return (
     <>
       {items.map((p, idx) => (
         <span
           key={idx}
-          className="card-vfx-float pointer-events-none absolute rounded-full"
+          className={`${animated ? "card-vfx-float " : `${opacityClass} `}pointer-events-none absolute rounded-full`}
           style={{
             left: p.x,
             top: p.y,
@@ -158,8 +167,7 @@ function ParticleDots({ items }: { items: Particle[] }) {
             height: p.size,
             backgroundColor: p.color,
             boxShadow: `0 0 ${p.size * 2.5}px ${p.color}`,
-            animationDelay: p.delay,
-            animationDuration: p.dur,
+            ...(animated ? { animationDelay: p.delay, animationDuration: p.dur } : {}),
           }}
         />
       ))}
@@ -167,13 +175,48 @@ function ParticleDots({ items }: { items: Particle[] }) {
   );
 }
 
+const STATIC_EPIC_DOTS = [EPIC_DOTS[0], EPIC_DOTS[1], EPIC_DOTS[4], EPIC_DOTS[5]];
+const STATIC_LEGENDARY_DUST = [
+  LEGENDARY_DUST[0],
+  LEGENDARY_DUST[3],
+  LEGENDARY_DUST[6],
+  LEGENDARY_DUST[8],
+  LEGENDARY_DUST[11],
+  LEGENDARY_DUST[16],
+];
+const LEGENDARY_RAYS_BG =
+  "conic-gradient(from -16deg at 50% 50%, transparent 0deg, rgba(245,158,11,0.12) 6deg, rgba(254,240,138,0.58) 16deg, rgba(245,158,11,0.12) 26deg, transparent 34deg, transparent 54deg, rgba(245,158,11,0.08) 58deg, rgba(253,224,71,0.36) 62deg, rgba(245,158,11,0.08) 66deg, transparent 72deg, transparent 94deg, rgba(245,158,11,0.12) 98deg, rgba(254,240,138,0.54) 106deg, rgba(245,158,11,0.12) 114deg, transparent 122deg, transparent 142deg, rgba(245,158,11,0.08) 146deg, rgba(253,224,71,0.34) 150deg, rgba(245,158,11,0.08) 154deg, transparent 160deg, transparent 184deg, rgba(245,158,11,0.12) 188deg, rgba(254,240,138,0.58) 196deg, rgba(245,158,11,0.12) 204deg, transparent 212deg, transparent 234deg, rgba(245,158,11,0.08) 238deg, rgba(253,224,71,0.36) 242deg, rgba(245,158,11,0.08) 246deg, transparent 252deg, transparent 274deg, rgba(245,158,11,0.12) 278deg, rgba(254,240,138,0.54) 286deg, rgba(245,158,11,0.12) 294deg, transparent 302deg, transparent 322deg, rgba(245,158,11,0.08) 326deg, rgba(253,224,71,0.34) 330deg, rgba(245,158,11,0.08) 334deg, transparent 340deg, transparent 360deg)";
+const LEGENDARY_RAYS_MASK = "radial-gradient(ellipse closest-side, black 32%, rgba(0,0,0,0.45) 62%, transparent 98%)";
+
 /**
  * VFX d'arrière-plan (dans `.card-vfx-back`, pivote avec `.card-3d-body` à `translateZ(-8px)`).
- * Uniquement rendu en mode interactif (inspection & ouverture de booster).
+ * Rendu en mode interactif, ou en version statique allégée (`staticOnly`) dans la grille de collection.
  */
-export function CardVfxBack({ rarity }: { rarity: Rarity }) {
+export function CardVfxBack({ rarity, staticOnly = false }: { rarity: Rarity; staticOnly?: boolean }) {
   const uid = useId();
   if (rarity === "commun" || rarity === "rare") return null;
+
+  if (staticOnly) {
+    if (rarity === "epique") {
+      return <ParticleDots items={STATIC_EPIC_DOTS} animated={false} opacityClass="opacity-75" />;
+    }
+    if (rarity === "legendaire") {
+      return (
+        <>
+          <div
+            className="pointer-events-none absolute -inset-[18%] opacity-55"
+            style={{
+              background: LEGENDARY_RAYS_BG,
+              maskImage: LEGENDARY_RAYS_MASK,
+              WebkitMaskImage: LEGENDARY_RAYS_MASK,
+            }}
+          />
+          <ParticleDots items={STATIC_LEGENDARY_DUST} animated={false} opacityClass="opacity-70" />
+        </>
+      );
+    }
+    return null;
+  }
 
   if (rarity === "epique") {
     return (
@@ -205,10 +248,9 @@ export function CardVfxBack({ rarity }: { rarity: Rarity }) {
         <div
           className="card-vfx-breathe pointer-events-none absolute -inset-[34%]"
           style={{
-            background:
-              "conic-gradient(from -16deg at 50% 50%, transparent 0deg, rgba(245,158,11,0.12) 6deg, rgba(254,240,138,0.58) 16deg, rgba(245,158,11,0.12) 26deg, transparent 34deg, transparent 54deg, rgba(245,158,11,0.08) 58deg, rgba(253,224,71,0.36) 62deg, rgba(245,158,11,0.08) 66deg, transparent 72deg, transparent 94deg, rgba(245,158,11,0.12) 98deg, rgba(254,240,138,0.54) 106deg, rgba(245,158,11,0.12) 114deg, transparent 122deg, transparent 142deg, rgba(245,158,11,0.08) 146deg, rgba(253,224,71,0.34) 150deg, rgba(245,158,11,0.08) 154deg, transparent 160deg, transparent 184deg, rgba(245,158,11,0.12) 188deg, rgba(254,240,138,0.58) 196deg, rgba(245,158,11,0.12) 204deg, transparent 212deg, transparent 234deg, rgba(245,158,11,0.08) 238deg, rgba(253,224,71,0.36) 242deg, rgba(245,158,11,0.08) 246deg, transparent 252deg, transparent 274deg, rgba(245,158,11,0.12) 278deg, rgba(254,240,138,0.54) 286deg, rgba(245,158,11,0.12) 294deg, transparent 302deg, transparent 322deg, rgba(245,158,11,0.08) 326deg, rgba(253,224,71,0.34) 330deg, rgba(245,158,11,0.08) 334deg, transparent 340deg, transparent 360deg)",
-            maskImage: "radial-gradient(ellipse closest-side, black 32%, rgba(0,0,0,0.45) 62%, transparent 98%)",
-            WebkitMaskImage: "radial-gradient(ellipse closest-side, black 32%, rgba(0,0,0,0.45) 62%, transparent 98%)",
+            background: LEGENDARY_RAYS_BG,
+            maskImage: LEGENDARY_RAYS_MASK,
+            WebkitMaskImage: LEGENDARY_RAYS_MASK,
           }}
         />
         {/* Couche 2 : faisceaux secondaires plus courts et variés */}
@@ -288,45 +330,29 @@ export function CardVfxBack({ rarity }: { rarity: Rarity }) {
 /**
  * VFX d'avant-plan (dans `.card-vfx-front`, pivote avec `.card-3d-body`).
  */
-export function CardVfxFront({ rarity }: { rarity: Rarity }) {
+export function CardVfxFront({ rarity, staticOnly = false }: { rarity: Rarity; staticOnly?: boolean }) {
   if (rarity === "commun" || rarity === "rare") return null;
-
-  if (rarity === "epique") {
-    return (
-      <>
-        <StarGlint x="22%" y="4.2%" size={14} color="#f3e8ff" delay="0.2s" dur="3.4s" />
-        <StarGlint x="94.8%" y="32%" size={11} color="#d8b4fe" delay="1.6s" dur="3.8s" />
-      </>
-    );
-  }
-
-  if (rarity === "legendaire") {
-    return (
-      <>
-        <RimFlare x="50%" y="4.2%" size={34} delay="0s" dur="2.8s" />
-        <RimFlare x="24%" y="4.2%" size={20} delay="0.7s" dur="3.3s" />
-        <RimFlare x="94.6%" y="38%" size={32} delay="1.0s" dur="3.0s" />
-        <RimFlare x="5.4%" y="62%" size={24} delay="1.6s" dur="3.1s" />
-        <RimFlare x="85.5%" y="92%" size={26} delay="1.2s" dur="2.9s" />
-      </>
-    );
-  }
 
   if (rarity === "prismatique") {
     const posStyle = { left: "-15.75%", top: "-15.67%", width: "131.62%", height: "129.71%" };
     const spotMask = "radial-gradient(circle, black 0%, rgba(0,0,0,0.6) 38%, transparent 72%)";
+    const basePlasma = (
+      // eslint-disable-next-line @next/next/no-img-element -- overlay WebP transparent extrait de Prismatique_effect.jpeg
+      <img
+        src="/frames/prismatique-vfx.webp"
+        alt=""
+        draggable={false}
+        className="pointer-events-none absolute max-w-none select-none opacity-85"
+        style={{ ...posStyle, filter: "saturate(1.2) brightness(1.12)" }}
+      />
+    );
+
+    if (staticOnly) return basePlasma;
 
     return (
       <>
         {/* Couche de base fixe */}
-        {/* eslint-disable-next-line @next/next/no-img-element -- overlay WebP transparent extrait de Prismatique_effect.jpeg */}
-        <img
-          src="/frames/prismatique-vfx.webp"
-          alt=""
-          draggable={false}
-          className="pointer-events-none absolute max-w-none select-none opacity-85"
-          style={{ ...posStyle, filter: "saturate(1.2) brightness(1.12)" }}
-        />
+        {basePlasma}
         {/* Onde 1 : suit les rubans de plasma dans le sens horaire */}
         {/* eslint-disable-next-line @next/next/no-img-element -- passe de ruissellement horaire */}
         <img
@@ -368,6 +394,48 @@ export function CardVfxFront({ rarity }: { rarity: Rarity }) {
         <RimFlare x="92.5%" y="6.5%" size={20} delay="1.4s" dur="3.0s" tone="prism" />
         <RimFlare x="5.8%" y="50%" size={18} delay="0.4s" dur="3.1s" tone="prism" />
         <RimFlare x="94.2%" y="50%" size={18} delay="1.1s" dur="3.1s" tone="prism" />
+      </>
+    );
+  }
+
+  if (staticOnly) {
+    if (rarity === "epique") {
+      return (
+        <>
+          <StarGlint x="22%" y="4.2%" size={12} color="#f3e8ff" animated={false} />
+          <StarGlint x="94.8%" y="32%" size={10} color="#d8b4fe" animated={false} />
+        </>
+      );
+    }
+    if (rarity === "legendaire") {
+      return (
+        <>
+          <RimFlare x="50%" y="4.2%" size={24} animated={false} />
+          <RimFlare x="94.6%" y="38%" size={20} animated={false} />
+          <RimFlare x="85.5%" y="92%" size={18} animated={false} />
+        </>
+      );
+    }
+    return null;
+  }
+
+  if (rarity === "epique") {
+    return (
+      <>
+        <StarGlint x="22%" y="4.2%" size={14} color="#f3e8ff" delay="0.2s" dur="3.4s" />
+        <StarGlint x="94.8%" y="32%" size={11} color="#d8b4fe" delay="1.6s" dur="3.8s" />
+      </>
+    );
+  }
+
+  if (rarity === "legendaire") {
+    return (
+      <>
+        <RimFlare x="50%" y="4.2%" size={34} delay="0s" dur="2.8s" />
+        <RimFlare x="24%" y="4.2%" size={20} delay="0.7s" dur="3.3s" />
+        <RimFlare x="94.6%" y="38%" size={32} delay="1.0s" dur="3.0s" />
+        <RimFlare x="5.4%" y="62%" size={24} delay="1.6s" dur="3.1s" />
+        <RimFlare x="85.5%" y="92%" size={26} delay="1.2s" dur="2.9s" />
       </>
     );
   }

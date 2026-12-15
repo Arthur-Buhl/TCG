@@ -94,7 +94,7 @@ const FRAGMENT_SHADER = `
 const RARITY_SHADER_CONFIG: Partial<Record<Rarity, { tint: [number, number, number]; strength: number; iridescent: number }>> = {
   epique: { tint: [0.92, 0.80, 1.0], strength: 4.2, iridescent: 0 },
   legendaire: { tint: [1.0, 0.93, 0.62], strength: 4.8, iridescent: 0 },
-  prismatique: { tint: [0.96, 0.98, 1.0], strength: 5.2, iridescent: 0 },
+  prismatique: { tint: [0.92, 0.97, 1.0], strength: 5.4, iridescent: 0 },
 };
 
 function compileShader(gl: WebGLRenderingContext, type: number, src: string) {
