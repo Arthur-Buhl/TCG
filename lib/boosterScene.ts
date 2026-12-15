@@ -33,10 +33,10 @@ type Options = {
 // Dimensions du paquet (unités three)
 const W = 2.4;
 const H = 3.8;
-const STRIP = 0.38;  // bande du haut qui se décolle (sertissage supérieur)
-const SEAL = 0.34;   // sertissage du bas
-const SIDE = 0.06;   // marge fine sur les côtés
-const PUFF = 0.20;   // gonflement doux façon booster Pokémon
+const STRIP = 0.36;  // bande du haut qui se décolle (sertissage supérieur)
+const SEAL = 0.32;   // sertissage du bas
+const SIDE = 0.04;   // marge fine sur les côtés
+const PUFF = 0.105;  // épaisseur fine et tendue façon vrai booster Pokémon
 const YB = -H / 2;
 const YT = H / 2 - STRIP; // ligne de déchirure
 
@@ -47,30 +47,32 @@ const smooth = (a: number, b: number, x: number) => {
 /** Ligne de déchirure légèrement irrégulière, propre une fois scellée. */
 const tearZig = (x: number) => 0.011 * Math.sin(x * 29) + 0.006 * Math.sin(x * 67 + 1.7);
 
-/** Profil transversal lisse : centre plat (pile de cartes) qui s'arrondit doucement sur les bords. */
+/** Profil transversal façon booster Pokémon : large plateau plat pour les cartes, bords biseautés courts. */
 const sideF = (x: number) => {
-  const edge = smooth(SIDE, SIDE + 0.42, W / 2 - Math.abs(x));
-  return Math.pow(edge, 0.85);
+  const edge = smooth(SIDE, SIDE + 0.24, W / 2 - Math.abs(x));
+  return Math.pow(edge, 0.75);
 };
 /** Micro-rainures verticales très fines réservées aux bandes de sertissage haut/bas. */
-const crimpX = (x: number) => 0.0024 * Math.sin(x * Math.PI * 2 * 26);
+const crimpX = (x: number) => 0.002 * Math.sin(x * Math.PI * 2 * 28);
 
-/** Relief du corps (z ≥ 0 pour la face avant) : tendu et lisse, sans bosses. */
-function bodyZ(x: number, y: number) {
+/** Relief du corps (z ≥ 0 pour la face avant) : fin, plat au centre, bords propres. */
+function bodyZ(x: number, y: number, isBack = false) {
   const sx = sideF(x);
-  const s1 = smooth(0, 0.48, y - (YB + SEAL));
-  const s2 = 0.16 + 0.84 * smooth(0, 0.52, YT - y);
-  // Galbe doux en coussin tendu (plus plat au centre comme un vrai booster Pokémon)
+  const s1 = smooth(0, 0.30, y - (YB + SEAL));
+  const s2 = 0.14 + 0.86 * smooth(0, 0.32, YT - y);
+  // Large plateau plat au centre (pile de 5 cartes) avec léger bombé naturel
   const nx = x / (W / 2);
-  const dome = 1 - 0.14 * nx * nx * nx * nx;
-  const bottomCrimp = (1 - smooth(YB + SEAL - 0.04, YB + SEAL + 0.06, y)) * crimpX(x);
-  return 0.005 + PUFF * sx * s1 * s2 * dome + bottomCrimp;
+  const dome = 1 - 0.08 * nx * nx * nx * nx;
+  const bottomCrimp = (1 - smooth(YB + SEAL - 0.03, YB + SEAL + 0.05, y)) * crimpX(x);
+  // Léger relief de la soudure verticale au dos du booster Pokémon
+  const backFin = isBack ? 0.011 * s1 * smooth(0, 0.2, YT - y) * smooth(0.14, 0.04, Math.abs(x)) : 0;
+  return 0.004 + PUFF * sx * s1 * s2 * dome + bottomCrimp + backFin;
 }
-/** Relief de la bande du haut : raccord fluide avec le corps, puis sertissage plat et lisse. */
+/** Relief de la bande du haut : raccord fluide avec le corps, puis sertissage plat. */
 function stripZ(x: number, y: number) {
-  const join = 1 - smooth(YT, YT + 0.14, y);
-  const topCrimp = smooth(YT + 0.06, YT + 0.16, y) * crimpX(x);
-  return 0.005 + PUFF * 0.16 * sideF(x) * join + topCrimp;
+  const join = 1 - smooth(YT, YT + 0.11, y);
+  const topCrimp = smooth(YT + 0.05, YT + 0.13, y) * crimpX(x);
+  return 0.004 + PUFF * 0.14 * sideF(x) * join + topCrimp;
 }
 
 /** Grille plane déformée. `back` = face arrière (z miroir, sens des triangles inversé, UV miroir). */
@@ -167,7 +169,7 @@ function drawStar4(ctx: CanvasRenderingContext2D, cx: number, cy: number, outerR
   ctx.closePath();
 }
 
-/** Carte de rugosité : corps lisse brillant façon Pokémon, bandes de sertissage légèrement satinées. */
+/** Carte de rugosité : corps imprimé satiné (pas miroir), bandes de sertissage métalliques légèrement plus brillantes. */
 function packRoughnessTexture() {
   const cw = 256, ch = Math.round((256 * H) / W);
   const c = document.createElement("canvas");
@@ -175,14 +177,82 @@ function packRoughnessTexture() {
   c.height = ch;
   const ctx = c.getContext("2d")!;
   const k = cw / W;
-  // Corps très lisse (roughness ~0.20)
-  ctx.fillStyle = "rgb(52,52,52)";
+  // Corps satiné façon encre sur mylar Pokémon (roughness ~0.35)
+  ctx.fillStyle = "rgb(90,90,90)";
   ctx.fillRect(0, 0, cw, ch);
-  // Bandes de sertissage un peu plus satinées (roughness ~0.36)
-  ctx.fillStyle = "rgb(92,92,92)";
+  // Bandes de sertissage légèrement plus métalliques (roughness ~0.26)
+  ctx.fillStyle = "rgb(66,66,66)";
   ctx.fillRect(0, 0, cw, STRIP * k);
   ctx.fillRect(0, ch - SEAL * k, cw, SEAL * k);
   const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  return t;
+}
+
+/** Normal map procédurale : très légers plis de tension près des sertissages + grain mylar subtil (évite l'aspect plastique trop lisse). */
+function packNormalTexture() {
+  const w = 256, h = 384;
+  const heights = new Float32Array(w * h);
+  const topFrac = STRIP / H;
+  const botFrac = SEAL / H;
+
+  for (let y = 0; y < h; y++) {
+    const v = y / (h - 1); // 0 = haut, 1 = bas
+    const inTop = v < topFrac;
+    const inBot = v > 1 - botFrac;
+    // Zone de tension douce juste sous le sertissage haut et juste au-dessus du sertissage bas
+    const nearTop = Math.exp(-Math.pow((v - topFrac - 0.06) / 0.09, 2));
+    const nearBot = Math.exp(-Math.pow((v - (1 - botFrac) + 0.06) / 0.09, 2));
+    const tension = nearTop + nearBot;
+    for (let x = 0; x < w; x++) {
+      const u = x / (w - 1);
+      const cx = u - 0.5;
+      let val = 0;
+      if (inTop || inBot) {
+        // Stries verticales nettes du sertissage thermique
+        val = 0.45 * Math.sin(u * Math.PI * 2 * 38);
+      } else {
+        // Micro-ondulations organiques très légères (plis de tension du film mylar)
+        const crease =
+          0.55 * Math.sin(cx * 26 + v * 9 + 0.7 * Math.sin(v * 14)) +
+          0.35 * Math.sin(-cx * 41 + v * 17 + 1.3) +
+          0.25 * Math.sin(cx * 15 - v * 23);
+        // Très faible ondulation douce sur le corps pour casser le reflet trop "CG"
+        const softWave =
+          0.16 * Math.sin(u * 11 + v * 7) +
+          0.12 * Math.sin(-u * 17 + v * 13 + 2.1);
+        val = crease * tension * 0.55 + softWave;
+      }
+      heights[y * w + x] = val;
+    }
+  }
+
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d")!;
+  const img = ctx.createImageData(w, h);
+  const data = img.data;
+  const strength = 2.2;
+  for (let y = 0; y < h; y++) {
+    const ym = Math.max(0, y - 1);
+    const yp = Math.min(h - 1, y + 1);
+    for (let x = 0; x < w; x++) {
+      const xm = Math.max(0, x - 1);
+      const xp = Math.min(w - 1, x + 1);
+      const dx = (heights[y * w + xp] - heights[y * w + xm]) * strength;
+      const dy = (heights[yp * w + x] - heights[ym * w + x]) * strength;
+      const inv = 1 / Math.hypot(dx, dy, 1);
+      const i = (y * w + x) * 4;
+      data[i] = Math.round((-dx * inv * 0.5 + 0.5) * 255);
+      data[i + 1] = Math.round((-dy * inv * 0.5 + 0.5) * 255);
+      data[i + 2] = Math.round((inv * 0.5 + 0.5) * 255);
+      data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.NoColorSpace;
   t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   return t;
 }
@@ -532,7 +602,7 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 0.98;
   renderer.domElement.style.touchAction = "none"; // glissé gauche→droite = ouverture, appui long = rotation 3D
   renderer.domElement.style.cursor = "grab";
   host.appendChild(renderer.domElement);
@@ -547,15 +617,15 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
   camera.position.set(0, 0.25, 9.6);
   camera.lookAt(0, 0.15, 0);
 
-  const key = new THREE.DirectionalLight(0xfff3dc, 2.1);
+  const key = new THREE.DirectionalLight(0xfff3dc, 1.65);
   key.position.set(2.2, 3.2, 5.2);
   scene.add(key);
 
-  const rim = new THREE.DirectionalLight(0xdbe8ff, 0.95);
+  const rim = new THREE.DirectionalLight(0xdbe8ff, 0.6);
   rim.position.set(-3.2, 1.5, -2.5);
   scene.add(rim);
 
-  const fill = new THREE.DirectionalLight(0xffdf9e, 0.55);
+  const fill = new THREE.DirectionalLight(0xffdf9e, 0.35);
   fill.position.set(-1.8, -2.2, 3.5);
   scene.add(fill);
 
@@ -565,24 +635,27 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
   const frontTex = packTexture(true, label);
   const backTex = packTexture(false);
   const roughTex = packRoughnessTexture();
+  const normalTex = packNormalTexture();
   const foil = (map: THREE.Texture) =>
     new THREE.MeshPhysicalMaterial({
       map,
       roughnessMap: roughTex,
-      metalness: 0.58,
+      normalMap: normalTex,
+      normalScale: new THREE.Vector2(0.22, 0.22),
+      metalness: 0.42,
       roughness: 1,
-      clearcoat: 0.85,
-      clearcoatRoughness: 0.14,
-      iridescence: 0.28,
+      clearcoat: 0.32,
+      clearcoatRoughness: 0.32,
+      iridescence: 0.14,
       iridescenceIOR: 1.35,
-      envMapIntensity: 1.45,
+      envMapIntensity: 1.0,
     });
   const frontMat = foil(frontTex);
   const backMat = foil(backTex);
 
   const NX = 140;
-  const bodyFront = grid(NX, 110, YB, YT, bodyZ, { top: tearZig }, false);
-  const bodyBack = grid(NX, 110, YB, YT, bodyZ, { top: tearZig }, true);
+  const bodyFront = grid(NX, 110, YB, YT, (x, y) => bodyZ(x, y, false), { top: tearZig }, false);
+  const bodyBack = grid(NX, 110, YB, YT, (x, y) => bodyZ(x, y, true), { top: tearZig }, true);
   pack.add(new THREE.Mesh(bodyFront, frontMat), new THREE.Mesh(bodyBack, backMat));
 
   // Intérieur sombre, visible par l'ouverture
@@ -1023,7 +1096,7 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
           m.dispose();
         }
       });
-      [frontTex, backTex, roughTex, glowTex, seamTex, columnTex, rayTex, envTex].forEach((t) => t.dispose());
+      [frontTex, backTex, roughTex, normalTex, glowTex, seamTex, columnTex, rayTex, envTex].forEach((t) => t.dispose());
       unitUpGeo.dispose();
       rays.forEach((r) => r.mat.dispose());
       room.dispose?.();
