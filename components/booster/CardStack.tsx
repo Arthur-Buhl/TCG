@@ -8,23 +8,24 @@ import { useT } from "../I18nProvider";
 import { sfxCharge, sfxReveal, sfxSwish } from "@/lib/sfx";
 import InteractiveCard from "../InteractiveCard";
 import CardBack from "./CardBack";
+import RevealBackdrop from "./RevealBackdrop";
 
 /** Révélation spéciale : uniquement pour la dernière carte, et seulement si elle est légendaire, prismatique ou unique. */
 const isSpecial = (r: Rarity) => RARITY_RANK[r] >= RARITY_RANK.legendaire;
 
-const FX: Partial<Record<Rarity, { glow: string; rays: string; text: string; confetti: string[]; charge: number }>> = {
+const FX: Partial<Record<Rarity, { glow: string; text: string; confetti: string[]; charge: number }>> = {
   legendaire: {
-    glow: "#f5c451", rays: "rgba(245,196,81,0.28)", text: "text-amber-300",
-    confetti: ["#f5c451", "#fde68a", "#ffffff"], charge: 1500,
+    glow: "#f5c451", text: "text-amber-300",
+    confetti: ["#f5c451", "#fde68a", "#d49b35", "#ffffff"], charge: 1450,
   },
   prismatique: {
-    glow: "#c4b5fd", rays: "rgba(196,181,253,0.3)",
+    glow: "#c4b5fd",
     text: "bg-gradient-to-r from-sky-300 via-fuchsia-300 to-amber-200 bg-clip-text text-transparent",
-    confetti: ["#7dd3fc", "#f0abfc", "#fde68a", "#86efac", "#ffffff"], charge: 1900,
+    confetti: ["#7dd3fc", "#f0abfc", "#fde68a", "#86efac", "#ffffff"], charge: 1750,
   },
   unique: {
-    glow: "#ef4444", rays: "rgba(255,255,255,0.3)", text: "text-white",
-    confetti: ["#ffffff", "#f5c451", "#ef4444"], charge: 2600,
+    glow: "#e6c36a", text: "text-amber-200",
+    confetti: ["#f3d586", "#d4af57", "#fff5d6", "#27272a"], charge: 2100,
   },
 };
 
@@ -195,23 +196,9 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
 
   return (
     <div className="booster-top flex w-full touch-manipulation flex-col items-center gap-4 sm:gap-6">
-      {/* Assombrissement + rayons pendant la révélation finale */}
+      {/* Arrière-plan sur mesure (couleurs & formes de la carte révélée) */}
       <AnimatePresence>
-        {finalScene && (
-          <motion.div key="final-bg" aria-hidden className="pointer-events-none fixed inset-0 z-30 overflow-hidden bg-black/85"
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.5 }}>
-            <motion.div className="absolute left-1/2 top-1/2 h-[220vmax] w-[220vmax] -translate-x-1/2 -translate-y-1/2"
-              style={{
-                background: `repeating-conic-gradient(from 0deg, ${fx.rays} 0deg 6deg, transparent 6deg 18deg)`,
-                maskImage: "radial-gradient(circle, black 0, transparent 38%)", WebkitMaskImage: "radial-gradient(circle, black 0, transparent 38%)",
-              }}
-              animate={{ rotate: 360, opacity: phase === "revealed" || phase === "flip" ? 1 : 0.25, scale: phase === "charge" ? 0.8 : 1 }}
-              transition={{ rotate: { duration: 26, repeat: Infinity, ease: "linear" }, opacity: { duration: 0.6 }, scale: { duration: 0.6 } }} />
-            {phase === "flip" && (
-              <motion.div className="absolute inset-0 bg-white" initial={{ opacity: 0 }} animate={{ opacity: [0, 0.95, 0] }} transition={{ duration: 0.7, times: [0, 0.45, 1] }} />
-            )}
-          </motion.div>
-        )}
+        {finalScene && <RevealBackdrop rarity={slots[last].card.rarity} phase={phase} reduce={reduce} />}
       </AnimatePresence>
 
       <p className={`relative h-5 text-sm text-zinc-400 transition-opacity duration-300 ${emerging ? "opacity-0" : "opacity-100"} ${finalScene ? "z-40" : ""}`}>
@@ -304,29 +291,49 @@ function StackCard({ slot, depth, dir, deckTilt, hideBehind, final }: {
   );
 }
 
-/** Dernière carte : de dos, elle tremble et se charge de lumière, puis se retourne. */
+/** Dernière carte : charge élégante puis retournement 3D propre à chaque rareté (Légendaire, Prismatique, Secrète). */
 function FlipCard({ slot, final }: { slot: Slot; final: Final }) {
   const { phase, fx, reduce } = final;
+  const rarity = slot.card.rarity;
   const charging = phase === "charge" || phase === "hidden";
+
+  const chargeAnim = reduce
+    ? { rotateY: 0 }
+    : rarity === "legendaire"
+      ? { rotateY: 0, y: [0, -7, 0], scale: [1, 1.03, 1] }
+      : rarity === "prismatique"
+        ? { rotateY: [0, -6, 6, 0], y: [0, -5, 0], scale: [1, 1.04, 1] }
+        : { rotateY: 0, y: [0, -9, 0], scale: [1, 1.04, 1] };
+
+  const flipAnim =
+    rarity === "legendaire"
+      ? { rotateY: 180, rotateX: reduce ? 0 : [0, 8, 0], y: reduce ? 0 : [0, -14, 0], scale: reduce ? 1 : [1, 1.12, 1] }
+      : rarity === "prismatique"
+        ? { rotateY: 180, rotateZ: reduce ? 0 : [0, -3.5, 0], y: reduce ? 0 : [0, -10, 0], scale: reduce ? 1 : [1, 1.15, 1] }
+        : { rotateY: 180, y: reduce ? 0 : [0, -12, 0], scale: reduce ? 1 : [1, 1.14, 1] };
 
   return (
     <div className="relative h-full w-full" style={{ perspective: 1200 }}>
       {/* Halo de rareté derrière la carte */}
-      <motion.div aria-hidden className="absolute -inset-6 rounded-[10%] blur-2xl"
+      <motion.div
+        aria-hidden
+        className="absolute -inset-6 rounded-[10%] blur-2xl"
         style={{ background: fx.glow }}
         animate={charging
-          ? { opacity: reduce ? 0.5 : [0.15, 0.7, 0.3, 0.9], scale: reduce ? 1 : [0.95, 1.05, 1, 1.1] }
-          : { opacity: [0.9, 1, 0.7], scale: [1.1, 1.35, 1.15] }}
-        transition={charging ? { duration: 1.2, repeat: Infinity, repeatType: "mirror" } : { duration: 0.9 }} />
+          ? { opacity: reduce ? 0.45 : [0.18, 0.65, 0.25, 0.8], scale: reduce ? 1 : [0.95, 1.06, 0.98, 1.08] }
+          : { opacity: [0.85, 0.95, 0.55], scale: [1.08, 1.28, 1.1] }}
+        transition={charging ? { duration: 1.4, repeat: Infinity, repeatType: "mirror" } : { duration: 0.9 }}
+      />
 
-      <motion.div className="relative h-full w-full" style={{ transformStyle: "preserve-3d" }}
+      <motion.div
+        className="relative h-full w-full"
+        style={{ transformStyle: "preserve-3d" }}
         initial={{ rotateY: 0 }}
-        animate={charging
-          ? { rotateY: 0, x: reduce ? 0 : [0, -3, 3, -4, 4, -2, 0], rotate: reduce ? 0 : [0, -0.8, 0.8, 0] }
-          : { rotateY: 180, scale: [1, 1.18, 1], x: 0, rotate: 0 }}
+        animate={charging ? chargeAnim : flipAnim}
         transition={charging
-          ? { duration: 0.45, repeat: Infinity }
-          : { duration: reduce ? 0.01 : 0.85, ease: [0.2, 0.8, 0.2, 1] }}>
+          ? { duration: rarity === "unique" ? 1.5 : 1.1, repeat: Infinity, ease: "easeInOut" }
+          : { duration: reduce ? 0.01 : rarity === "unique" ? 0.95 : 0.85, ease: [0.16, 1, 0.3, 1] }}
+      >
         <div className="absolute inset-0 [backface-visibility:hidden]">
           <CardBack />
         </div>
