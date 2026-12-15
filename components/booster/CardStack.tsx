@@ -215,7 +215,7 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
       </AnimatePresence>
 
       <p className={`relative h-5 text-sm text-zinc-400 transition-opacity duration-300 ${emerging ? "opacity-0" : "opacity-100"} ${finalScene ? "z-40" : ""}`}>
-        {t.open.cardOf(Math.min(index + 1, slots.length), slots.length)} · {finalScene && phase !== "revealed" ? t.open.lastCard : t.open.tapToNext}
+        {t.open.cardOf(Math.min(index + 1, slots.length), slots.length)}
       </p>
 
       <motion.div

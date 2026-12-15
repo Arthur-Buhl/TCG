@@ -68,15 +68,11 @@ export default function PackOpener({ initialNextAt, unlimited = false }: { initi
               <BoosterPack disabled={!ready} onTear={open} onEmerge={startEmerge} onTorn={afterTear} />
             </div>
             {stage === "sealed" && (
-              <div className="pack-below relative flex min-h-[4.25rem] flex-col items-center justify-start text-center">
-                <p className="mb-1 text-sm font-semibold text-zinc-300">{ready ? t.open.ready : t.open.recharging}</p>
+              <div className="pack-below relative flex min-h-[3rem] flex-col items-center justify-start text-center">
                 {ready ? (
-                  <p className="text-sm text-zinc-400">{t.open.hint}</p>
+                  <p className="text-sm font-semibold text-zinc-300">{t.open.ready}</p>
                 ) : (
-                  <>
-                    <p className="mb-1 text-sm text-zinc-400">{t.open.nextIn}</p>
-                    <Countdown target={nextAt} onDone={onCooldownDone} />
-                  </>
+                  <Countdown target={nextAt} onDone={onCooldownDone} />
                 )}
                 {error && <p role="alert" className="mt-1 text-sm text-red-400">{error}</p>}
               </div>
