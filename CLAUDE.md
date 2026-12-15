@@ -46,6 +46,7 @@ Déployé sur Vercel (`main` → production). Variables : `NEXT_PUBLIC_SUPABASE_
 14. `trades_v2.sql` : marché public limité à 24 h + échanges privés en 2 étapes (table `private_trades`, fonctions `create_private_trade`, `counter_private_trade`, `respond_private_trade`, `cancel_private_trade` ; remplace `trade_overview`, `trade_cleanup`, `offer_on_listing` et `respond_trade_offer`).
 15. `leaderboard.sql` : fonction `get_leaderboard()` (classement par pool — admins entre admins, joueurs entre joueurs — par % de cartes possédées + détail par rareté et holo).
 16. `pack_stack.sql` : recharge d'1 booster toutes les 30 min, cumulable jusqu'à 10 pour les joueurs normaux (remplace `open_pack()` de `drop_rates.sql` en conservant `rarity_weights`).
+17. `admin_secrete_each.sql` : chaque admin peut tirer 1 exemplaire de chaque carte Secrète (`unique`), sans rien changer pour les joueurs normaux (1/1 global).
 
 Après ta propre inscription : `update public.profiles set is_admin = true where username = 'TON_PSEUDO';`
 
