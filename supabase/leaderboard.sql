@@ -1,14 +1,17 @@
--- Classement des joueurs (hors admins), trié par pourcentage de collection décroissant,
--- avec détail du nombre de cartes possédées par rareté (cliquable côté front).
+-- Classement des joueurs par pool (utilisateurs entre eux, admins entre admins),
+-- trié par pourcentage de collection décroissant, avec détail du nombre de cartes par rareté.
 -- À exécuter dans le SQL Editor de Supabase.
 
 create or replace function public.get_leaderboard() returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   v_uid   uuid := auth.uid();
+  v_admin boolean;
   v_total int;
 begin
   if v_uid is null then raise exception 'Non connecté'; end if;
+  select is_admin into v_admin from public.profiles where id = v_uid;
+  if not found then raise exception 'Profil introuvable'; end if;
 
   select count(*) into v_total from public.cards;
 
@@ -49,7 +52,7 @@ begin
         from public.profiles p
         left join public.user_cards uc on uc.user_id = p.id and uc.quantity > 0
         left join public.cards c on c.id = uc.card_id
-        where p.is_admin = false
+        where p.is_admin = v_admin
         group by p.id, p.username
       ) s
     ), '[]'::jsonb)
