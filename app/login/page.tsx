@@ -22,8 +22,7 @@ export default function LoginPage() {
           </button>
         ))}
       </div>
-      <h1 className="text-center text-3xl font-bold tracking-tight">Code Omerta</h1>
-      <p className="mb-8 text-center text-sm text-zinc-400">{t.tagline}</p>
+      <h1 className="mb-8 text-center text-3xl font-bold tracking-tight">Code Omerta</h1>
 
       <div className="mb-6 grid grid-cols-2 rounded-lg bg-zinc-900 p-1 text-sm">
         {(["in", "up"] as const).map((m) => (

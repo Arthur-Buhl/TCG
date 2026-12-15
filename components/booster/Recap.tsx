@@ -19,10 +19,7 @@ export default function Recap({ slots, onAgain }: { slots: Slot[]; onAgain: () =
     <div className="flex flex-col items-center gap-8">
       <div className="flex items-center gap-4">
         <TornPack />
-        <div>
-          <h2 className="text-xl font-bold">{t.open.yourPull}</h2>
-          <p className="text-xs text-zinc-500">{t.open.inspectHint}</p>
-        </div>
+        <h2 className="text-xl font-bold">{t.open.yourPull}</h2>
       </div>
       <div className="grid w-full grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
         {slots.map((s, i) => (

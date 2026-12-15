@@ -72,7 +72,6 @@ export default function CardInspector({ card, holoQuantity: holoProp, quantity, 
             {cardNo(card.card_number)} · {t.rarity[card.rarity]}{quantity !== undefined && quantity > 1 && ` · +${quantity - 1}`}
           </p>
           {discoverer && <p className="text-xs text-zinc-500">{t.collection.firstDrop} : {discoverer}</p>}
-          {showTab && holoQuantity === 0 && <p className="pt-1 text-xs text-zinc-600">{t.collection.holoNotUnlocked}</p>}
         </div>
       </div>
     </div>

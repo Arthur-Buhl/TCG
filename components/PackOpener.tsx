@@ -70,7 +70,7 @@ export default function PackOpener({ initialNextAt, unlimited = false }: { initi
             {stage === "sealed" && (
               <div className="pack-below relative flex min-h-[3rem] flex-col items-center justify-start text-center">
                 {ready ? (
-                  <p className="text-sm font-semibold text-zinc-300">{t.open.ready}</p>
+                  <p className="font-serif text-lg font-semibold tracking-wide text-zinc-200">{t.open.ready}</p>
                 ) : (
                   <Countdown target={nextAt} onDone={onCooldownDone} />
                 )}

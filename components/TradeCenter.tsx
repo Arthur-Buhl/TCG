@@ -150,12 +150,11 @@ export default function TradeCenter({ data }: { data: TradeOverview }) {
 
   return (
     <div className="space-y-10">
-      <p className={`rounded-xl border px-4 py-3 text-sm ${
-        data.is_admin ? "border-sky-900 bg-sky-950/30 text-sky-200"
-          : cooldown ? "border-zinc-800 bg-zinc-900/60 text-zinc-300" : "border-amber-900/70 bg-amber-950/20 text-amber-200"
-      }`}>
-        {data.is_admin ? tr.adminPool : cooldown && data.next_trade_at ? tr.cooldown(left(data.next_trade_at)) : tr.ready}
-      </p>
+      {cooldown && data.next_trade_at && (
+        <p className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3 text-sm text-zinc-300">
+          {tr.cooldown(left(data.next_trade_at))}
+        </p>
+      )}
 
       {/* Trier les cartes et ne voir qu'un joueur */}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -214,8 +213,7 @@ export default function TradeCenter({ data }: { data: TradeOverview }) {
       {/* Marché : les doublons que les autres proposent à tout le monde */}
       {marketOn && (
         <section>
-          <h2 className="mb-1 text-lg font-semibold">{tr.market}</h2>
-          <p className="mb-3 text-sm text-zinc-400">{tr.marketHint}</p>
+          <h2 className="mb-3 text-lg font-semibold">{tr.market}</h2>
           {market.length === 0 ? <p className="text-sm text-zinc-500">{player ? tr.nothingFromPlayer : tr.marketEmpty}</p> : (
             <div className={gridCls}>
               {market.map((l) => {
@@ -285,8 +283,7 @@ export default function TradeCenter({ data }: { data: TradeOverview }) {
         )}
 
         {give && marketOn && (
-          <div className="mt-5 rounded-xl border border-zinc-800 bg-zinc-900/50 p-3 sm:p-4">
-            <p className="mb-3 text-sm text-zinc-300">{tr.listHint}</p>
+          <div className="mt-5">
             {alreadyListed ? <p className="text-sm text-amber-300">{tr.alreadyListed}</p> : (
               // Premier appui : la carte est « armée » ; deuxième appui : elle part au marché
               <button type="button" disabled={pending}
@@ -343,9 +340,8 @@ export default function TradeCenter({ data }: { data: TradeOverview }) {
                 </p>
                 <div className="flex flex-wrap items-center gap-3 sm:gap-4">
                   <MiniCard card={l.card} caption={l.card.name} onInspect={setInspect} />
-                  <p className="min-w-0 flex-1 text-xs text-zinc-500">{tr.myListingHint}</p>
                   <button type="button" disabled={pending} onClick={() => run(() => cancelListing(l.id), tr.unlisted)}
-                    className={`w-full sm:w-auto ${btnGhost}`}>
+                    className={`w-full sm:ml-auto sm:w-auto ${btnGhost}`}>
                     {tr.unlist}
                   </button>
                 </div>

@@ -19,5 +19,5 @@ export default function Countdown({ target, onDone }: { target: number; onDone: 
     if (now >= target) onDone();
   }, [now, target, onDone]);
 
-  return <span className="font-mono text-4xl tabular-nums">{fmt(target - now)}</span>;
+  return <span className="font-serif text-3xl font-semibold tracking-wide tabular-nums text-zinc-200">{fmt(target - now)}</span>;
 }
