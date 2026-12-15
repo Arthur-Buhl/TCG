@@ -33,10 +33,10 @@ type Options = {
 // Dimensions du paquet (unités three)
 const W = 2.4;
 const H = 3.8;
-const STRIP = 0.4;   // bande du haut qui se décolle
-const SEAL = 0.32;   // sertissage du bas
-const SIDE = 0.1;    // sertissage des côtés
-const PUFF = 0.24;   // gonflement au centre
+const STRIP = 0.38;  // bande du haut qui se décolle (sertissage supérieur)
+const SEAL = 0.34;   // sertissage du bas
+const SIDE = 0.06;   // marge fine sur les côtés
+const PUFF = 0.20;   // gonflement doux façon booster Pokémon
 const YB = -H / 2;
 const YT = H / 2 - STRIP; // ligne de déchirure
 
@@ -44,33 +44,33 @@ const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
-/** Dents régulières du sertissage (bords haut et bas). */
-const serration = (x: number) => {
-  const p = ((x / W + 0.5) * 34) % 1;
-  return 0.045 * Math.abs(2 * p - 1);
+/** Ligne de déchirure légèrement irrégulière, propre une fois scellée. */
+const tearZig = (x: number) => 0.011 * Math.sin(x * 29) + 0.006 * Math.sin(x * 67 + 1.7);
+
+/** Profil transversal lisse : centre plat (pile de cartes) qui s'arrondit doucement sur les bords. */
+const sideF = (x: number) => {
+  const edge = smooth(SIDE, SIDE + 0.42, W / 2 - Math.abs(x));
+  return Math.pow(edge, 0.85);
 };
-/** Ligne de déchirure légèrement irrégulière. */
-const tearZig = (x: number) => 0.022 * Math.sin(x * 31) + 0.014 * Math.sin(x * 73 + 1.7);
+/** Micro-rainures verticales très fines réservées aux bandes de sertissage haut/bas. */
+const crimpX = (x: number) => 0.0024 * Math.sin(x * Math.PI * 2 * 26);
 
-const sideF = (x: number) => smooth(SIDE, SIDE + 0.35, W / 2 - Math.abs(x));
-const ridgeX = (x: number) => 0.007 * Math.sin(x * Math.PI * 2 * 22);
-const ridgeY = (y: number) => 0.007 * Math.sin(y * Math.PI * 2 * 22);
-
-/** Relief du corps (z ≥ 0 pour la face avant). */
-function bodyZ(x: number, y: number, seed: number) {
+/** Relief du corps (z ≥ 0 pour la face avant) : tendu et lisse, sans bosses. */
+function bodyZ(x: number, y: number) {
   const sx = sideF(x);
-  const s1 = smooth(0, 0.45, y - (YB + SEAL));
-  const s2 = 0.18 + 0.82 * smooth(0, 0.55, YT - y);
-  const dome = 1 - 0.22 * (x / (W / 2)) ** 2;
-  const crinkle =
-    0.007 * (Math.sin(x * 13 + y * 7 + seed) + Math.sin(-x * 9 + y * 17 + 1.3 + seed) + Math.sin(x * 23 - y * 5 + 2.1 * seed)) / 3;
-  const inSeal = (1 - s1) * ridgeX(x) + (1 - sx) * s1 * ridgeY(y);
-  return 0.004 + PUFF * sx * s1 * s2 * dome + crinkle * sx * s1 + Math.max(0, inSeal);
+  const s1 = smooth(0, 0.48, y - (YB + SEAL));
+  const s2 = 0.16 + 0.84 * smooth(0, 0.52, YT - y);
+  // Galbe doux en coussin tendu (plus plat au centre comme un vrai booster Pokémon)
+  const nx = x / (W / 2);
+  const dome = 1 - 0.14 * nx * nx * nx * nx;
+  const bottomCrimp = (1 - smooth(YB + SEAL - 0.04, YB + SEAL + 0.06, y)) * crimpX(x);
+  return 0.005 + PUFF * sx * s1 * s2 * dome + bottomCrimp;
 }
-/** Relief de la bande : raccord avec le haut du corps, puis sertissage. */
+/** Relief de la bande du haut : raccord fluide avec le corps, puis sertissage plat et lisse. */
 function stripZ(x: number, y: number) {
-  const join = 1 - smooth(YT, YT + 0.16, y);
-  return 0.004 + PUFF * 0.18 * sideF(x) * join + Math.max(0, ridgeX(x) * (1 - join));
+  const join = 1 - smooth(YT, YT + 0.14, y);
+  const topCrimp = smooth(YT + 0.06, YT + 0.16, y) * crimpX(x);
+  return 0.005 + PUFF * 0.16 * sideF(x) * join + topCrimp;
 }
 
 /** Grille plane déformée. `back` = face arrière (z miroir, sens des triangles inversé, UV miroir). */
@@ -106,19 +106,88 @@ function grid(nx: number, ny: number, y0: number, y1: number, z: (x: number, y: 
 }
 
 const SERIF = "Georgia, 'Times New Roman', serif";
+const SANS = "system-ui, -apple-system, 'Segoe UI', sans-serif";
 
-function foilGold(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
-  const g = ctx.createLinearGradient(x, y, x + w, y + h);
-  g.addColorStop(0, "#8a6a2c");
-  g.addColorStop(0.35, "#f3d27a");
-  g.addColorStop(0.55, "#b8913f");
-  g.addColorStop(0.8, "#f8e2a0");
-  g.addColorStop(1, "#8a6a2c");
+function foilGold(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, crimp = false) {
+  const g = ctx.createLinearGradient(x, y, x + w, y + h * 0.35);
+  g.addColorStop(0, "#7c5e24");
+  g.addColorStop(0.22, "#dfb965");
+  g.addColorStop(0.45, "#f7e2a4");
+  g.addColorStop(0.62, "#b88e3d");
+  g.addColorStop(0.84, "#edd084");
+  g.addColorStop(1, "#7c5e24");
   ctx.fillStyle = g;
   ctx.fillRect(x, y, w, h);
+
+  if (crimp) {
+    // Fines stries verticales satinées façon sertissage de booster Pokémon
+    ctx.save();
+    for (let sx = x; sx < x + w; sx += 14) {
+      ctx.fillStyle = "rgba(255,248,220,0.16)";
+      ctx.fillRect(sx, y, 4, h);
+      ctx.fillStyle = "rgba(45,30,8,0.18)";
+      ctx.fillRect(sx + 6, y, 3, h);
+    }
+    // Liseré brillant en bordure du sertissage
+    const edge = ctx.createLinearGradient(0, y, 0, y + h);
+    edge.addColorStop(0, "rgba(255,246,214,0.32)");
+    edge.addColorStop(0.15, "rgba(255,255,255,0)");
+    edge.addColorStop(0.85, "rgba(0,0,0,0)");
+    edge.addColorStop(1, "rgba(20,12,4,0.35)");
+    ctx.fillStyle = edge;
+    ctx.fillRect(x, y, w, h);
+    ctx.restore();
+  }
 }
 
-/** Visuel imprimé du paquet (face avant ou arrière). */
+function drawRoundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function drawStar4(ctx: CanvasRenderingContext2D, cx: number, cy: number, outerR: number, innerR: number) {
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const ang = (i * Math.PI) / 4 - Math.PI / 2;
+    const rad = i % 2 === 0 ? outerR : innerR;
+    const px = cx + Math.cos(ang) * rad;
+    const py = cy + Math.sin(ang) * rad;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+}
+
+/** Carte de rugosité : corps lisse brillant façon Pokémon, bandes de sertissage légèrement satinées. */
+function packRoughnessTexture() {
+  const cw = 256, ch = Math.round((256 * H) / W);
+  const c = document.createElement("canvas");
+  c.width = cw;
+  c.height = ch;
+  const ctx = c.getContext("2d")!;
+  const k = cw / W;
+  // Corps très lisse (roughness ~0.20)
+  ctx.fillStyle = "rgb(52,52,52)";
+  ctx.fillRect(0, 0, cw, ch);
+  // Bandes de sertissage un peu plus satinées (roughness ~0.36)
+  ctx.fillStyle = "rgb(92,92,92)";
+  ctx.fillRect(0, 0, cw, STRIP * k);
+  ctx.fillRect(0, ch - SEAL * k, cw, SEAL * k);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  return t;
+}
+
+/** Visuel imprimé du paquet (face avant ou arrière) : esthétique prestige lisse façon booster Pokémon. */
 function packTexture(front: boolean, label = "") {
   const cw = 1024, ch = Math.round((1024 * H) / W);
   const c = document.createElement("canvas");
@@ -126,91 +195,257 @@ function packTexture(front: boolean, label = "") {
   c.height = ch;
   const ctx = c.getContext("2d")!;
   const k = cw / W; // px par unité
-  const bg = ctx.createLinearGradient(0, 0, cw, ch);
-  bg.addColorStop(0, "#2a241c");
-  bg.addColorStop(0.5, "#0c0b0a");
-  bg.addColorStop(1, "#1d1812");
+  const topY = STRIP * k;
+  const botY = ch - SEAL * k;
+  const cx = cw / 2;
+
+  // Fond obsidienne profond avec aura dorée douce au centre
+  const bg = ctx.createLinearGradient(0, topY, cw, botY);
+  bg.addColorStop(0, "#17141f");
+  bg.addColorStop(0.42, "#0d0c12");
+  bg.addColorStop(0.75, "#141118");
+  bg.addColorStop(1, "#1e1710");
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, cw, ch);
-  // Rayures diagonales
-  ctx.save();
-  ctx.strokeStyle = "rgba(184,153,90,0.09)";
-  ctx.lineWidth = 10;
-  for (let i = -ch; i < cw + ch; i += 34) {
-    ctx.beginPath();
-    ctx.moveTo(i, 0);
-    ctx.lineTo(i + ch, ch);
-    ctx.stroke();
-  }
-  ctx.restore();
-  // Sertissages dorés (haut = bande à décoller, bas, côtés)
-  foilGold(ctx, 0, 0, cw, STRIP * k + 4);
-  foilGold(ctx, 0, ch - SEAL * k, cw, SEAL * k);
-  ctx.fillStyle = "rgba(0,0,0,0.25)";
-  ctx.fillRect(0, 0, SIDE * k, ch);
-  ctx.fillRect(cw - SIDE * k, 0, SIDE * k, ch);
-  // Pointillés de la ligne d'ouverture
-  ctx.setLineDash([18, 12]);
-  ctx.strokeStyle = "rgba(60,40,10,0.7)";
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.moveTo(0, STRIP * k + 2);
-  ctx.lineTo(cw, STRIP * k + 2);
-  ctx.stroke();
-  ctx.setLineDash([]);
 
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  const cx = cw / 2;
   if (front) {
-    // Cadre doré
-    ctx.strokeStyle = "#c9a45a";
-    ctx.lineWidth = 6;
-    ctx.strokeRect(110, STRIP * k + 110, cw - 220, ch - STRIP * k - SEAL * k - 220);
-    ctx.lineWidth = 2;
-    ctx.strokeRect(128, STRIP * k + 128, cw - 256, ch - STRIP * k - SEAL * k - 256);
-    // Sceau
-    const cy = ch * 0.4;
-    const ring = ctx.createRadialGradient(cx, cy, 40, cx, cy, 190);
-    ring.addColorStop(0, "#3a2f1d");
-    ring.addColorStop(1, "#0d0b08");
-    ctx.fillStyle = ring;
+    const cy = topY + (botY - topY) * 0.36;
+
+    // Halo radial chaleureux derrière le sceau
+    const aura = ctx.createRadialGradient(cx, cy, 30, cx, cy, cw * 0.62);
+    aura.addColorStop(0, "rgba(246,210,122,0.34)");
+    aura.addColorStop(0.32, "rgba(196,148,62,0.16)");
+    aura.addColorStop(0.68, "rgba(92,68,36,0.05)");
+    aura.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = aura;
+    ctx.fillRect(0, topY, cw, botY - topY);
+
+    // Rayons géométriques très fins émanant du sceau (style édition collector)
+    ctx.save();
     ctx.beginPath();
-    ctx.arc(cx, cy, 185, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#e0bd6a";
-    ctx.lineWidth = 12;
+    ctx.rect(56, topY + 24, cw - 112, botY - topY - 48);
+    ctx.clip();
+    const rayCount = 32;
+    for (let i = 0; i < rayCount; i++) {
+      const a0 = (i / rayCount) * Math.PI * 2;
+      const a1 = a0 + (Math.PI * 2) / (rayCount * 3.2);
+      const rg = ctx.createRadialGradient(cx, cy, 110, cx, cy, cw * 0.72);
+      rg.addColorStop(0, i % 2 === 0 ? "rgba(245,216,138,0.14)" : "rgba(245,216,138,0.06)");
+      rg.addColorStop(1, "rgba(245,216,138,0)");
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, cw * 0.75, a0, a1);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Cadre fin art-déco aux coins arrondis
+    const padX = 68, padTop = topY + 52, padW = cw - padX * 2, padH = botY - topY - 104;
+    const frameGrad = ctx.createLinearGradient(padX, padTop, padX + padW, padTop + padH);
+    frameGrad.addColorStop(0, "#f3d586");
+    frameGrad.addColorStop(0.3, "#9c7834");
+    frameGrad.addColorStop(0.55, "#fae7ae");
+    frameGrad.addColorStop(0.8, "#8f6c2c");
+    frameGrad.addColorStop(1, "#e8c46c");
+    ctx.strokeStyle = frameGrad;
+    ctx.lineWidth = 5;
+    drawRoundedRect(ctx, padX, padTop, padW, padH, 34);
     ctx.stroke();
+
+    ctx.strokeStyle = "rgba(243,213,134,0.32)";
+    ctx.lineWidth = 2;
+    drawRoundedRect(ctx, padX + 16, padTop + 16, padW - 32, padH - 32, 24);
+    ctx.stroke();
+
+    // Emblème central sculpté
+    // Anneau extérieur à repères
+    ctx.save();
+    ctx.strokeStyle = "rgba(240,206,120,0.35)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 224, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      const r0 = i % 6 === 0 ? 210 : 217;
+      const r1 = i % 6 === 0 ? 236 : 229;
+      ctx.strokeStyle = i % 6 === 0 ? "#f4d787" : "rgba(240,206,120,0.45)";
+      ctx.lineWidth = i % 6 === 0 ? 4 : 2;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+      ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Médaillon sombre + double anneau doré métallique
+    const med = ctx.createRadialGradient(cx, cy - 30, 20, cx, cy, 192);
+    med.addColorStop(0, "#2f2518");
+    med.addColorStop(0.65, "#120f0c");
+    med.addColorStop(1, "#08070a");
+    ctx.fillStyle = med;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 190, 0, Math.PI * 2);
+    ctx.fill();
+
+    const ringG = ctx.createLinearGradient(cx - 190, cy - 190, cx + 190, cy + 190);
+    ringG.addColorStop(0, "#fff0bd");
+    ringG.addColorStop(0.32, "#c89b42");
+    ringG.addColorStop(0.55, "#fbe49e");
+    ringG.addColorStop(0.82, "#8f6b28");
+    ringG.addColorStop(1, "#f2cf78");
+    ctx.strokeStyle = ringG;
+    ctx.lineWidth = 14;
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(250,231,174,0.45)";
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(cx, cy, 155, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 162, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = "#f0cf7c";
-    ctx.font = `900 150px ${SERIF}`;
-    ctx.fillText("✦", cx, cy + 8);
-    // Titre
-    ctx.font = `900 112px ${SERIF}`;
-    ctx.fillStyle = "#f0cf7c";
-    ctx.shadowColor = "rgba(0,0,0,0.8)";
-    ctx.shadowBlur = 12;
-    ctx.fillText("CODE", cx, ch * 0.6);
-    ctx.fillText("OMERTA", cx, ch * 0.6 + 120);
+
+    // Étoile centrale sculptée (double éclat)
+    ctx.save();
+    ctx.fillStyle = "rgba(250,224,148,0.22)";
+    ctx.translate(cx, cy);
+    ctx.rotate(Math.PI / 4);
+    drawStar4(ctx, 0, 0, 108, 16);
+    ctx.fill();
+    ctx.restore();
+
+    const starG = ctx.createLinearGradient(cx, cy - 130, cx, cy + 130);
+    starG.addColorStop(0, "#fff9e2");
+    starG.addColorStop(0.45, "#f3cf73");
+    starG.addColorStop(1, "#b88934");
+    ctx.fillStyle = starG;
+    ctx.shadowColor = "rgba(255,224,140,0.45)";
+    ctx.shadowBlur = 24;
+    drawStar4(ctx, cx, cy, 132, 24);
+    ctx.fill();
     ctx.shadowBlur = 0;
-    // Pastille
-    ctx.font = `700 40px ${SERIF}`;
-    const tw = ctx.measureText(label).width + 60;
-    ctx.strokeStyle = "#c9a45a";
-    ctx.lineWidth = 4;
-    ctx.strokeRect(cx - tw / 2, ch * 0.76 - 36, tw, 72);
-    ctx.fillStyle = "#e0bd6a";
-    ctx.fillText(label, cx, ch * 0.76 + 2);
+
+    // Ligne décorative sous le sceau
+    const divY = topY + (botY - topY) * 0.60;
+    const divG = ctx.createLinearGradient(cx - 320, divY, cx + 320, divY);
+    divG.addColorStop(0, "rgba(240,206,120,0)");
+    divG.addColorStop(0.35, "rgba(240,206,120,0.65)");
+    divG.addColorStop(0.5, "#fff2c6");
+    divG.addColorStop(0.65, "rgba(240,206,120,0.65)");
+    divG.addColorStop(1, "rgba(240,206,120,0)");
+    ctx.strokeStyle = divG;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cx - 320, divY);
+    ctx.lineTo(cx + 320, divY);
+    ctx.stroke();
+
+    // Titre métallique façon logo de booster collector
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const titleY1 = topY + (botY - topY) * 0.675;
+    const titleY2 = topY + (botY - topY) * 0.775;
+
+    ctx.font = `700 56px ${SERIF}`;
+    ctx.fillStyle = "#e8c87a";
+    ctx.fillText("C  O  D  E", cx, titleY1);
+
+    const omertaG = ctx.createLinearGradient(0, titleY2 - 64, 0, titleY2 + 64);
+    omertaG.addColorStop(0, "#fff8df");
+    omertaG.addColorStop(0.42, "#f3cf76");
+    omertaG.addColorStop(0.72, "#c6963e");
+    omertaG.addColorStop(1, "#f7de97");
+    ctx.font = `900 132px ${SERIF}`;
+    ctx.fillStyle = omertaG;
+    ctx.shadowColor = "rgba(0,0,0,0.85)";
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 6;
+    ctx.fillText("OMERTA", cx, titleY2);
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+
+    // Cartouche pill du bas (mention « BOOSTER · 5 CARTES »)
+    const pillY = topY + (botY - topY) * 0.885;
+    ctx.font = `700 34px ${SANS}`;
+    const tw = Math.min(cw - 240, ctx.measureText(label).width + 88);
+    const pillH = 66;
+    drawRoundedRect(ctx, cx - tw / 2, pillY - pillH / 2, tw, pillH, pillH / 2);
+    ctx.fillStyle = "rgba(12,10,14,0.72)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(240,206,120,0.75)";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = "#f4da93";
+    ctx.fillText(label, cx, pillY + 2);
   } else {
-    ctx.font = `700 34px ${SERIF}`;
-    ctx.fillStyle = "rgba(224,189,106,0.55)";
-    for (let y = STRIP * k + 140; y < ch - SEAL * k - 60; y += 110) ctx.fillText("CODE OMERTA  ·  CODE OMERTA", cx, y);
-    // Soudure verticale du dos
-    foilGold(ctx, cx - 50, STRIP * k, 100, ch - STRIP * k - SEAL * k);
+    // Dos du paquet : motif géométrique discret + soudure verticale centrale façon booster Pokémon
+    ctx.save();
+    ctx.strokeStyle = "rgba(224,189,106,0.08)";
+    ctx.lineWidth = 3;
+    for (let i = -ch; i < cw + ch; i += 48) {
+      ctx.beginPath();
+      ctx.moveTo(i, topY);
+      ctx.lineTo(i + (botY - topY), botY);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `700 30px ${SERIF}`;
+    ctx.fillStyle = "rgba(224,189,106,0.34)";
+    for (let y = topY + 120; y < botY - 80; y += 118) {
+      ctx.fillText("CODE OMERTA   ✦   CODE OMERTA", cx, y);
+    }
+
+    // Ombre douce sous le rabat central
+    const finShadow = ctx.createLinearGradient(cx - 72, 0, cx + 72, 0);
+    finShadow.addColorStop(0, "rgba(0,0,0,0)");
+    finShadow.addColorStop(0.22, "rgba(0,0,0,0.45)");
+    finShadow.addColorStop(0.78, "rgba(0,0,0,0.45)");
+    finShadow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = finShadow;
+    ctx.fillRect(cx - 72, topY, 144, botY - topY);
+
+    // Soudure centrale dorée satinée
+    foilGold(ctx, cx - 44, topY, 88, botY - topY, false);
+    ctx.strokeStyle = "rgba(255,246,214,0.38)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - 43, topY);
+    ctx.lineTo(cx - 43, botY);
+    ctx.moveTo(cx + 43, topY);
+    ctx.lineTo(cx + 43, botY);
+    ctx.stroke();
   }
+
+  // Sertissages dorés satinés en haut et en bas (style booster Pokémon)
+  foilGold(ctx, 0, 0, cw, topY + 3, true);
+  foilGold(ctx, 0, botY, cw, SEAL * k, true);
+
+  // Ligne d'ouverture discrète + repère flèche à gauche (glisser gauche → droite)
+  ctx.save();
+  ctx.setLineDash([16, 12]);
+  ctx.strokeStyle = "rgba(48,32,8,0.62)";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(0, topY + 2);
+  ctx.lineTo(cw, topY + 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  if (front) {
+    // Petit repère visuel discret sur le bord gauche de la bande à déchirer
+    ctx.fillStyle = "rgba(54,36,8,0.75)";
+    ctx.beginPath();
+    ctx.moveTo(34, topY - 26);
+    ctx.lineTo(62, topY - 12);
+    ctx.lineTo(34, topY + 2);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
@@ -312,23 +547,42 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
   camera.position.set(0, 0.25, 9.6);
   camera.lookAt(0, 0.15, 0);
 
-  const key = new THREE.DirectionalLight(0xfff1d6, 2.2);
-  key.position.set(2, 3, 5);
+  const key = new THREE.DirectionalLight(0xfff3dc, 2.1);
+  key.position.set(2.2, 3.2, 5.2);
   scene.add(key);
+
+  const rim = new THREE.DirectionalLight(0xdbe8ff, 0.95);
+  rim.position.set(-3.2, 1.5, -2.5);
+  scene.add(rim);
+
+  const fill = new THREE.DirectionalLight(0xffdf9e, 0.55);
+  fill.position.set(-1.8, -2.2, 3.5);
+  scene.add(fill);
 
   const pack = new THREE.Group();
   scene.add(pack);
 
   const frontTex = packTexture(true, label);
   const backTex = packTexture(false);
+  const roughTex = packRoughnessTexture();
   const foil = (map: THREE.Texture) =>
-    new THREE.MeshStandardMaterial({ map, metalness: 0.82, roughness: 0.3, envMapIntensity: 1.25 });
+    new THREE.MeshPhysicalMaterial({
+      map,
+      roughnessMap: roughTex,
+      metalness: 0.58,
+      roughness: 1,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.14,
+      iridescence: 0.28,
+      iridescenceIOR: 1.35,
+      envMapIntensity: 1.45,
+    });
   const frontMat = foil(frontTex);
   const backMat = foil(backTex);
 
   const NX = 140;
-  const bodyFront = grid(NX, 110, YB, YT, (x, y) => bodyZ(x, y, 0), { bottom: (x) => serration(x), top: tearZig }, false);
-  const bodyBack = grid(NX, 110, YB, YT, (x, y) => bodyZ(x, y, 2.4), { bottom: (x) => serration(x), top: tearZig }, true);
+  const bodyFront = grid(NX, 110, YB, YT, bodyZ, { top: tearZig }, false);
+  const bodyBack = grid(NX, 110, YB, YT, bodyZ, { top: tearZig }, true);
   pack.add(new THREE.Mesh(bodyFront, frontMat), new THREE.Mesh(bodyBack, backMat));
 
   // Intérieur sombre, visible par l'ouverture
@@ -340,8 +594,8 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
   pack.add(inner);
 
   // Bande du haut (déformée à chaque image)
-  const stripFront = grid(NX, 14, YT, H / 2, stripZ, { bottom: tearZig, top: (x) => -serration(x) }, false);
-  const stripBack = grid(NX, 14, YT, H / 2, stripZ, { bottom: tearZig, top: (x) => -serration(x) }, true);
+  const stripFront = grid(NX, 14, YT, H / 2, stripZ, { bottom: tearZig }, false);
+  const stripBack = grid(NX, 14, YT, H / 2, stripZ, { bottom: tearZig }, true);
   const stripMatF = foil(frontTex);
   const stripMatB = foil(backTex);
   stripMatF.transparent = stripMatB.transparent = true;
@@ -769,7 +1023,7 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
           m.dispose();
         }
       });
-      [frontTex, backTex, glowTex, seamTex, columnTex, rayTex, envTex].forEach((t) => t.dispose());
+      [frontTex, backTex, roughTex, glowTex, seamTex, columnTex, rayTex, envTex].forEach((t) => t.dispose());
       unitUpGeo.dispose();
       rays.forEach((r) => r.mat.dispose());
       room.dispose?.();
