@@ -217,65 +217,80 @@ function packTexture(front: boolean, label = "") {
   return t;
 }
 
+function makeCanvasTexture(w: number, h: number, fill: (u: number, v: number) => [number, number, number, number]) {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d")!;
+  const img = ctx.createImageData(w, h);
+  const data = img.data;
+  for (let y = 0; y < h; y++) {
+    // v = 0 en bas (ligne de déchirure), v = 1 en haut
+    const v = 1 - y / (h - 1);
+    for (let x = 0; x < w; x++) {
+      const u = x / (w - 1);
+      const [r, g, b, a] = fill(u, v);
+      const i = (y * w + x) * 4;
+      data[i] = Math.round(r);
+      data[i + 1] = Math.round(g);
+      data[i + 2] = Math.round(b);
+      data[i + 3] = Math.round(Math.max(0, Math.min(1, a)) * 255);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** Halo doux à la base de l'ouverture (dégradé analytique sans bord dur). */
 function glowTexture() {
-  const c = document.createElement("canvas");
-  c.width = c.height = 256;
-  const ctx = c.getContext("2d")!;
-  const g = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
-  g.addColorStop(0, "rgba(255,255,255,1)");
-  g.addColorStop(0.25, "rgba(255,236,180,0.8)");
-  g.addColorStop(1, "rgba(255,200,90,0)");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 256, 256);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+  return makeCanvasTexture(256, 256, (u, v) => {
+    const dx = u * 2 - 1;
+    const dy = v * 2 - 1;
+    const r = Math.hypot(dx, dy);
+    if (r >= 1) return [255, 220, 140, 0];
+    const a = Math.pow(1 - r, 2.4);
+    const core = Math.pow(1 - r, 3.5);
+    return [255, 218 + 37 * core, 130 + 118 * core, a];
+  });
 }
 
-/** Un rayon de lumière : très clair à la base, qui s'efface vers la pointe et sur les bords. */
+/** Ligne lumineuse douce le long de la fente d'ouverture. */
+function seamTexture() {
+  return makeCanvasTexture(256, 64, (u, v) => {
+    const hx = Math.pow(Math.sin(Math.PI * u), 0.95);
+    const dy = (v - 0.5) / 0.22;
+    const hy = Math.exp(-dy * dy) * smooth(0, 0.12, v) * smooth(0, 0.12, 1 - v);
+    const a = hx * hy;
+    const core = Math.exp(-dy * dy * 2.5);
+    return [255, 226 + 29 * core, 150 + 100 * core, a];
+  });
+}
+
+/** Colonne de lumière principale, strictement verticale, fondue à la base et au sommet. */
+function columnTexture() {
+  return makeCanvasTexture(256, 512, (u, v) => {
+    const hx = Math.pow(Math.sin(Math.PI * u), 1.35);
+    const inFade = smooth(0, 0.06, v);
+    const outFade = Math.pow(Math.max(0, 1 - v), 2.15);
+    const a = hx * inFade * outFade;
+    const core = Math.pow(Math.max(0, 1 - v), 2.6) * hx;
+    return [255, 214 + 40 * core, 125 + 115 * core, a];
+  });
+}
+
+/** Un rayon de lumière vertical, profil gaussien doux sans arête ni bord dur. */
 function rayTexture() {
-  const c = document.createElement("canvas");
-  c.width = 64;
-  c.height = 256;
-  const ctx = c.getContext("2d")!;
-  const v = ctx.createLinearGradient(0, 256, 0, 0);
-  v.addColorStop(0, "rgba(255,255,255,1)");
-  v.addColorStop(0.25, "rgba(255,238,190,0.75)");
-  v.addColorStop(1, "rgba(255,200,110,0)");
-  ctx.fillStyle = v;
-  ctx.fillRect(0, 0, 64, 256);
-  ctx.globalCompositeOperation = "destination-in";
-  const h = ctx.createLinearGradient(0, 0, 64, 0);
-  h.addColorStop(0, "rgba(0,0,0,0)");
-  h.addColorStop(0.5, "rgba(0,0,0,1)");
-  h.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = h;
-  ctx.fillRect(0, 0, 64, 256);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-function beamTexture() {
-  const c = document.createElement("canvas");
-  c.width = 128;
-  c.height = 256;
-  const ctx = c.getContext("2d")!;
-  const v = ctx.createLinearGradient(0, 256, 0, 0);
-  v.addColorStop(0, "rgba(255,240,200,1)");
-  v.addColorStop(1, "rgba(255,220,140,0)");
-  ctx.fillStyle = v;
-  ctx.fillRect(0, 0, 128, 256);
-  ctx.globalCompositeOperation = "destination-in";
-  const h = ctx.createLinearGradient(0, 0, 128, 0);
-  h.addColorStop(0, "rgba(0,0,0,0)");
-  h.addColorStop(0.5, "rgba(0,0,0,1)");
-  h.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = h;
-  ctx.fillRect(0, 0, 128, 256);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+  return makeCanvasTexture(128, 512, (u, v) => {
+    const dx = (u - 0.5) / 0.19;
+    const hx = Math.exp(-dx * dx) * smooth(0, 0.08, u) * smooth(0, 0.08, 1 - u);
+    const inFade = smooth(0, 0.07, v);
+    const outFade = Math.pow(Math.max(0, 1 - v), 1.9);
+    const a = hx * inFade * outFade;
+    const core = Math.pow(Math.max(0, 1 - v), 2.4) * Math.exp(-dx * dx * 2);
+    return [255, 224 + 31 * core, 145 + 105 * core, a];
+  });
 }
 
 export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit, onScrub, frame }: Options): BoosterScene {
@@ -334,36 +349,58 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
   pack.add(...stripMeshes);
   const stripBase = [stripFront, stripBack].map((g) => (g.getAttribute("position").array as Float32Array).slice());
 
-  // Lumière qui sort du paquet
+  // Lumière verticale qui sort proprement de l'ouverture du paquet
   const glowTex = glowTexture();
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 }));
-  glow.position.set(0, YT + 0.1, 0.05);
+  glow.position.set(0, YT + 0.12, 0.06);
   pack.add(glow);
-  const beamTex = beamTexture();
-  const beam = new THREE.Mesh(
-    new THREE.PlaneGeometry(W * 0.9, 1.6),
-    new THREE.MeshBasicMaterial({ map: beamTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 }),
+
+  const seamTex = seamTexture();
+  const seam = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ map: seamTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0 }),
   );
-  beam.position.set(0, YT + 0.8, 0);
+  seam.position.set(0, YT + 0.01, 0.045);
+  pack.add(seam);
+
+  const columnTex = columnTexture();
+  const unitUpGeo = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0); // base à y = 0, monte droit en +Y
+  const beam = new THREE.Mesh(
+    unitUpGeo,
+    new THREE.MeshBasicMaterial({ map: columnTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0 }),
+  );
+  beam.position.set(0, YT - 0.04, 0.002);
   pack.add(beam);
-  // Rayons qui jaillissent de l'ouverture, en éventail
+
+  // Faisceaux lumineux strictement verticaux répartis dans l'ouverture
   const rayTex = rayTexture();
-  const rayGeo = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0); // pied du rayon à l'origine
-  const rays = Array.from({ length: 15 }, (_, i) => {
-    const k = i / 14 - 0.5; // -0,5 → 0,5
-    const mat = new THREE.MeshBasicMaterial({ map: rayTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0,
-      color: new THREE.Color().setHSL(0.11 + Math.random() * 0.03, 1, 0.72 + Math.random() * 0.18) });
-    const mesh = new THREE.Mesh(rayGeo, mat);
-    mesh.position.set(k * W * 0.75 + (Math.random() - 0.5) * 0.15, YT - 0.02, 0.03 + Math.random() * 0.04);
+  const openSpan = W - 2 * SIDE - 0.24;
+  const RAY_COUNT = 18;
+  const rays = Array.from({ length: RAY_COUNT }, (_, i) => {
+    const k = i / (RAY_COUNT - 1) - 0.5; // -0,5 → 0,5
+    const jitter = (Math.random() - 0.5) * (openSpan / RAY_COUNT) * 0.55;
+    const x = Math.max(-openSpan / 2, Math.min(openSpan / 2, k * openSpan + jitter));
+    const edgeFalloff = 1 - 0.42 * (k * 2) * (k * 2); // silhouette en cathédrale, plus haute au centre
+    const isBroad = i % 3 === 1;
+    const mat = new THREE.MeshBasicMaterial({
+      map: rayTex,
+      blending: THREE.AdditiveBlending,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      opacity: 0,
+      color: new THREE.Color().setHSL(0.115 + Math.random() * 0.015, 0.9, 0.8 + Math.random() * 0.14),
+    });
+    const mesh = new THREE.Mesh(unitUpGeo, mat);
+    mesh.position.set(x, YT - 0.03, 0.003 + (i % 5) * 0.0025);
     pack.add(mesh);
     return {
       mesh, mat,
-      angle: k * 2.3 + (Math.random() - 0.5) * 0.18,         // éventail d'environ ±65°
-      width: 0.07 + Math.random() * 0.22,
-      len: (1.7 + Math.random() * 1.6) * (1 - Math.abs(k) * 0.6), // plus longs au centre
-      speed: 1.5 + Math.random() * 2.5,
+      width: isBroad ? 0.18 + Math.random() * 0.14 : 0.06 + Math.random() * 0.08,
+      len: (2.05 + Math.random() * 0.95) * edgeFalloff,
+      speed: 1.4 + Math.random() * 1.8,
       phase: Math.random() * Math.PI * 2,
-      bright: 0.55 + Math.random() * 0.45,
+      bright: (isBroad ? 0.32 : 0.52) + Math.random() * 0.25,
     };
   });
   const innerLight = new THREE.PointLight(0xffd58a, 0, 4, 1.5);
@@ -397,6 +434,8 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
     const done = peelTarget;
     peelTarget = 1;
     lightTarget = 0.65;
+    tYaw = 0;
+    tPitch = 0;
     onCommit(done);
   }
 
@@ -448,8 +487,10 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
     if (!drag.active || drag.id !== e.pointerId) {
       const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
       el.style.cursor = inside && enabled && !committed ? "pointer" : "default";
-      tYaw = nx * 0.75;
-      tPitch = ny * 0.35;
+      if (!committed) {
+        tYaw = nx * 0.75;
+        tPitch = ny * 0.35;
+      }
       return;
     }
     const dx = e.clientX - drag.x0;
@@ -545,23 +586,43 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
     });
     sm.forEach((m) => (m.opacity = 1 - smooth(0.4, 1, fly)));
 
-    // Lumière
-    const pulse = 1 + 0.08 * Math.sin(t * 9);
-    (glow.material as THREE.SpriteMaterial).opacity = Math.min(1, light * 1.2);
-    glow.scale.set((1.2 + light * 2.2) * pulse, (0.5 + light * 1.1) * pulse, 1);
-    (beam.material as THREE.MeshBasicMaterial).opacity = smooth(0.3, 1, light) * 0.35;
+    // Lumière verticale (suit la partie déjà déchirée, puis jaillit droit vers le haut)
+    const pulse = reduce ? 1 : 1 + 0.045 * Math.sin(t * 7);
+    const openFrac = committed ? Math.max(peel, 0.25) : peel;
+    const maxOpenW = W - 2 * SIDE - 0.06;
+    const openW = Math.max(0.08, maxOpenW * openFrac);
+    const openCenterX = -maxOpenW / 2 + openW / 2;
+
+    // Halo doux au niveau de l'ouverture
+    (glow.material as THREE.SpriteMaterial).opacity = Math.min(0.85, light * 0.85) * smooth(0.02, 0.25, openFrac);
+    glow.position.x = openCenterX;
+    glow.scale.set((0.9 + openFrac * 1.4 + light * 0.9) * pulse, (0.45 + light * 0.75) * pulse, 1);
+
+    // Ligne lumineuse dans la fente de déchirure
+    (seam.material as THREE.MeshBasicMaterial).opacity = Math.min(1, light * 1.25) * smooth(0.01, 0.12, openFrac);
+    seam.position.x = openCenterX;
+    seam.scale.set(openW * 1.08, (0.16 + light * 0.26) * pulse, 1);
+
+    // Colonne de lumière principale, parfaitement verticale
+    (beam.material as THREE.MeshBasicMaterial).opacity = smooth(0.05, 1, light) * 0.72 * smooth(0.02, 0.2, openFrac);
+    beam.position.x = openCenterX;
+    beam.scale.set(openW * (0.96 + light * 0.14), (0.6 + light * 2.15) * pulse, 1);
+
+    // Faisceaux verticaux internes (rotation.z = 0, aucune inclinaison)
     for (const r of rays) {
-      const flick = reduce ? 1 : 0.75 + 0.25 * Math.sin(t * r.speed + r.phase);
-      // Les rayons naissent là où la bande est déjà décollée (de gauche à droite), puis tous à l'ouverture
+      const flick = reduce ? 1 : 0.82 + 0.18 * Math.sin(t * r.speed + r.phase);
       const lx = (r.mesh.position.x + W / 2) / W;
-      const born = committed ? 1 : smooth(lx - 0.1, lx + 0.1, peel);
+      const born = committed ? smooth(lx - 0.08, lx + 0.06, Math.max(peel, light)) : smooth(lx - 0.08, lx + 0.06, peel);
       const grow = smooth(0, 1, light) * born;
-      r.mat.opacity = Math.min(1, light * 1.4) * born * r.bright * flick;
-      r.mesh.scale.set(r.width * (0.6 + light * 0.8), Math.max(0.001, r.len * (0.25 + 0.75 * grow) * (0.9 + 0.1 * flick)), 1);
-      r.mesh.rotation.z = r.angle + (reduce ? 0 : 0.04 * Math.sin(t * r.speed * 0.5 + r.phase));
+      r.mat.opacity = Math.min(1, light * 1.25) * born * r.bright * flick;
+      r.mesh.scale.set(
+        r.width * (0.8 + light * 0.35),
+        Math.max(0.001, r.len * (0.28 + 0.72 * grow) * (0.94 + 0.06 * flick)),
+        1,
+      );
+      r.mesh.rotation.z = 0;
     }
-    beam.scale.set(1, 0.4 + light * 0.6, 1);
-    beam.position.y = YT + 0.8 * beam.scale.y;
+    innerLight.position.x = openCenterX;
     innerLight.intensity = light * 14;
 
     // Inclinaison + flottement
@@ -619,8 +680,8 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
           m.dispose();
         }
       });
-      [frontTex, backTex, glowTex, beamTex, rayTex, envTex].forEach((t) => t.dispose());
-      rayGeo.dispose();
+      [frontTex, backTex, glowTex, seamTex, columnTex, rayTex, envTex].forEach((t) => t.dispose());
+      unitUpGeo.dispose();
       rays.forEach((r) => r.mat.dispose());
       room.dispose?.();
       pmrem.dispose();
