@@ -64,21 +64,15 @@ const FRAGMENT_SHADER = `
   void main() {
     vec4 base = texture2D(uTex, vUv);
 
-    // 3-scale Sobel emboss : biseau 3D physique net sur les contours du sujet
-    vec2 g1 = sobelGrad(vUv, uTexelSize * 1.2);
-    vec2 g2 = sobelGrad(vUv, uTexelSize * 2.8);
-    vec2 g3 = sobelGrad(vUv, uTexelSize * 5.0);
-    float gx = g1.x * 0.45 + g2.x * 0.85 + g3.x * 0.95;
-    float gy = g1.y * 0.45 + g2.y * 0.85 + g3.y * 0.95;
+    // 2-scale Sobel emboss : biseau 3D fluide sur les vrais contours du sujet
+    vec2 g1 = sobelGrad(vUv, uTexelSize * 1.4);
+    vec2 g2 = sobelGrad(vUv, uTexelSize * 3.0);
+    float gx = g1.x * 0.5 + g2.x * 0.7;
+    float gy = g1.y * 0.5 + g2.y * 0.7;
     float edge = length(vec2(gx, gy));
     float reliefWeight = smoothstep(0.025, 0.25, edge);
 
-    // Texture métal brossé anisotrope + micro-gravure diagonale holo (sans aliasing)
-    float brush = sin(vUv.y * 190.0 + vUv.x * 16.0) * 0.6 + sin(vUv.y * 340.0 - vUv.x * 28.0) * 0.4;
-    float foilGrid = sin((vUv.x + vUv.y) * 210.0) * sin((vUv.x - vUv.y) * 210.0);
-    float microPerturb = brush * 0.16 + foilGrid * 0.12;
-
-    vec3 N = normalize(vec3(-gx * 5.2 + foilGrid * 0.10, -gy * 5.2 + microPerturb, 0.55));
+    vec3 N = normalize(vec3(-gx * 3.0, -gy * 3.0, 0.75));
 
     // Direction lumineuse pilotée par le tilt (+ léger drift au repos)
     vec2 tiltOffset = (uTilt - 0.5) * 2.0;
@@ -92,12 +86,11 @@ const FRAGMENT_SHADER = `
     float ndotl = dot(N, L);
     float ndoth = max(dot(N, H), 0.0);
 
-    // Ombre + lumière tactile embossée sur les contours 3D
-    float embossShade = mix(0.62, 1.30, clamp(ndotl * 0.5 + 0.5, 0.0, 1.0));
-    vec3 sculptedBase = mix(base.rgb, base.rgb * embossShade, clamp(reliefWeight * 0.88 + 0.14, 0.0, 1.0));
-    sculptedBase *= 1.0 + (brush * 0.07 + foilGrid * 0.05) * (0.35 + tiltMag * 0.85);
+    // Ombre + lumière fluide embossée sur les contours 3D
+    float embossShade = mix(0.84, 1.16, clamp(ndotl * 0.5 + 0.5, 0.0, 1.0));
+    vec3 sculptedBase = mix(base.rgb, base.rgb * embossShade, clamp(reliefWeight * 0.85 + 0.12, 0.0, 1.0));
 
-    // Onde lumineuse métallique / holographique qui traverse la photo au tilt
+    // Onde lumineuse métallique / holographique lisse qui traverse la photo au tilt
     float sweepCoord = vUv.x * 0.85 + vUv.y * 0.45 - tiltOffset.x * 1.15 - tiltOffset.y * 0.55 + sin(uTime * 0.9) * 0.05;
     float bandWide = exp(-pow((sweepCoord - 0.62) * 3.0, 2.0));
     float bandSharp = exp(-pow((sweepCoord - 0.62) * 8.5, 2.0));
@@ -110,18 +103,17 @@ const FRAGMENT_SHADER = `
     vec3 rarityFoil = mix(uPrimaryTint, uSecondaryTint, nacreMix);
     vec3 foilColor = mix(rarityFoil, rainbow, uPrismatic * 0.82);
 
-    // Texture tactile modulée dans le reflet (reste visible même sur les zones claires/blanches)
-    float texMod = clamp(0.5 + 0.5 * (brush * 0.55 + foilGrid * 0.65), 0.0, 1.0);
-    float foilStrength = clamp((sweepIntensity * (0.28 + texMod * 0.36) + reliefWeight * 0.14) * activity, 0.0, 0.78);
+    // Reflet satiné fluide (reste visible même sur les zones claires, sans aucune trame)
+    float foilStrength = clamp((sweepIntensity * 0.36 + reliefWeight * 0.08) * activity, 0.0, 0.52);
     vec3 metallicPhoto = mix(
       sculptedBase,
-      sculptedBase * (0.76 + 0.46 * foilColor) + foilColor * (0.24 + 0.16 * texMod),
+      sculptedBase * (0.78 + 0.44 * foilColor) + foilColor * 0.24,
       foilStrength
     );
 
     // Reflet spéculaire net sur les arêtes 3D embossées
-    float edgeSpec = pow(ndoth, 18.0);
-    vec3 glint = mix(uSecondaryTint, foilColor, 0.5) * (edgeSpec * (0.22 + reliefWeight * 0.72) * activity);
+    float edgeSpec = pow(ndoth, 20.0);
+    vec3 glint = mix(uSecondaryTint, foilColor, 0.5) * (edgeSpec * (0.20 + reliefWeight * 0.68) * activity);
 
     vec3 outColor = clamp(metallicPhoto + glint, 0.0, 1.0);
     gl_FragColor = vec4(outColor, 1.0);
