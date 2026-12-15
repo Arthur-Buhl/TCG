@@ -1,7 +1,23 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { Rarity } from "@/lib/types";
 import { useCardTilt } from "./CardTiltContext";
+
+type RarityTint = {
+  primary: [number, number, number];
+  secondary: [number, number, number];
+  prismatic: number;
+};
+
+const RARITY_TINTS: Record<Rarity, RarityTint> = {
+  commun: { primary: [0.98, 0.88, 0.58], secondary: [1.0, 0.96, 0.82], prismatic: 0 },
+  rare: { primary: [0.98, 0.88, 0.58], secondary: [1.0, 0.96, 0.82], prismatic: 0 },
+  epique: { primary: [0.85, 0.68, 1.0], secondary: [0.96, 0.91, 1.0], prismatic: 0 },
+  legendaire: { primary: [1.0, 0.9, 0.56], secondary: [1.0, 0.97, 0.84], prismatic: 0 },
+  prismatique: { primary: [0.52, 0.88, 1.0], secondary: [0.94, 0.68, 1.0], prismatic: 1 },
+  unique: { primary: [1.0, 0.95, 0.78], secondary: [1.0, 1.0, 1.0], prismatic: 0 },
+};
 
 const VERTEX_SHADER = `
   attribute vec2 aPos;
@@ -23,53 +39,85 @@ const FRAGMENT_SHADER = `
   uniform vec2 uTexelSize;
   uniform vec2 uTilt;
   uniform float uTime;
+  uniform vec3 uPrimaryTint;
+  uniform vec3 uSecondaryTint;
+  uniform float uPrismatic;
 
   float luma(vec3 c) {
     return dot(c, vec3(0.299, 0.587, 0.114));
   }
 
-  void main() {
-    vec4 base = texture2D(uTex, vUv);
-
-    // Noyau de Sobel 3x3 pour détecter automatiquement les contours et micro-reliefs
-    float tl = luma(texture2D(uTex, vUv + vec2(-uTexelSize.x, -uTexelSize.y)).rgb);
-    float tc = luma(texture2D(uTex, vUv + vec2( 0.0,          -uTexelSize.y)).rgb);
-    float tr = luma(texture2D(uTex, vUv + vec2( uTexelSize.x, -uTexelSize.y)).rgb);
-    float ml = luma(texture2D(uTex, vUv + vec2(-uTexelSize.x,  0.0)).rgb);
-    float mr = luma(texture2D(uTex, vUv + vec2( uTexelSize.x,  0.0)).rgb);
-    float bl = luma(texture2D(uTex, vUv + vec2(-uTexelSize.x,  uTexelSize.y)).rgb);
-    float bc = luma(texture2D(uTex, vUv + vec2( 0.0,           uTexelSize.y)).rgb);
-    float br = luma(texture2D(uTex, vUv + vec2( uTexelSize.x,  uTexelSize.y)).rgb);
-
+  vec2 sobelGrad(vec2 uv, vec2 stepSize) {
+    float tl = luma(texture2D(uTex, uv + vec2(-stepSize.x, -stepSize.y)).rgb);
+    float tc = luma(texture2D(uTex, uv + vec2( 0.0,         -stepSize.y)).rgb);
+    float tr = luma(texture2D(uTex, uv + vec2( stepSize.x, -stepSize.y)).rgb);
+    float ml = luma(texture2D(uTex, uv + vec2(-stepSize.x,  0.0)).rgb);
+    float mr = luma(texture2D(uTex, uv + vec2( stepSize.x,  0.0)).rgb);
+    float bl = luma(texture2D(uTex, uv + vec2(-stepSize.x,  stepSize.y)).rgb);
+    float bc = luma(texture2D(uTex, uv + vec2( 0.0,          stepSize.y)).rgb);
+    float br = luma(texture2D(uTex, uv + vec2( stepSize.x,  stepSize.y)).rgb);
     float gx = (tr + 2.0 * mr + br) - (tl + 2.0 * ml + bl);
     float gy = (bl + 2.0 * bc + br) - (tl + 2.0 * tc + tr);
+    return vec2(gx, gy);
+  }
+
+  void main() {
+    vec4 base = texture2D(uTex, vUv);
+    float baseLuma = luma(base.rgb);
+
+    // Multi-scale Sobel emboss : biseau 3D physique net de 2-3px sur les vrais contours
+    vec2 g1 = sobelGrad(vUv, uTexelSize * 1.5);
+    vec2 g2 = sobelGrad(vUv, uTexelSize * 3.5);
+    float gx = g1.x * 0.55 + g2.x * 1.15;
+    float gy = g1.y * 0.55 + g2.y * 1.15;
     float edge = length(vec2(gx, gy));
 
-    // Micro-grain brossé type Displate
-    float brushed = sin(vUv.y * 420.0 + vUv.x * 18.0) * 0.035;
-    vec3 N = normalize(vec3(-gx * 2.6, -gy * 2.6 + brushed, 1.0));
+    // Grain métal brossé anisotrope type Displate Limited Edition
+    float brushFine = sin(vUv.y * 460.0 + vUv.x * 24.0) * 0.14;
+    float brushMicro = sin(vUv.y * 920.0 - vUv.x * 40.0) * 0.06;
+    float brushGrain = brushFine + brushMicro;
 
-    // Direction lumineuse pilotée par le tilt (+ léger drift quand la carte est au repos)
+    vec3 N = normalize(vec3(-gx * 3.4, -gy * 3.4 + brushGrain, 0.72));
+
+    // Direction lumineuse pilotée par le tilt (+ léger drift au repos)
     vec2 tiltOffset = (uTilt - 0.5) * 2.0;
+    float tiltMag = clamp(length(tiltOffset), 0.0, 1.0);
     float drift = sin(uTime * 0.9) * 0.08;
-    vec3 L = normalize(vec3(tiltOffset.x * 1.35 + drift, -tiltOffset.y * 1.15 - 0.25, 1.0));
+    vec3 L = normalize(vec3(tiltOffset.x * 1.45 + drift, -tiltOffset.y * 1.25 - 0.22, 0.95));
     vec3 V = vec3(0.0, 0.0, 1.0);
     vec3 H = normalize(L + V);
 
+    float ndotl = dot(N, L);
     float ndoth = max(dot(N, H), 0.0);
-    float spec = pow(ndoth, 26.0);
-    float reliefWeight = smoothstep(0.04, 0.35, edge);
+    float reliefWeight = smoothstep(0.03, 0.32, edge);
 
-    // Balayage métallique doux sur la surface selon l'inclinaison
-    float sweepPos = vUv.x * 0.8 + vUv.y * 0.35 - (uTilt.x - 0.5) * 1.15;
-    float sheen = exp(-pow((sweepPos - 0.55) * 4.2, 2.0)) * 0.16;
+    // Ombre + lumière tactile sur chaque arête embossée
+    float embossShade = mix(0.84, 1.18, clamp(ndotl * 0.5 + 0.5, 0.0, 1.0));
+    vec3 sculptedBase = mix(base.rgb, base.rgb * embossShade, clamp(reliefWeight * 0.85 + 0.18, 0.0, 1.0));
+    // Modulation discrète du grain brossé métallique sur la plaque
+    sculptedBase *= 1.0 + brushGrain * (0.12 + tiltMag * 0.22);
 
-    // Accroche spéculaire chaude or-champagne sur les reliefs + reflet acier subtil
-    vec3 goldTint = vec3(1.0, 0.93, 0.72);
-    vec3 silverTint = vec3(0.92, 0.96, 1.0);
-    vec3 highlight = goldTint * (spec * (0.28 + reliefWeight * 0.95)) + silverTint * (sheen * (0.45 + reliefWeight * 0.65));
+    // Vernis sélectif 3D brillant (arêtes + zones claires du sujet)
+    float spec = pow(ndoth, 16.0);
+    float varnishMask = clamp(reliefWeight * 1.1 + smoothstep(0.45, 0.92, baseLuma) * 0.45, 0.0, 1.0);
 
-    vec3 outColor = clamp(base.rgb + highlight, 0.0, 1.0);
+    // Bande de lumière métallique diagonale qui s'intensifie quand on incline sur le côté
+    float sweepPos = vUv.x * 0.82 + vUv.y * 0.36 - tiltOffset.x * 0.75 + tiltOffset.y * 0.25;
+    float sheen = exp(-pow((sweepPos - 0.52) * 3.8, 2.0)) * (0.12 + tiltMag * 0.21);
+
+    vec3 primaryTint = uPrimaryTint;
+    vec3 secondaryTint = uSecondaryTint;
+    if (uPrismatic > 0.5) {
+      float nacre = 0.5 + 0.5 * sin(sweepPos * 6.2831 + uTilt.x * 2.5);
+      primaryTint = mix(uPrimaryTint, uSecondaryTint, nacre);
+      secondaryTint = mix(uSecondaryTint, uPrimaryTint, nacre);
+    }
+
+    vec3 highlight =
+      primaryTint * (spec * (0.22 + varnishMask * 0.68)) +
+      secondaryTint * (sheen * (0.34 + reliefWeight * 0.5));
+
+    vec3 outColor = clamp(sculptedBase + highlight, 0.0, 1.0);
     gl_FragColor = vec4(outColor, 1.0);
   }
 `;
@@ -87,12 +135,15 @@ function compileShader(gl: WebGLRenderingContext, type: number, src: string) {
 }
 
 /**
- * Photo avec micro-relief métallique type Displate en WebGL1 (filtre de Sobel).
- * Fallback automatique sur l'<img> classique si WebGL ou CORS indisponible.
+ * Photo avec micro-relief métallique type Displate Limited Edition en WebGL1.
+ * Charge l'image via fetch CORS (cache: "no-store") pour éviter le blocage
+ * du cache disque non-CORS quand la photo a déjà été affichée dans la grille.
  */
-export default function HoloReliefPhoto({ src, alt }: { src: string; alt: string }) {
+export default function HoloReliefPhoto({ src, alt, rarity }: { src: string; alt: string; rarity: Rarity }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const tiltRef = useCardTilt();
+  const tintRef = useRef<RarityTint>(RARITY_TINTS[rarity]);
+  tintRef.current = RARITY_TINTS[rarity];
   const [webglReady, setWebglReady] = useState(false);
 
   useEffect(() => {
@@ -101,6 +152,7 @@ export default function HoloReliefPhoto({ src, alt }: { src: string; alt: string
 
     let cancelled = false;
     let raf = 0;
+    let objectUrl: string | null = null;
     const gl = canvas.getContext("webgl", { alpha: false, antialias: false, powerPreference: "high-performance" });
     if (!gl) return;
 
@@ -125,13 +177,25 @@ export default function HoloReliefPhoto({ src, alt }: { src: string; alt: string
     const uTexelSize = gl.getUniformLocation(prog, "uTexelSize");
     const uTilt = gl.getUniformLocation(prog, "uTilt");
     const uTime = gl.getUniformLocation(prog, "uTime");
+    const uPrimaryTint = gl.getUniformLocation(prog, "uPrimaryTint");
+    const uSecondaryTint = gl.getUniformLocation(prog, "uSecondaryTint");
+    const uPrismatic = gl.getUniformLocation(prog, "uPrismatic");
 
     const tex = gl.createTexture();
     const img = new Image();
-    img.crossOrigin = "anonymous";
+
+    const revokeObjectUrl = () => {
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+        objectUrl = null;
+      }
+    };
 
     img.onload = () => {
-      if (cancelled) return;
+      if (cancelled) {
+        revokeObjectUrl();
+        return;
+      }
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -140,8 +204,10 @@ export default function HoloReliefPhoto({ src, alt }: { src: string; alt: string
       try {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
       } catch {
+        revokeObjectUrl();
         return; // CORS bloqué : on garde l'<img> de base
       }
+      revokeObjectUrl();
 
       setWebglReady(true);
       const start = performance.now();
@@ -174,6 +240,10 @@ export default function HoloReliefPhoto({ src, alt }: { src: string; alt: string
         gl.uniform2f(uTexelSize, 1 / Math.max(1, img.naturalWidth), 1 / Math.max(1, img.naturalHeight));
         gl.uniform2f(uTilt, tiltRef.current.x, tiltRef.current.y);
         gl.uniform1f(uTime, (now - start) * 0.001);
+        const tint = tintRef.current;
+        gl.uniform3f(uPrimaryTint, tint.primary[0], tint.primary[1], tint.primary[2]);
+        gl.uniform3f(uSecondaryTint, tint.secondary[0], tint.secondary[1], tint.secondary[2]);
+        gl.uniform1f(uPrismatic, tint.prismatic);
 
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         raf = requestAnimationFrame(render);
@@ -183,13 +253,29 @@ export default function HoloReliefPhoto({ src, alt }: { src: string; alt: string
     };
 
     img.onerror = () => {
+      revokeObjectUrl();
       if (!cancelled) setWebglReady(false);
     };
-    img.src = src;
+
+    (async () => {
+      try {
+        const res = await fetch(src, { mode: "cors", cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(blob);
+        img.src = objectUrl;
+      } catch {
+        if (cancelled) return;
+        img.crossOrigin = "anonymous";
+        img.src = src;
+      }
+    })();
 
     return () => {
       cancelled = true;
       cancelAnimationFrame(raf);
+      revokeObjectUrl();
       gl.deleteTexture(tex);
       gl.deleteBuffer(buf);
       gl.deleteProgram(prog);
