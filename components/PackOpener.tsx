@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { RARITY_RANK, type PackResult, type Rarity, type Slot } from "@/lib/types";
+import { COOLDOWN_MS, MAX_PACK_STACK, RARITY_RANK, type PackResult, type Rarity, type Slot } from "@/lib/types";
 import BoosterPack from "./booster/BoosterPack";
 import CardStack from "./booster/CardStack";
 import Recap from "./booster/Recap";
@@ -15,15 +15,27 @@ const bestRarity = (slots: Slot[]) => slots.reduce((b, s) => (RARITY_RANK[s.card
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export default function PackOpener({ initialNextAt, unlimited = false }: { initialNextAt: number; unlimited?: boolean }) {
+/** Calcule le nombre de boosters cumulés (0 → 10) et l'heure du prochain à partir de `last_free_crate_at`. */
+function computeStack(lastAt: number | null, unlimited: boolean, now: number) {
+  if (unlimited) return { packs: 1, nextAt: null as number | null };
+  if (lastAt === null) return { packs: 1, nextAt: null as number | null };
+  const packs = Math.min(MAX_PACK_STACK, Math.max(0, Math.floor((now - lastAt) / COOLDOWN_MS)));
+  const nextAt = packs < MAX_PACK_STACK ? lastAt + (packs + 1) * COOLDOWN_MS : null;
+  return { packs, nextAt };
+}
+
+export default function PackOpener({ initialLastAt, unlimited = false }: { initialLastAt: number | null; unlimited?: boolean }) {
   const [stage, setStage] = useState<Stage>("sealed");
   const [slots, setSlots] = useState<Slot[]>([]);
-  const [nextAt, setNextAt] = useState(initialNextAt);
-  const [ready, setReady] = useState(() => initialNextAt <= Date.now());
+  const [lastAt, setLastAt] = useState<number | null>(initialLastAt);
+  const [now, setNow] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
   const t = useT();
 
-  const onCooldownDone = useCallback(() => setReady(true), []);
+  const { packs, nextAt } = computeStack(lastAt, unlimited, now);
+  const ready = packs > 0;
+
+  const onTickReady = useCallback(() => setNow(Date.now()), []);
   const onStackDone = useCallback(() => setStage("recap"), []);
 
   /** Appelé quand le paquet est ouvert : RPC serveur (tirage atomique) + durée minimale de l'animation. */
@@ -32,16 +44,20 @@ export default function PackOpener({ initialNextAt, unlimited = false }: { initi
     const [{ data, error }] = await Promise.all([createClient().rpc("open_pack"), wait(700)]);
     if (error) {
       if (error.message === "COOLDOWN" && error.details) {
-        setNextAt(new Date(error.details).getTime());
-        setReady(false);
+        setLastAt(new Date(error.details).getTime() - COOLDOWN_MS);
+        setNow(Date.now());
       } else setError(error.message);
       return null;
     }
     const res = data as PackResult;
     setSlots(res.slots);
     if (!unlimited) {
-      setNextAt(new Date(res.next_at).getTime());
-      setReady(false);
+      if (res.last_at) {
+        setLastAt(new Date(res.last_at).getTime());
+      } else if (res.next_at) {
+        setLastAt(new Date(res.next_at).getTime() - COOLDOWN_MS);
+      }
+      setNow(Date.now());
     }
     return bestRarity(res.slots);
   }
@@ -51,14 +67,14 @@ export default function PackOpener({ initialNextAt, unlimited = false }: { initi
   /** Une fois le paquet vide descendu : la pile de cartes est pleinement interactive. */
   const afterTear = useCallback(() => setStage("stack"), []);
 
-  if (stage === "recap") return <Recap slots={slots} onAgain={() => setStage("sealed")} />;
+  if (stage === "recap") return <Recap slots={slots} onAgain={() => { setNow(Date.now()); setStage("sealed"); }} />;
 
   return (
     <div className="relative w-full">
       {stage !== "stack" && (
         <div className={stage === "emerging" ? "pointer-events-none absolute inset-x-0 top-0 z-10" : ""}>
           <div className="booster-top flex w-full touch-manipulation flex-col items-center gap-4 sm:gap-6">
-            {/* Place du « Carte 1 / 5 » de la pile : le haut du paquet passe par-dessus, le texte est donc en dessous */}
+            {/* Place du « 1 / 5 » de la pile : le haut du paquet passe par-dessus, le texte est donc en dessous */}
             <p aria-hidden className="h-5" />
             {/* Même zone que la pile de cartes : le paquet et la 1re carte occupent la même place */}
             <div className="relative aspect-[3/4] booster-w">
@@ -68,12 +84,17 @@ export default function PackOpener({ initialNextAt, unlimited = false }: { initi
               <BoosterPack disabled={!ready} onTear={open} onEmerge={startEmerge} onTorn={afterTear} />
             </div>
             {stage === "sealed" && (
-              <div className="pack-below relative flex min-h-[3rem] flex-col items-center justify-start text-center">
+              <div className="pack-below relative flex min-h-[3.25rem] flex-col items-center justify-start gap-1 text-center">
                 {ready ? (
-                  <p className="font-serif text-lg font-semibold tracking-wide text-zinc-200">{t.open.ready}</p>
-                ) : (
-                  <Countdown target={nextAt} onDone={onCooldownDone} />
-                )}
+                  <>
+                    <p className="font-serif text-lg font-semibold tracking-wide text-zinc-200">{t.open.available(packs)}</p>
+                    {nextAt !== null && (
+                      <Countdown target={nextAt} onDone={onTickReady} className="font-serif text-xs tracking-wider tabular-nums text-zinc-500" />
+                    )}
+                  </>
+                ) : nextAt !== null ? (
+                  <Countdown target={nextAt} onDone={onTickReady} />
+                ) : null}
                 {error && <p role="alert" className="mt-1 text-sm text-red-400">{error}</p>}
               </div>
             )}
