@@ -10,7 +10,7 @@ export default async function CollectionPage() {
   const [{ supabase }, t] = await Promise.all([requireProfile(), getT()]);
 
   const [{ data: cards }, { data: owned }, { data: feed }] = await Promise.all([
-    supabase.from("cards").select("*, discoverer:profiles!cards_first_discovered_by_fkey(username)").order("card_number"),
+    supabase.from("cards").select("id, card_number, name, rarity, image_url, first_discovered_by, discoverer:profiles!cards_first_discovered_by_fkey(username)").order("card_number"),
     supabase.from("user_cards").select("card_id, quantity, holo_quantity"),
     supabase.from("pulls_log").select("id, created_at, is_holo, profiles(username), cards(card_number, name)")
       .order("created_at", { ascending: false }).limit(10),
@@ -18,7 +18,7 @@ export default async function CollectionPage() {
 
   const qty = new Map((owned ?? []).map((o) => [o.card_id as string, o.quantity as number]));
   const holo = new Map((owned ?? []).map((o) => [o.card_id as string, (o.holo_quantity ?? 0) as number]));
-  const all = (cards ?? []) as CardRow[];
+  const all = (cards ?? []) as unknown as CardRow[];
   const total = all.length;
   const count = all.filter((c) => qty.has(c.id)).length;
   const entries: CollectionEntry[] = all.map((c) => ({

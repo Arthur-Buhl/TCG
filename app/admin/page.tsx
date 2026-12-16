@@ -10,7 +10,7 @@ export default async function AdminPage() {
   if (!profile.is_admin) notFound();
 
   const [{ data }, { data: mine }] = await Promise.all([
-    supabase.from("cards").select("*").order("card_number"),
+    supabase.from("cards").select("id, card_number, name, rarity, image_url, source_image_id").order("card_number"),
     supabase.from("user_cards").select("card_id, quantity"),
   ]);
   // Poids de drop (null si drop_rates.sql n'a pas encore été exécuté)

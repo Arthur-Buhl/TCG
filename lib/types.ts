@@ -14,13 +14,13 @@ export type Card = {
   id: string;
   card_number: number;
   name: string;
-  flavor_text: string;
+  flavor_text?: string;
   rarity: Rarity;
-  is_holo: boolean;
-  frame_style: string;
+  is_holo?: boolean;
+  frame_style?: string;
   image_url: string | null;
   source_image_id?: string | null;
-  first_discovered_by: string | null;
+  first_discovered_by?: string | null;
 };
 
 /** Image de la bibliothèque admin (bucket privé) ; `url` est une URL signée à durée limitée. */
