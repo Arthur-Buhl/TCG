@@ -10,7 +10,7 @@ import { sfxCharge, sfxReveal, sfxSwish } from "@/lib/sfx";
 import InteractiveCard from "../InteractiveCard";
 import CardBack from "./CardBack";
 import RevealBackdrop from "./RevealBackdrop";
-import ImmersiveVideoModal from "../card/ImmersiveVideoModal";
+import ImmersiveVideoModal, { measurePhotoOrigin, type DiveOrigin } from "../card/ImmersiveVideoModal";
 
 /** Révélation spéciale : uniquement pour la dernière carte, et seulement si elle est légendaire, prismatique ou unique. */
 const isSpecial = (r: Rarity) => RARITY_RANK[r] >= RARITY_RANK.legendaire;
@@ -59,6 +59,7 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
   const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [holdingDeck, setHoldingDeck] = useState(false);
   const [immersiveOpen, setImmersiveOpen] = useState(false);
+  const [diveOrigin, setDiveOrigin] = useState<DiveOrigin | null>(null);
 
   const clearHoldTimer = useCallback(() => {
     if (holdTimerRef.current !== null) {
@@ -197,6 +198,7 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
         } catch { /* capture déjà relâchée */ }
         mx.set(0.5);
         my.set(0.5);
+        setDiveOrigin(measurePhotoOrigin(deckStageRef.current));
         setImmersiveOpen(true);
       }, 350);
     }
@@ -302,7 +304,7 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
       </button>
 
       {currentVideo && (
-        <ImmersiveVideoModal src={currentVideo} open={immersiveOpen} onClose={() => setImmersiveOpen(false)} />
+        <ImmersiveVideoModal src={currentVideo} open={immersiveOpen} origin={diveOrigin} onClose={() => setImmersiveOpen(false)} />
       )}
     </div>
   );

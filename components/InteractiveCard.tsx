@@ -6,7 +6,7 @@ import type { Card as CardT } from "@/lib/types";
 import { getCardVideo } from "@/lib/cardVideos";
 import Card from "./Card";
 import { CardTiltContext, type TiltState } from "./card/CardTiltContext";
-import ImmersiveVideoModal from "./card/ImmersiveVideoModal";
+import ImmersiveVideoModal, { measurePhotoOrigin, type DiveOrigin } from "./card/ImmersiveVideoModal";
 
 type Props = {
   card: Pick<CardT, "name" | "image_url" | "rarity">;
@@ -47,6 +47,7 @@ export default function InteractiveCard({
   const videoUrl = getCardVideo(card.name);
   const [dragging, setDragging] = useState(false);
   const [immersiveOpen, setImmersiveOpen] = useState(false);
+  const [diveOrigin, setDiveOrigin] = useState<DiveOrigin | null>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const tiltRef = useRef<TiltState>({ x: 0.5, y: 0.5 });
   const holdRef = useRef<{ id: number; startX: number; startY: number; baseX: number; baseY: number; w: number; h: number } | null>(null);
@@ -131,6 +132,7 @@ export default function InteractiveCard({
         setDragging(false);
         mx.set(0.5);
         my.set(0.5);
+        setDiveOrigin(measurePhotoOrigin(hostRef.current));
         setImmersiveOpen(true);
       }, DIVE_HOLD_MS);
     }
@@ -194,8 +196,12 @@ export default function InteractiveCard({
         onPointerLeave={selfControlled ? () => { if (!holdRef.current) resetTilt(); } : undefined}
         onContextMenu={(e) => { if (active) e.preventDefault(); }}
         onDragStart={(e) => e.preventDefault()}
-        className={`relative transition-[transform,opacity] duration-300 ease-out ${
-          diving ? "scale-[1.28] opacity-0" : anticipation ? "scale-[1.04]" : "scale-100 opacity-100"
+        className={`relative transition-[transform,opacity,filter] ${
+          diving
+            ? "scale-[2.8] opacity-0 duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]"
+            : anticipation
+              ? "scale-[1.05] drop-shadow-[0_0_24px_rgba(243,213,134,0.45)] duration-300 ease-out"
+              : "scale-100 opacity-100 duration-300 ease-out"
         } ${selfControlled ? "select-none touch-none" : ""} ${className}`}
       >
         <Card
@@ -209,7 +215,7 @@ export default function InteractiveCard({
         />
       </div>
       {selfControlled && videoUrl && (
-        <ImmersiveVideoModal src={videoUrl} open={immersiveOpen} onClose={() => setImmersiveOpen(false)} />
+        <ImmersiveVideoModal src={videoUrl} open={immersiveOpen} origin={diveOrigin} onClose={() => setImmersiveOpen(false)} />
       )}
     </CardTiltContext.Provider>
   );
