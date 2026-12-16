@@ -26,8 +26,9 @@ export default function AdminCards({ cards, nextNumber, images, owned = {}, weig
   const [selectedId, setSelectedId] = useState("");
   const selected = cards.find((c) => c.id === selectedId);
   const [sort, setSort] = useState<SortKey>("number");
+  const [reversed, setReversed] = useState(false);
   const [rarity, setRarity] = useState<Rarity | "">("");
-  const shown = sortCards(cards.filter((c) => !rarity || c.rarity === rarity), sort, (c) => c, (c) => Math.max(0, (owned[c.id] ?? 0) - 1));
+  const shown = sortCards(cards.filter((c) => !rarity || c.rarity === rarity), sort, (c) => c, (c) => Math.max(0, (owned[c.id] ?? 0) - 1), reversed);
   const dupes = (c: CardT) => Math.max(0, (owned[c.id] ?? 0) - 1);
 
   return (
@@ -55,7 +56,16 @@ export default function AdminCards({ cards, nextNumber, images, owned = {}, weig
           <p className="text-sm text-zinc-400">{a.noCards}</p>
         ) : (
           <>
-          <SortSelect value={sort} onChange={setSort} rarity={rarity} onRarity={setRarity} count={shown.length} className="mb-4" />
+          <SortSelect
+            value={sort}
+            onChange={(k) => { setSort(k); setReversed(false); }}
+            reversed={reversed}
+            onToggleDir={() => setReversed((r) => !r)}
+            rarity={rarity}
+            onRarity={setRarity}
+            count={shown.length}
+            className="mb-4"
+          />
           <div className="grid grid-cols-2 items-start gap-6 sm:grid-cols-3 lg:grid-cols-4">
             {shown.map((c) => (
               <button key={c.id} type="button" onClick={() => setSelectedId(c.id)} aria-label={a.edit(c.name)}

@@ -20,6 +20,7 @@ export default function CollectionGrid({ entries }: { entries: CollectionEntry[]
   const t = useT();
   const [openId, setOpenId] = useState<string | null>(null);
   const [sort, setSort] = useState<SortKey>("number");
+  const [reversed, setReversed] = useState(false);
   const [rarity, setRarity] = useState<Rarity | "">("");
   const hasSecret = entries.some((e) => e.card.rarity === "unique");
   const activeRarity = rarity === "unique" && !hasSecret ? "" : rarity;
@@ -28,6 +29,7 @@ export default function CollectionGrid({ entries }: { entries: CollectionEntry[]
     sort,
     (e) => e.card,
     (e) => e.quantity - 1,
+    reversed,
   );
   const selected = entries.find((e) => e.card.id === openId && e.quantity > 0);
   const close = useCallback(() => setOpenId(null), []);
@@ -36,7 +38,9 @@ export default function CollectionGrid({ entries }: { entries: CollectionEntry[]
     <>
       <SortSelect
         value={sort}
-        onChange={setSort}
+        onChange={(k) => { setSort(k); setReversed(false); }}
+        reversed={reversed}
+        onToggleDir={() => setReversed((r) => !r)}
         rarity={activeRarity}
         onRarity={setRarity}
         rarities={hasSecret ? RARITIES : PUBLIC_RARITIES}

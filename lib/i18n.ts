@@ -44,7 +44,9 @@ const fr = {
     isNew: "NOUVEAU", yourPull: "Récapitulatif", again: "Nouveau booster", inspectHint: "Touche une carte pour l'inspecter.",
   },
   collection: {
-    complete: "Collection complète ★", sortBy: "Trier par", sortNumber: "Numéro", sortRarity: "Rareté", sortDupes: "Doublons", show: "Afficher", showAll: "Toutes", showOnly: (r: string) => `Que ${r}`,
+    complete: "Collection complète ★", sortBy: "Trier par", sortNumber: "Numéro", sortRarity: "Rareté", sortDupes: "Doublons",
+    sortRareFirst: "Plus rares d'abord", sortCommonFirst: "Moins rares d'abord", sortAsc: "Ordre croissant", sortDesc: "Ordre décroissant",
+    show: "Afficher", showAll: "Toutes", showOnly: (r: string) => `Que ${r}`,
     shown: (n: number) => `${n} carte${n > 1 ? "s" : ""}`,
     feedTitle: "Derniers exploits", feedEmpty: "Personne n'a encore réussi l'exploit.",
     pulled: "a tiré", aLegendary: "une Légendaire",
@@ -202,7 +204,9 @@ const en: Dict = {
     isNew: "NEW", yourPull: "Summary", again: "New booster", inspectHint: "Tap a card to inspect it.",
   },
   collection: {
-    complete: "Collection complete ★", sortBy: "Sort by", sortNumber: "Number", sortRarity: "Rarity", sortDupes: "Duplicates", show: "Show", showAll: "All", showOnly: (r) => `Only ${r}`,
+    complete: "Collection complete ★", sortBy: "Sort by", sortNumber: "Number", sortRarity: "Rarity", sortDupes: "Duplicates",
+    sortRareFirst: "Rarest first", sortCommonFirst: "Least rare first", sortAsc: "Ascending order", sortDesc: "Descending order",
+    show: "Show", showAll: "All", showOnly: (r) => `Only ${r}`,
     shown: (n) => `${n} card${n > 1 ? "s" : ""}`,
     feedTitle: "Latest feats", feedEmpty: "Nobody has pulled it off yet.",
     pulled: "pulled", aLegendary: "a Legendary",

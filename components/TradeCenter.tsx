@@ -107,6 +107,7 @@ export default function TradeCenter({ data }: { data: TradeOverview }) {
 
   // État Marché public
   const [sort, setSort] = useState<SortKey>("number");
+  const [reversed, setReversed] = useState(false);
   const [rarity, setRarity] = useState<Rarity | "">("");
   const [publishCardId, setPublishCardId] = useState<string | null>(null);
   const [armList, setArmList] = useState(false);
@@ -121,8 +122,8 @@ export default function TradeCenter({ data }: { data: TradeOverview }) {
   const [counterCardId, setCounterCardId] = useState<string | null>(null);
 
   const byRarity = (c: CardT) => !rarity || c.rarity === rarity;
-  const market = sortCards((data.market ?? []).filter((l) => byRarity(l.card)), sort, (l) => l.card);
-  const mineFiltered = sortCards(data.mine.filter((e) => byRarity(e.card)), sort, (e) => e.card, (e) => e.spare);
+  const market = sortCards((data.market ?? []).filter((l) => byRarity(l.card)), sort, (l) => l.card, undefined, reversed);
+  const mineFiltered = sortCards(data.mine.filter((e) => byRarity(e.card)), sort, (e) => e.card, (e) => e.spare, reversed);
   const myListings = data.my_listings ?? [];
   const players = useMemo(() => data.players ?? [], [data.players]);
   const hasSecret =
@@ -272,7 +273,9 @@ export default function TradeCenter({ data }: { data: TradeOverview }) {
           {/* Tri & filtre rareté */}
           <SortSelect
             value={sort}
-            onChange={setSort}
+            onChange={(k) => { setSort(k); setReversed(false); }}
+            reversed={reversed}
+            onToggleDir={() => setReversed((r) => !r)}
             rarity={rarity}
             onRarity={(r) => { setRarity(r); setListingId(null); setOfferGive(null); setPublishCardId(null); setArmList(false); }}
             rarities={hasSecret ? RARITIES : PUBLIC_RARITIES}
