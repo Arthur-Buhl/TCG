@@ -10,7 +10,7 @@ type Props = {
   /** Contenu personnalisé dans la fenêtre photo (ex. éditeur de recadrage interactif). */
   photoSlot?: ReactNode;
   rarity: Rarity;
-  /** Variante shiny : bordure dorée extérieure + micro-relief Displate en mode interactif. */
+  /** Variante shiny : foil micro-facettes + étincelles + micro-relief Displate en mode interactif (activée par défaut sur Secret). */
   isHolo?: boolean;
   /** Mode interactif (inspection / booster) : tilt 3D, faux relief, particules et shader WebGL. */
   interactive?: boolean;
@@ -52,14 +52,22 @@ const HAS_DOMED_ORNAMENTS: Partial<Record<Rarity, boolean>> = {
  * seul le calque photo est rogné.
  */
 export default function Card({ title, imageUrl, photoSlot, rarity, isHolo = false, interactive = false, staticVfx = false, className = "" }: Props) {
-  const frameSrc = interactive && INTERACTIVE_BASE_FRAME[rarity] ? INTERACTIVE_BASE_FRAME[rarity]! : `/frames/${rarity}.webp`;
+  const effectiveHolo = isHolo || rarity === "unique";
+  const frameSrc =
+    rarity === "prismatique" && effectiveHolo
+      ? interactive
+        ? "/frames/prismatique-holo-base.webp"
+        : "/frames/prismatique-holo.webp"
+      : interactive && INTERACTIVE_BASE_FRAME[rarity]
+        ? INTERACTIVE_BASE_FRAME[rarity]!
+        : `/frames/${rarity}.webp`;
   const ornamentSrc = `/frames/${rarity}-ornaments.webp`;
 
   return (
     <div
       className={`card-wrapper relative aspect-[3/4] w-full [container-type:inline-size] ${className}`}
       data-rarity={rarity}
-      data-holo={isHolo}
+      data-holo={effectiveHolo}
       data-interactive={interactive}
     >
       <div className="card-3d-body absolute inset-0">
@@ -74,8 +82,8 @@ export default function Card({ title, imageUrl, photoSlot, rarity, isHolo = fals
         >
           {photoSlot ??
             (imageUrl ? (
-              interactive && isHolo ? (
-                <HoloReliefPhoto src={imageUrl} alt={title} />
+              interactive && effectiveHolo ? (
+                <HoloReliefPhoto src={imageUrl} alt={title} rarity={rarity} />
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element -- images déjà compressées en WebP côté admin
                 <img
@@ -101,6 +109,16 @@ export default function Card({ title, imageUrl, photoSlot, rarity, isHolo = fals
           className="card-frame-layer pointer-events-none absolute inset-0 h-full w-full select-none"
           draggable={false}
         />
+        {!interactive && effectiveHolo && (rarity === "epique" || rarity === "legendaire") && (
+          <div
+            className="card-holo-ornaments pointer-events-none absolute inset-0"
+            style={{
+              maskImage: `url(${ornamentSrc})`,
+              WebkitMaskImage: `url(${ornamentSrc})`,
+            }}
+            aria-hidden="true"
+          />
+        )}
         {interactive && (
           <>
             <div
@@ -114,6 +132,17 @@ export default function Card({ title, imageUrl, photoSlot, rarity, isHolo = fals
                   <DomedOrnamentCanvas
                     src={ornamentSrc}
                     rarity={rarity}
+                    colorOverride={
+                      effectiveHolo
+                        ? rarity === "epique"
+                          ? "gold"
+                          : rarity === "prismatique"
+                            ? "prism-gold"
+                            : rarity === "legendaire"
+                              ? "diamond"
+                              : undefined
+                        : undefined
+                    }
                     className="card-ornaments-layer pointer-events-none absolute inset-0 h-full w-full select-none"
                   />
                   {/* eslint-disable-next-line @next/next/no-img-element -- crête bombée centrée sur les motifs */}

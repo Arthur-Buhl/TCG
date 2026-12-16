@@ -25,6 +25,7 @@ const FRAGMENT_SHADER = `
   uniform vec3 uTint;
   uniform float uDomeStrength;
   uniform float uIridescent;
+  uniform float uColorMode;
 
   float luma(vec3 c) {
     return dot(c, vec3(0.299, 0.587, 0.114));
@@ -86,7 +87,85 @@ const FRAGMENT_SHADER = `
     }
 
     float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.2);
-    vec3 lit = base.rgb * curvedShade + specColor * (spec * 0.95 + fresnel * 0.14);
+    vec3 baseColor = base.rgb;
+    float wave = 0.0;
+    vec3 flashTint = vec3(0.0);
+    float broadSpec = pow(max(dot(N, H), 0.0), 12.0);
+    float specBoost = 0.95;
+    float broadBoost = 0.0;
+    float fresnelBoost = 0.14;
+    float flashAmount = 0.0;
+
+    if (uColorMode > 0.5) {
+      float lum = clamp(luma(base.rgb), 0.0, 1.0);
+      float diag = vUv.x * 1.15 + vUv.y * 0.85;
+      float sweepCoord = diag - tiltOffset.x * 0.95 - tiltOffset.y * 0.65 + sin(uTime * 1.1) * 0.04;
+      float glint1 = exp(-pow((fract(sweepCoord * 1.35) - 0.5) * 4.2, 2.0));
+      float glint2 = exp(-pow((fract(sweepCoord * 1.35 + 0.5) - 0.5) * 5.0, 2.0)) * 0.55;
+      wave = clamp(glint1 + glint2, 0.0, 1.0);
+
+      if (uColorMode < 1.5) {
+        // Or métallique (Épique holo)
+        float t = clamp((lum - 0.14) / 0.58, 0.0, 1.0);
+        float metalT = clamp(t * 0.55 + wave * 0.45, 0.0, 1.0);
+        vec3 bronze = vec3(0.58, 0.30, 0.04);
+        vec3 amberGold = vec3(0.92, 0.62, 0.12);
+        vec3 brightGold = vec3(1.0, 0.85, 0.32);
+        vec3 champagne = vec3(1.0, 0.97, 0.78);
+        baseColor = mix(bronze, amberGold, smoothstep(0.0, 0.42, metalT));
+        baseColor = mix(baseColor, brightGold, smoothstep(0.38, 0.78, metalT));
+        baseColor = mix(baseColor, champagne, smoothstep(0.74, 1.0, metalT));
+        flashTint = champagne;
+        specBoost = 1.15;
+        broadBoost = 0.48;
+        fresnelBoost = 0.28;
+        flashAmount = 0.42;
+      } else if (uColorMode < 2.5) {
+        // Bleu Diamant LoL (Légendaire holo)
+        float t = clamp((lum - 0.18) / 0.66, 0.0, 1.0);
+        float dSweep = diag - tiltOffset.x * 0.45 - tiltOffset.y * 0.35 + sin(uTime * 0.9) * 0.03;
+        float dg1 = exp(-pow((fract(dSweep * 1.35) - 0.5) * 4.2, 2.0));
+        float dg2 = exp(-pow((fract(dSweep * 1.35 + 0.5) - 0.5) * 5.0, 2.0)) * 0.55;
+        wave = clamp(dg1 + dg2, 0.0, 1.0);
+
+        float metalT = clamp(t * 0.70 + wave * 0.30, 0.0, 1.0);
+        vec3 deepDiamond = vec3(0.24, 0.48, 0.86);
+        vec3 coreDiamond = vec3(0.38, 0.72, 1.0);
+        vec3 icyDiamond = vec3(0.64, 0.90, 1.0);
+        vec3 diamondWhite = vec3(0.93, 0.99, 1.0);
+        baseColor = mix(deepDiamond, coreDiamond, smoothstep(0.0, 0.42, metalT));
+        baseColor = mix(baseColor, icyDiamond, smoothstep(0.38, 0.78, metalT));
+        baseColor = mix(baseColor, diamondWhite, smoothstep(0.74, 1.0, metalT));
+        flashTint = diamondWhite;
+        specBoost = 1.05;
+        broadBoost = 0.32;
+        fresnelBoost = 0.22;
+        flashAmount = 0.26;
+      } else {
+        // Or sculpté calibré pour les ornements argentés clairs de Prismatique holo
+        float t = clamp((lum - 0.45) / 0.52, 0.0, 1.0);
+        float pSweep = diag - tiltOffset.x * 0.55 - tiltOffset.y * 0.40 + sin(uTime * 0.9) * 0.03;
+        float pg1 = exp(-pow((fract(pSweep * 1.35) - 0.5) * 4.2, 2.0));
+        float pg2 = exp(-pow((fract(pSweep * 1.35 + 0.5) - 0.5) * 5.0, 2.0)) * 0.55;
+        wave = clamp(pg1 + pg2, 0.0, 1.0);
+
+        float metalT = clamp(t * 0.72 + wave * 0.28, 0.0, 1.0);
+        vec3 bronze = vec3(0.36, 0.18, 0.02);
+        vec3 amberGold = vec3(0.76, 0.48, 0.06);
+        vec3 brightGold = vec3(0.94, 0.69, 0.16);
+        vec3 warmGoldHi = vec3(1.0, 0.86, 0.42);
+        baseColor = mix(bronze, amberGold, smoothstep(0.0, 0.40, metalT));
+        baseColor = mix(baseColor, brightGold, smoothstep(0.38, 0.76, metalT));
+        baseColor = mix(baseColor, warmGoldHi, smoothstep(0.74, 1.0, metalT));
+        flashTint = warmGoldHi;
+        specBoost = 0.65;
+        broadBoost = 0.18;
+        fresnelBoost = 0.12;
+        flashAmount = 0.14;
+      }
+    }
+
+    vec3 lit = baseColor * curvedShade + specColor * (spec * specBoost + broadSpec * broadBoost + fresnel * fresnelBoost) + flashTint * (wave * flashAmount);
     gl_FragColor = vec4(clamp(lit, 0.0, 1.0), base.a);
   }
 `;
@@ -109,19 +188,57 @@ function compileShader(gl: WebGLRenderingContext, type: number, src: string) {
   return s;
 }
 
+const DIAMOND_SHADER_CONFIG = { tint: [0.78, 0.95, 1.0] as [number, number, number], strength: 5.0, iridescent: 0 };
+const PRISM_GOLD_SHADER_CONFIG = { tint: [1.0, 0.88, 0.48] as [number, number, number], strength: 5.0, iridescent: 0 };
+
 /**
  * Rendu WebGL1 des motifs en relief bombé : calcule un dôme lissé à partir de l'alpha
  * et éclaire les courbes métalliques en temps réel selon le tilt 3D.
  */
-export default function DomedOrnamentCanvas({ src, rarity, className = "" }: { src: string; rarity: Rarity; className?: string }) {
+export default function DomedOrnamentCanvas({
+  src,
+  rarity,
+  colorOverride,
+  className = "",
+}: {
+  src: string;
+  rarity: Rarity;
+  colorOverride?: "gold" | "diamond" | "prism-gold";
+  className?: string;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const tiltRef = useCardTilt();
   const [webglReady, setWebglReady] = useState(false);
 
-  const cfg = RARITY_SHADER_CONFIG[rarity] ?? { tint: [1, 1, 1], strength: 4.2, iridescent: 0 };
-  const [tr, tg, tb] = cfg.tint;
-  const domeStrength = cfg.strength;
-  const iridescent = cfg.iridescent;
+  const cfg =
+    (colorOverride === "gold"
+      ? RARITY_SHADER_CONFIG.legendaire
+      : colorOverride === "diamond"
+        ? DIAMOND_SHADER_CONFIG
+        : colorOverride === "prism-gold"
+          ? PRISM_GOLD_SHADER_CONFIG
+          : RARITY_SHADER_CONFIG[rarity]) ?? {
+      tint: [1, 1, 1],
+      strength: 4.2,
+      iridescent: 0,
+    };
+  const colorMode = colorOverride === "gold" ? 1 : colorOverride === "diamond" ? 2 : colorOverride === "prism-gold" ? 3 : 0;
+  const configRef = useRef({
+    tr: cfg.tint[0],
+    tg: cfg.tint[1],
+    tb: cfg.tint[2],
+    domeStrength: cfg.strength,
+    iridescent: cfg.iridescent,
+    colorMode,
+  });
+  configRef.current = {
+    tr: cfg.tint[0],
+    tg: cfg.tint[1],
+    tb: cfg.tint[2],
+    domeStrength: cfg.strength,
+    iridescent: cfg.iridescent,
+    colorMode,
+  };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -155,6 +272,7 @@ export default function DomedOrnamentCanvas({ src, rarity, className = "" }: { s
     const uTint = gl.getUniformLocation(prog, "uTint");
     const uDomeStrength = gl.getUniformLocation(prog, "uDomeStrength");
     const uIridescent = gl.getUniformLocation(prog, "uIridescent");
+    const uColorMode = gl.getUniformLocation(prog, "uColorMode");
 
     const tex = gl.createTexture();
     const img = new Image();
@@ -200,9 +318,11 @@ export default function DomedOrnamentCanvas({ src, rarity, className = "" }: { s
           gl.uniform2f(uTexelSize, 1 / Math.max(1, img.naturalWidth), 1 / Math.max(1, img.naturalHeight));
           gl.uniform2f(uTilt, tiltRef.current.x, tiltRef.current.y);
           gl.uniform1f(uTime, (now - start) * 0.001);
-          gl.uniform3f(uTint, tr, tg, tb);
-          gl.uniform1f(uDomeStrength, domeStrength);
-          gl.uniform1f(uIridescent, iridescent);
+          const c = configRef.current;
+          gl.uniform3f(uTint, c.tr, c.tg, c.tb);
+          gl.uniform1f(uDomeStrength, c.domeStrength);
+          gl.uniform1f(uIridescent, c.iridescent);
+          gl.uniform1f(uColorMode, c.colorMode);
 
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         }
@@ -227,7 +347,16 @@ export default function DomedOrnamentCanvas({ src, rarity, className = "" }: { s
       gl.deleteShader(fs);
       gl.getExtension("WEBGL_lose_context")?.loseContext();
     };
-  }, [src, tiltRef, tr, tg, tb, domeStrength, iridescent]);
+  }, [src, tiltRef]);
+
+  const fallbackFilter =
+    colorOverride === "gold"
+      ? "sepia(1) saturate(3.5) hue-rotate(-2deg) brightness(1.04) contrast(1.08)"
+      : colorOverride === "prism-gold"
+        ? "sepia(1) saturate(4.0) hue-rotate(-5deg) brightness(0.92) contrast(1.12)"
+        : colorOverride === "diamond"
+          ? "hue-rotate(168deg) saturate(1.75) brightness(1.22) contrast(1.06)"
+          : undefined;
 
   return (
     <div className={className} aria-hidden="true">
@@ -236,6 +365,7 @@ export default function DomedOrnamentCanvas({ src, rarity, className = "" }: { s
         src={src}
         alt=""
         draggable={false}
+        style={fallbackFilter ? { filter: fallbackFilter } : undefined}
         className={`h-full w-full select-none transition-opacity duration-200 ${webglReady ? "opacity-0" : "opacity-100"}`}
       />
       <canvas
