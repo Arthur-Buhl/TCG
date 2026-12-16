@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useMotionValue, useMotionValueEvent, useReducedMotion, useSpring, type MotionValue } from "motion/react";
 import type { Card as CardT } from "@/lib/types";
 import { getCardVideo } from "@/lib/cardVideos";
 import Card from "./Card";
 import { CardTiltContext, type TiltState } from "./card/CardTiltContext";
-import ImmersiveVideoModal, { measurePhotoOrigin, type DiveOrigin } from "./card/ImmersiveVideoModal";
+import SecretVideoPortal, { type PortalPhase } from "./card/SecretVideoPortal";
 
 type Props = {
   card: Pick<CardT, "name" | "image_url" | "rarity">;
@@ -16,48 +17,72 @@ type Props = {
   tilt?: boolean;
   /** Tilt piloté par un parent (ex. pile entière de cartes qui tourne d'un bloc). */
   externalTilt?: { sx: MotionValue<number>; sy: MotionValue<number> };
-  /** État d'appui maintenu fourni par un parent (ex. CardStack). */
-  externalHolding?: boolean;
-  /** Effet de plongée vers la vidéo contrôlé par un parent (ex. CardStack). */
-  externalDiving?: boolean;
+  /** Active le portail vidéo au clic sur une carte Secrète possédant une vidéo. */
+  enableVideoPortal?: boolean;
+  /** Déclencheur externe (ex. ouverture automatique dans le booster) : incrémenter pour lancer le portail. */
+  portalTrigger?: number;
+  /** Notifie le parent quand la séquence portail (zoom / lecteur vidéo / dézoom) est active. */
+  onPortalActiveChange?: (active: boolean) => void;
   className?: string;
 };
 
 const MAX_TILT_DEG = 20;
-const DIVE_HOLD_MS = 350;
+const IMPACT_DELAY_MS = 170;
+const ZOOM_DURATION_MS = 1300;
+const BOOT_ERROR_MS = 1850;
 
 /**
  * Carte interactive : pilote l'inclinaison 3D uniquement sur `.card-3d-body` via des
  * variables CSS (`--rx`, `--ry`, `--mx`, `--my`, `--holo-angle`) pour laisser `.card-vfx-back`
  * fixe derrière, et partage le tilt lissé avec `HoloReliefPhoto`.
- * Pour les Secrètes avec vidéo, rester appuyé 350 ms déclenche la plongée immersive plein écran.
+ * Sur les cartes Secrètes avec vidéo (dans l'inspecteur), un clic/tap déclenche la séquence
+ * Impact Glitch -> Zoom Portail (1,3 s) -> Lecteur vidéo plein écran -> Dézoom inverse.
  */
 export default function InteractiveCard({
   card,
   holo,
   tilt = true,
   externalTilt,
-  externalHolding,
-  externalDiving = false,
+  enableVideoPortal = false,
+  portalTrigger = 0,
+  onPortalActiveChange,
   className = "",
 }: Props) {
   const reduce = useReducedMotion();
   const active = tilt && !reduce;
   const selfControlled = active && !externalTilt;
-  const videoUrl = getCardVideo(card.name);
-  const [dragging, setDragging] = useState(false);
-  const [immersiveOpen, setImmersiveOpen] = useState(false);
-  const [diveOrigin, setDiveOrigin] = useState<DiveOrigin | null>(null);
-  const hostRef = useRef<HTMLDivElement>(null);
-  const tiltRef = useRef<TiltState>({ x: 0.5, y: 0.5 });
-  const holdRef = useRef<{ id: number; startX: number; startY: number; baseX: number; baseY: number; w: number; h: number } | null>(null);
-  const diveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const videoUrl = enableVideoPortal && card.rarity === "unique" ? getCardVideo(card.name) : null;
 
-  const clearDiveTimer = useCallback(() => {
-    if (diveTimerRef.current !== null) {
-      clearTimeout(diveTimerRef.current);
-      diveTimerRef.current = null;
-    }
+  const [dragging, setDragging] = useState(false);
+  const [phase, setPhase] = useState<PortalPhase>("idle");
+  const [zoomed, setZoomed] = useState(false);
+  const [fadedOut, setFadedOut] = useState(false);
+  const [flashActive, setFlashActive] = useState(false);
+
+  const hostRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const tiltRef = useRef<TiltState>({ x: 0.5, y: 0.5 });
+  const holdRef = useRef<{
+    id: number;
+    startX: number;
+    startY: number;
+    baseX: number;
+    baseY: number;
+    w: number;
+    h: number;
+    startTime: number;
+    moved: boolean;
+  } | null>(null);
+  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  const clearTimers = useCallback(() => {
+    for (const id of timersRef.current) clearTimeout(id);
+    timersRef.current = [];
+  }, []);
+
+  const schedule = useCallback((fn: () => void, ms: number) => {
+    const id = setTimeout(fn, ms);
+    timersRef.current.push(id);
   }, []);
 
   const mx = useMotionValue(0.5);
@@ -95,24 +120,155 @@ export default function InteractiveCard({
     syncVars(sx.get(), sy.get());
   }, [syncVars, sx, sy]);
 
-  useEffect(() => clearDiveTimer, [clearDiveTimer]);
+  useEffect(() => {
+    return () => {
+      clearTimers();
+      const v = videoRef.current;
+      if (v) {
+        v.pause();
+        v.removeAttribute("src");
+        v.load();
+      }
+    };
+  }, [clearTimers]);
 
   useMotionValueEvent(sx, "change", (x) => syncVars(x, sy.get()));
   useMotionValueEvent(sy, "change", (y) => syncVars(sx.get(), y));
 
   const resetTilt = useCallback(() => {
-    clearDiveTimer();
     holdRef.current = null;
     setDragging(false);
     mx.set(0.5);
     my.set(0.5);
-  }, [clearDiveTimer, mx, my]);
+  }, [mx, my]);
+
+  const openPortal = useCallback(() => {
+    if (!videoUrl || phase !== "idle") return;
+    clearTimers();
+    holdRef.current = null;
+    setDragging(false);
+    mx.set(0.5);
+    my.set(0.5);
+    onPortalActiveChange?.(true);
+
+    const impactMs = reduce ? 0 : IMPACT_DELAY_MS;
+    const zoomMs = reduce ? 120 : ZOOM_DURATION_MS;
+
+    // Monte le portail vidéo de façon synchrone pour déverrouiller l'audio dans le geste utilisateur
+    flushSync(() => {
+      setPhase("impact");
+    });
+
+    const v = videoRef.current;
+    if (v) {
+      v.muted = false;
+      v.volume = 0;
+      v.currentTime = 0;
+      v.play().catch(() => {
+        v.muted = true;
+        v.play().catch(() => {});
+      });
+    }
+
+    schedule(() => {
+      setZoomed(true);
+      setPhase("zoom-in");
+
+      schedule(() => {
+        setFlashActive(true);
+      }, Math.round(zoomMs * 0.76));
+
+      schedule(() => {
+        setFadedOut(true);
+        setPhase("boot");
+
+        schedule(() => {
+          setFlashActive(false);
+        }, 160);
+
+        const bootMs = reduce ? 120 : BOOT_ERROR_MS;
+        schedule(() => {
+          setPhase("open");
+          const vid = videoRef.current;
+          if (vid) {
+            vid.currentTime = 0;
+            vid.volume = 1;
+            if (vid.paused) {
+              vid.play().catch(() => {});
+            }
+          }
+        }, bootMs);
+      }, Math.round(zoomMs * 0.92));
+    }, impactMs);
+  }, [videoUrl, phase, clearTimers, mx, my, onPortalActiveChange, reduce, schedule]);
+
+  const closePortal = useCallback(() => {
+    if (phase !== "open" && phase !== "boot") return;
+    clearTimers();
+    const zoomMs = reduce ? 120 : ZOOM_DURATION_MS;
+
+    if (phase === "boot") {
+      const v = videoRef.current;
+      if (v) {
+        v.pause();
+        v.removeAttribute("src");
+        v.load();
+      }
+      setFlashActive(true);
+      setPhase("zoom-out");
+      schedule(() => {
+        setFadedOut(false);
+        setFlashActive(false);
+        setZoomed(false);
+        schedule(() => {
+          setPhase("idle");
+          onPortalActiveChange?.(false);
+        }, Math.round(zoomMs * 0.92));
+      }, 140);
+      return;
+    }
+
+    // Phase « open » : fige sur la dernière image, rétracte la vidéo vers la faille, puis dézoome
+    const v = videoRef.current;
+    if (v) v.pause();
+
+    const exitMs = reduce ? 90 : 380;
+    setPhase("exit-video");
+
+    schedule(() => {
+      setFlashActive(true);
+    }, Math.round(exitMs * 0.72));
+
+    schedule(() => {
+      const vid = videoRef.current;
+      if (vid) {
+        vid.removeAttribute("src");
+        vid.load();
+      }
+      setPhase("zoom-out");
+      setFadedOut(false);
+      setFlashActive(false);
+      setZoomed(false);
+
+      schedule(() => {
+        setPhase("idle");
+        onPortalActiveChange?.(false);
+      }, Math.round(zoomMs * 0.92));
+    }, exitMs);
+  }, [phase, clearTimers, reduce, schedule, onPortalActiveChange]);
+
+  const lastTriggerRef = useRef(portalTrigger);
+  useEffect(() => {
+    if (portalTrigger > 0 && portalTrigger !== lastTriggerRef.current) {
+      lastTriggerRef.current = portalTrigger;
+      openPortal();
+    }
+  }, [portalTrigger, openPortal]);
 
   function onDown(e: React.PointerEvent<HTMLDivElement>) {
-    if (!selfControlled || immersiveOpen || (e.pointerType === "mouse" && e.button !== 0)) return;
+    if (!selfControlled || phase !== "idle" || (e.pointerType === "mouse" && e.button !== 0)) return;
     const r = hostRef.current?.getBoundingClientRect();
     if (!r) return;
-    clearDiveTimer();
     const baseX = e.pointerType === "mouse" ? mx.get() : 0.5;
     const baseY = e.pointerType === "mouse" ? my.get() : 0.5;
     holdRef.current = {
@@ -123,23 +279,14 @@ export default function InteractiveCard({
       baseY,
       w: Math.max(80, r.width),
       h: Math.max(80, r.height),
+      startTime: performance.now(),
+      moved: false,
     };
     setDragging(true);
-    if (videoUrl) {
-      diveTimerRef.current = setTimeout(() => {
-        diveTimerRef.current = null;
-        holdRef.current = null;
-        setDragging(false);
-        mx.set(0.5);
-        my.set(0.5);
-        setDiveOrigin(measurePhotoOrigin(hostRef.current));
-        setImmersiveOpen(true);
-      }, DIVE_HOLD_MS);
-    }
   }
 
   function onMove(e: React.PointerEvent) {
-    if (!selfControlled || holdRef.current || e.pointerType !== "mouse") return;
+    if (!selfControlled || phase !== "idle" || holdRef.current || e.pointerType !== "mouse") return;
     const r = hostRef.current?.getBoundingClientRect();
     if (!r) return;
     mx.set(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)));
@@ -153,7 +300,7 @@ export default function InteractiveCard({
       if (!hold || hold.id !== e.pointerId) return;
       const dx = e.clientX - hold.startX;
       const dy = e.clientY - hold.startY;
-      if (Math.hypot(dx, dy) > 12) clearDiveTimer();
+      if (Math.hypot(dx, dy) >= 10) hold.moved = true;
       const nx = hold.baseX + dx / (hold.w * 0.65);
       const ny = hold.baseY + dy / (hold.h * 0.65);
       mx.set(Math.min(1, Math.max(0, nx)));
@@ -162,12 +309,15 @@ export default function InteractiveCard({
     const onWinEnd = (e: PointerEvent) => {
       const hold = holdRef.current;
       if (!hold || hold.id !== e.pointerId) return;
-      clearDiveTimer();
+      const isTap = e.type === "pointerup" && !hold.moved && performance.now() - hold.startTime < 450;
       holdRef.current = null;
       setDragging(false);
       if (e.type === "pointercancel" || e.pointerType !== "mouse") {
         mx.set(0.5);
         my.set(0.5);
+      }
+      if (isTap && videoUrl && phase === "idle") {
+        openPortal();
       }
     };
     const onWinBlur = () => resetTilt();
@@ -181,10 +331,31 @@ export default function InteractiveCard({
       window.removeEventListener("pointercancel", onWinEnd);
       window.removeEventListener("blur", onWinBlur);
     };
-  }, [clearDiveTimer, dragging, mx, my, resetTilt]);
+  }, [dragging, mx, my, resetTilt, videoUrl, phase, openPortal]);
 
-  const diving = immersiveOpen || externalDiving;
-  const anticipation = !diving && Boolean(videoUrl) && (externalHolding ?? dragging);
+  const portalProps = videoUrl && selfControlled
+    ? {
+        role: "button" as const,
+        tabIndex: 0,
+        "aria-label": `Ouvrir la vidéo de ${card.name}`,
+        onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openPortal();
+          }
+        },
+      }
+    : {};
+
+  const isZoomProxy = phase !== "idle";
+  const corruptionMode: "in" | "out" | null =
+    phase === "impact" || phase === "zoom-in"
+      ? "in"
+      : phase === "zoom-out" && !fadedOut
+        ? "out"
+        : null;
+
+  const preserveExternal3d = externalTilt && phase === "idle" ? { transformStyle: "preserve-3d" as const } : undefined;
 
   return (
     <CardTiltContext.Provider value={tiltRef}>
@@ -196,32 +367,38 @@ export default function InteractiveCard({
         onPointerLeave={selfControlled ? () => { if (!holdRef.current) resetTilt(); } : undefined}
         onContextMenu={(e) => { if (active) e.preventDefault(); }}
         onDragStart={(e) => e.preventDefault()}
-        className={`relative transition-[transform,opacity,filter] ${
-          diving
-            ? "opacity-0 duration-150 ease-out"
-            : anticipation
-              ? "scale-[1.05] drop-shadow-[0_0_24px_rgba(243,213,134,0.45)] duration-300 ease-out"
-              : "scale-100 opacity-100 duration-300 ease-out"
-        } ${selfControlled ? "select-none touch-none" : ""} ${className}`}
+        {...portalProps}
+        className={`relative ${videoUrl && selfControlled ? "cursor-pointer" : ""} ${selfControlled ? "select-none touch-none" : ""} ${className}`}
       >
-        <Card
-          title={card.name}
-          imageUrl={card.image_url}
-          rarity={card.rarity}
-          isHolo={holo}
-          interactive={tilt}
-          videoUrl={videoUrl}
-          playingVideo={anticipation}
-        />
+        <div
+          style={preserveExternal3d}
+          className={
+            phase !== "idle"
+              ? `card-secret-zoom-rig ${zoomed ? "is-zooming-in" : ""} ${fadedOut ? "is-faded-out" : ""}`
+              : ""
+          }
+        >
+          <div style={preserveExternal3d} className={phase === "impact" ? "secret-impact-glitch" : ""}>
+            <Card
+              key={isZoomProxy ? "portal-proxy" : "interactive-live"}
+              title={card.name}
+              imageUrl={card.image_url}
+              rarity={card.rarity}
+              isHolo={holo}
+              interactive={isZoomProxy ? false : tilt}
+              corruptionMode={corruptionMode}
+            />
+          </div>
+        </div>
       </div>
-      {selfControlled && videoUrl && (
-        <ImmersiveVideoModal
+
+      {videoUrl && phase !== "idle" && (
+        <SecretVideoPortal
           src={videoUrl}
-          open={immersiveOpen}
-          origin={diveOrigin}
-          cardTitle={card.name}
-          cardRarity={card.rarity}
-          onClose={() => setImmersiveOpen(false)}
+          phase={phase}
+          flashActive={flashActive}
+          videoRef={videoRef}
+          onClose={closePortal}
         />
       )}
     </CardTiltContext.Provider>

@@ -10,7 +10,6 @@ import { sfxCharge, sfxReveal, sfxSwish } from "@/lib/sfx";
 import InteractiveCard from "../InteractiveCard";
 import CardBack from "./CardBack";
 import RevealBackdrop from "./RevealBackdrop";
-import ImmersiveVideoModal, { measurePhotoOrigin, type DiveOrigin } from "../card/ImmersiveVideoModal";
 
 /** Révélation spéciale : uniquement pour la dernière carte, et seulement si elle est légendaire, prismatique ou unique. */
 const isSpecial = (r: Rarity) => RARITY_RANK[r] >= RARITY_RANK.legendaire;
@@ -26,8 +25,10 @@ const FX: Partial<Record<Rarity, { glow: string; text: string; confetti: string[
     confetti: ["#7dd3fc", "#f0abfc", "#fde68a", "#86efac", "#ffffff"], charge: 1750,
   },
   unique: {
-    glow: "#e6c36a", text: "text-amber-200",
-    confetti: ["#f3d586", "#d4af57", "#fff5d6", "#27272a"], charge: 2100,
+    glow: "#00f0ff",
+    text: "bg-gradient-to-r from-rose-400 via-cyan-200 to-cyan-400 bg-clip-text text-transparent drop-shadow-[0_0_16px_rgba(34,211,238,0.55)]",
+    confetti: ["#00f0ff", "#ff2a4b", "#a5f3fc", "#ffffff", "#ff00d4"],
+    charge: 2100,
   },
 };
 
@@ -52,31 +53,56 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
     setPhase((p) => (p === "hidden" || p === "charge" ? "flip" : p));
   }, []);
 
-  // Rotation 3D de toute la pile d'un seul bloc + appui maintenu pour vidéo immersive
+  // Rotation 3D de toute la pile d'un seul bloc
   const deckStageRef = useRef<HTMLDivElement>(null);
   const deckRef = useRef<HTMLDivElement>(null);
   const holdRef = useRef<{ id: number; startX: number; startY: number; baseX: number; baseY: number; w: number; h: number; t0: number; moved: boolean } | null>(null);
-  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [holdingDeck, setHoldingDeck] = useState(false);
-  const [immersiveOpen, setImmersiveOpen] = useState(false);
-  const [diveOrigin, setDiveOrigin] = useState<DiveOrigin | null>(null);
+  const [portalActive, setPortalActive] = useState(false);
+  const [portalCycle, setPortalCycle] = useState(0);
+  const [portalTrigger, setPortalTrigger] = useState(0);
+  const autoPlayedRef = useRef<Set<number>>(new Set());
 
-  const clearHoldTimer = useCallback(() => {
-    if (holdTimerRef.current !== null) {
-      clearTimeout(holdTimerRef.current);
-      holdTimerRef.current = null;
-    }
+  const handlePortalActiveChange = useCallback((active: boolean) => {
+    setPortalActive(active);
+    if (active) confettiRef.current?.reset();
+    if (!active) setPortalCycle((c) => c + 1);
+  }, []);
+
+  const confettiCanvasRef = useRef<HTMLCanvasElement>(null);
+  const confettiRef = useRef<ReturnType<typeof confetti.create> | null>(null);
+
+  useEffect(() => {
+    const canvas = confettiCanvasRef.current;
+    if (!canvas) return;
+    const launcher = confetti.create(canvas, { resize: true, useWorker: true });
+    confettiRef.current = launcher;
+    return () => {
+      launcher.reset();
+      confettiRef.current = null;
+    };
   }, []);
 
   const advance = useCallback((d: number) => {
+    if (portalActive) return;
     if (onFinal && phase !== "revealed") return flip();
-    clearHoldTimer();
-    setHoldingDeck(false);
-    setImmersiveOpen(false);
     setDir(d);
     sfxSwish();
     setIndex((i) => i + 1);
-  }, [onFinal, phase, flip, clearHoldTimer]);
+  }, [portalActive, onFinal, phase, flip]);
+
+  // Précharge les calques WebP du modèle Secret dès l'arrivée du paquet pour éviter tout flash au retournement
+  useEffect(() => {
+    if (!slots.some((s) => s.card.rarity === "unique")) return;
+    for (const src of [
+      "/frames/unique-base.webp",
+      "/frames/unique-frame-bezel.webp",
+      "/frames/unique-glitches-mid.webp",
+      "/frames/unique-glitches-high.webp",
+    ]) {
+      const img = new Image();
+      img.src = src;
+    }
+  }, [slots]);
 
   useEffect(() => {
     if (index >= slots.length) onDone();
@@ -93,9 +119,10 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
     if (phase !== "flip" || !fx) return;
     sfxReveal(slots[last].card.rarity);
     const t1 = setTimeout(() => {
+      const fire = confettiRef.current ?? confetti;
       const shoot = (x: number, angle: number) =>
-        confetti({ particleCount: 140, angle, spread: 70, startVelocity: 60, origin: { x, y: 0.7 }, colors: fx.confetti, disableForReducedMotion: true });
-      confetti({ particleCount: 200, spread: 140, startVelocity: 50, origin: { y: 0.45 }, colors: fx.confetti, disableForReducedMotion: true });
+        fire({ particleCount: 40, angle, spread: 68, startVelocity: 56, ticks: 140, gravity: 1.15, origin: { x, y: 0.7 }, colors: fx.confetti, disableForReducedMotion: true });
+      fire({ particleCount: 65, spread: 130, startVelocity: 48, ticks: 140, gravity: 1.15, origin: { y: 0.45 }, colors: fx.confetti, disableForReducedMotion: true });
       shoot(0, 60);
       shoot(1, 120);
     }, reduce ? 0 : 380);
@@ -108,23 +135,24 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
     if (emerging) return;
     const s = slots[index];
     if (s?.is_holo && !(index === last && special)) {
-      confetti({ particleCount: 120, spread: 80, origin: { y: 0.55 }, colors: ["#7dd3fc", "#f0abfc", "#fde68a", "#ffffff"] });
+      const fire = confettiRef.current ?? confetti;
+      fire({ particleCount: 65, spread: 80, ticks: 130, origin: { y: 0.55 }, colors: ["#7dd3fc", "#f0abfc", "#fde68a", "#ffffff"], disableForReducedMotion: true });
     }
   }, [emerging, index, slots, last, special]);
 
   useEffect(() => {
-    if (emerging || immersiveOpen) return;
+    if (emerging || portalActive) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); advance(1); }
       if (e.key === "ArrowLeft") advance(-1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [emerging, immersiveOpen, advance]);
+  }, [emerging, portalActive, advance]);
 
   const visible = slots.map((s, i) => ({ s, i })).filter(({ i }) => i >= index).reverse();
   const current = slots[index];
-  const currentVideo = current ? getCardVideo(current.card.name) : null;
+  const currentSecretVideo = current && current.card.rarity === "unique" ? getCardVideo(current.card.name) : null;
   const finalScene = onFinal && fx;
   const showInfo = current && !(onFinal && phase !== "revealed");
 
@@ -134,10 +162,21 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
   const sx = useSpring(mx, { stiffness: 220, damping: 22 });
   const sy = useSpring(my, { stiffness: 220, damping: 22 });
   const deckTilt = useMemo(() => ({ sx, sy }), [sx, sy]);
-  const deckActive = !reduce && !emerging && !(onFinal && phase !== "revealed");
+  const deckActive = !reduce && !emerging && !portalActive && !(onFinal && phase !== "revealed");
   const MAX_DECK_TILT_DEG = 22;
 
-  useEffect(() => clearHoldTimer, [clearHoldTimer]);
+  // Lance automatiquement l'animation vidéo 2 secondes après l'apparition d'une carte Secrète
+  useEffect(() => {
+    if (emerging || portalActive || (onFinal && phase !== "revealed") || !currentSecretVideo) return;
+    if (autoPlayedRef.current.has(index)) return;
+    const timer = setTimeout(() => {
+      autoPlayedRef.current.add(index);
+      mx.set(0.5);
+      my.set(0.5);
+      setPortalTrigger((n) => n + 1);
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, [emerging, portalActive, onFinal, phase, currentSecretVideo, index, mx, my]);
 
   const syncDeck = useCallback((nx: number, ny: number) => {
     const el = deckRef.current;
@@ -160,19 +199,16 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
   useMotionValueEvent(sy, "change", (y) => syncDeck(sx.get(), y));
 
   const resetDeck = () => {
-    clearHoldTimer();
     holdRef.current = null;
-    setHoldingDeck(false);
     mx.set(0.5);
     my.set(0.5);
   };
 
   const onDeckDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (emerging || immersiveOpen) return;
+    if (emerging || portalActive) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     const r = deckStageRef.current?.getBoundingClientRect();
     if (!r) return;
-    clearHoldTimer();
     holdRef.current = {
       id: e.pointerId,
       startX: e.clientX,
@@ -184,24 +220,6 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
       t0: performance.now(),
       moved: false,
     };
-    if (!(onFinal && phase !== "revealed") && currentVideo) {
-      setHoldingDeck(true);
-      const pid = e.pointerId;
-      holdTimerRef.current = setTimeout(() => {
-        holdTimerRef.current = null;
-        holdRef.current = null;
-        setHoldingDeck(false);
-        try {
-          if (deckStageRef.current?.hasPointerCapture(pid)) {
-            deckStageRef.current.releasePointerCapture(pid);
-          }
-        } catch { /* capture déjà relâchée */ }
-        mx.set(0.5);
-        my.set(0.5);
-        setDiveOrigin(measurePhotoOrigin(deckStageRef.current));
-        setImmersiveOpen(true);
-      }, 350);
-    }
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* pointeur déjà relâché */ }
   };
 
@@ -212,7 +230,6 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
       const dy = e.clientY - hold.startY;
       if (Math.hypot(dx, dy) > 10) {
         hold.moved = true;
-        clearHoldTimer();
       }
       if (deckActive) {
         mx.set(Math.min(1, Math.max(0, hold.baseX + dx / (hold.w * 0.65))));
@@ -230,9 +247,7 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
   const onDeckUp = (e: React.PointerEvent<HTMLDivElement>) => {
     const hold = holdRef.current;
     if (!hold || hold.id !== e.pointerId) return;
-    clearHoldTimer();
     holdRef.current = null;
-    setHoldingDeck(false);
     if (e.pointerType !== "mouse") {
       mx.set(0.5);
       my.set(0.5);
@@ -243,12 +258,14 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
 
   return (
     <div className="booster-top flex w-full touch-manipulation flex-col items-center gap-4 sm:gap-6">
+      <canvas ref={confettiCanvasRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-50 h-full w-full" />
+
       {/* Arrière-plan sur mesure (couleurs & formes de la carte révélée) */}
       <AnimatePresence>
-        {finalScene && <RevealBackdrop rarity={slots[last].card.rarity} phase={phase} reduce={reduce} />}
+        {finalScene && !portalActive && <RevealBackdrop rarity={slots[last].card.rarity} phase={phase} reduce={reduce} />}
       </AnimatePresence>
 
-      <p className={`relative h-5 text-sm text-zinc-400 transition-opacity duration-300 ${emerging ? "opacity-0" : "opacity-100"} ${finalScene ? "z-40" : ""}`}>
+      <p className={`relative h-5 text-sm text-zinc-400 transition-opacity duration-300 ${emerging || portalActive ? "opacity-0" : "opacity-100"} ${finalScene ? "z-40" : ""}`}>
         {t.open.cardOf(Math.min(index + 1, slots.length), slots.length)}
       </p>
 
@@ -275,7 +292,10 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
         <div ref={deckRef} className="deck-3d relative h-full w-full">
           <AnimatePresence custom={dir}>
             {visible.map(({ s, i }) => (
-              <StackCard key={i} slot={s} depth={i - index} dir={dir} deckTilt={deckTilt} holding={holdingDeck} diving={immersiveOpen}
+              <StackCard key={i} slot={s} depth={i - index} dir={dir} deckTilt={deckTilt}
+                portalCycle={i === index ? portalCycle : 0}
+                portalTrigger={i === index ? portalTrigger : 0}
+                onPortalActiveChange={i === index ? handlePortalActiveChange : undefined}
                 hideBehind={current?.card.rarity === "prismatique"}
                 final={i === last && special ? { phase, fx: fx!, reduce } : undefined} />
             ))}
@@ -284,7 +304,7 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
       </motion.div>
 
       {/* Hauteur fixe : l'annonce de rareté ne pousse pas le bouton */}
-      <div className={`relative flex h-[4.25rem] flex-col items-center justify-start text-center transition-opacity duration-300 ${emerging ? "opacity-0" : "opacity-100"} ${finalScene ? "z-40" : ""}`}>
+      <div className={`relative flex h-[4.25rem] flex-col items-center justify-start text-center transition-opacity duration-300 ${emerging || portalActive ? "pointer-events-none opacity-0" : "opacity-100"} ${finalScene ? "z-40" : ""}`}>
         {finalScene && phase === "revealed" && current ? (
           <motion.div initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 12 }}>
             <p className={`font-serif text-3xl font-black uppercase tracking-widest sm:text-4xl ${fx.text}`}>{t.rarity[current.card.rarity]} !</p>
@@ -298,29 +318,26 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
         ) : null}
       </div>
 
-      <button type="button" onClick={() => advance(1)} disabled={emerging}
-        className={`relative rounded-lg border border-zinc-700 px-5 py-2 text-sm transition-opacity duration-300 hover:bg-zinc-900 ${emerging ? "pointer-events-none opacity-0" : "opacity-100"} ${finalScene ? "z-40 bg-zinc-950" : ""}`}>
+      <button type="button" onClick={() => advance(1)} disabled={emerging || portalActive}
+        className={`relative rounded-lg border border-zinc-700 px-5 py-2 text-sm transition-opacity duration-300 hover:bg-zinc-900 ${emerging || portalActive ? "pointer-events-none opacity-0" : "opacity-100"} ${finalScene ? "z-40 bg-zinc-950" : ""}`}>
         {onFinal && phase !== "revealed" ? t.open.flip : index >= last ? t.open.seeRecap : t.open.next}
       </button>
-
-      {current && currentVideo && (
-        <ImmersiveVideoModal
-          src={currentVideo}
-          open={immersiveOpen}
-          origin={diveOrigin}
-          cardTitle={current.card.name}
-          cardRarity={current.card.rarity}
-          onClose={() => setImmersiveOpen(false)}
-        />
-      )}
     </div>
   );
 }
 
 type Final = { phase: Phase; fx: NonNullable<(typeof FX)[Rarity]>; reduce: boolean };
 
-function StackCard({ slot, depth, dir, deckTilt, holding, diving, hideBehind, final }: {
-  slot: Slot; depth: number; dir: number; deckTilt: { sx: MotionValue<number>; sy: MotionValue<number> }; holding: boolean; diving: boolean; hideBehind?: boolean; final?: Final;
+function StackCard({ slot, depth, dir, deckTilt, portalCycle, portalTrigger, onPortalActiveChange, hideBehind, final }: {
+  slot: Slot;
+  depth: number;
+  dir: number;
+  deckTilt: { sx: MotionValue<number>; sy: MotionValue<number> };
+  portalCycle: number;
+  portalTrigger: number;
+  onPortalActiveChange?: (active: boolean) => void;
+  hideBehind?: boolean;
+  final?: Final;
 }) {
   const isTop = depth === 0;
   const faceDown = final && final.phase !== "revealed";
@@ -343,12 +360,14 @@ function StackCard({ slot, depth, dir, deckTilt, holding, diving, hideBehind, fi
           <CardBack />
         ) : (
           <InteractiveCard
+            key={isTop ? portalCycle : 0}
             card={slot.card}
             holo={slot.is_holo}
             tilt={isTop}
             externalTilt={isTop ? deckTilt : undefined}
-            externalHolding={isTop ? holding : false}
-            externalDiving={isTop ? diving : false}
+            enableVideoPortal={isTop}
+            portalTrigger={isTop ? portalTrigger : 0}
+            onPortalActiveChange={isTop ? onPortalActiveChange : undefined}
           />
         )}
       </div>
@@ -378,17 +397,19 @@ function FlipCard({ slot, final }: { slot: Slot; final: Final }) {
         : { rotateY: 180, y: reduce ? 0 : [0, -12, 0], scale: reduce ? 1 : [1, 1.14, 1] };
 
   return (
-    <div className="relative h-full w-full" style={{ perspective: 1200 }}>
-      {/* Halo de rareté derrière la carte */}
-      <motion.div
-        aria-hidden
-        className="absolute -inset-6 rounded-[10%] blur-2xl"
-        style={{ background: fx.glow }}
-        animate={charging
-          ? { opacity: reduce ? 0.45 : [0.18, 0.65, 0.25, 0.8], scale: reduce ? 1 : [0.95, 1.06, 0.98, 1.08] }
-          : { opacity: [0.85, 0.95, 0.55], scale: [1.08, 1.28, 1.1] }}
-        transition={charging ? { duration: 1.4, repeat: Infinity, repeatType: "mirror" } : { duration: 0.9 }}
-      />
+    <div className="relative h-full w-full" style={{ transformStyle: "preserve-3d" }}>
+      {/* Halo de rareté derrière la carte (conteneur Z fixe pour que Motion n'écrase pas translateZ) */}
+      <div className="pointer-events-none absolute -inset-6" style={{ transform: "translateZ(-260px) scale(1.28)" }}>
+        <motion.div
+          aria-hidden
+          className="h-full w-full rounded-[10%] blur-2xl"
+          style={{ background: fx.glow }}
+          animate={charging
+            ? { opacity: reduce ? 0.45 : [0.18, 0.65, 0.25, 0.8], scale: reduce ? 1 : [0.95, 1.06, 0.98, 1.08] }
+            : { opacity: [0.85, 0.95, 0.55], scale: [1.08, 1.28, 1.1] }}
+          transition={charging ? { duration: 1.4, repeat: Infinity, repeatType: "mirror" } : { duration: 0.9 }}
+        />
+      </div>
 
       <motion.div
         className="relative h-full w-full"
@@ -399,10 +420,16 @@ function FlipCard({ slot, final }: { slot: Slot; final: Final }) {
           ? { duration: rarity === "unique" ? 1.5 : 1.1, repeat: Infinity, ease: "easeInOut" }
           : { duration: reduce ? 0.01 : rarity === "unique" ? 0.95 : 0.85, ease: [0.16, 1, 0.3, 1] }}
       >
-        <div className="absolute inset-0 [backface-visibility:hidden]">
+        <div
+          className="absolute inset-0"
+          style={{ backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden", transform: "translateZ(1px)" }}
+        >
           <CardBack />
         </div>
-        <div className="absolute inset-0 [backface-visibility:hidden] [transform:rotateY(180deg)]">
+        <div
+          className="absolute inset-0"
+          style={{ backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden", transform: "rotateY(180deg) translateZ(1px)" }}
+        >
           <InteractiveCard card={slot.card} holo={slot.is_holo} tilt={false} />
         </div>
       </motion.div>

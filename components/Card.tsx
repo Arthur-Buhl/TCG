@@ -4,6 +4,7 @@ import HoloReliefPhoto from "./card/HoloReliefPhoto";
 import DomedOrnamentCanvas from "./card/DomedOrnamentCanvas";
 import { CardVfxBack, CardVfxFront } from "./card/CardVfx";
 import SecretGlitchSync, { SecretTitleBackdrop } from "./card/SecretGlitchSync";
+import SecretCorruptionCanvas from "./card/SecretCorruptionCanvas";
 
 type Props = {
   title: string;
@@ -15,8 +16,8 @@ type Props = {
   isHolo?: boolean;
   /** Mode interactif (inspection / booster) : tilt 3D, faux relief, particules et shader WebGL. */
   interactive?: boolean;
-  /** Affiche l'indice discret « CLIQUER POUR ENTRER » sur la photo (carte Secrète avec vidéo). */
-  portalCue?: boolean;
+  /** Animation de corruption radiale dans la photo lors de l'entrée/sortie du portail Secrète. */
+  corruptionMode?: "in" | "out" | null;
   /** Affiche les VFX statiques (sans animation) en mode grille, ex. flux de plasma Prismatique. */
   staticVfx?: boolean;
   className?: string;
@@ -58,7 +59,7 @@ const HAS_DOMED_ORNAMENTS: Partial<Record<Rarity, boolean>> = {
  * Pas de overflow:hidden sur le wrapper (les halos de la Phase 2 doivent déborder) :
  * seul le calque photo est rogné.
  */
-export default function Card({ title, imageUrl, photoSlot, rarity, isHolo = false, interactive = false, portalCue = false, staticVfx = false, className = "" }: Props) {
+export default function Card({ title, imageUrl, photoSlot, rarity, isHolo = false, interactive = false, corruptionMode = null, staticVfx = false, className = "" }: Props) {
   const isSecret = rarity === "unique";
   const effectiveHolo = isHolo || isSecret;
   const frameSrc =
@@ -99,17 +100,7 @@ export default function Card({ title, imageUrl, photoSlot, rarity, isHolo = fals
             <div className="grid h-full w-full place-items-center font-mono text-[3cqw] text-zinc-600">[ PHOTO ]</div>
           ))}
         <div className="card-photo-shadow pointer-events-none absolute inset-0" aria-hidden="true" />
-        {isSecret && interactive && portalCue && (
-          <div
-            className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center bg-gradient-to-t from-black/75 via-black/30 to-transparent pb-[5%] pt-[18%]"
-            aria-hidden="true"
-          >
-            <div className="secret-enter-pill inline-flex items-center gap-1.5 rounded px-2.5 py-1 font-mono text-[clamp(0.45rem,2.6cqw,0.68rem)] font-semibold tracking-[0.16em] text-slate-100">
-              <span className="h-1.5 w-1.5 rounded-full bg-cyan-400 shadow-[0_0_6px_#22d3ee]" />
-              <span>CLIQUER POUR ENTRER</span>
-            </div>
-          </div>
-        )}
+        {isSecret && corruptionMode && <SecretCorruptionCanvas mode={corruptionMode} />}
       </div>
 
       {isSecret && interactive && (
