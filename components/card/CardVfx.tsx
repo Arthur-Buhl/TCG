@@ -305,25 +305,15 @@ export function CardVfxBack({ rarity, staticOnly = false }: { rarity: Rarity; st
     );
   }
 
-  // Unique 1/1 : base propre dorée/prestigieuse en attendant la cinématique dédiée
+  // Secret (unique) : aura cyber cyan/rouge serrée autour du cadre
   return (
-    <>
-      <div
-        className="card-vfx-pulse absolute left-[5.5%] top-[4.2%] h-[91.6%] w-[89%] rounded-[4.5%/3.4%]"
-        style={{
-          boxShadow: "0 0 30px 6px rgba(253,230,138,0.55), 0 0 70px 14px rgba(217,119,6,0.28)",
-        }}
-      />
-      <div
-        className="card-vfx-rays pointer-events-none absolute -inset-[35%] opacity-60 blur-[8px]"
-        style={{
-          background:
-            "conic-gradient(from 45deg at 50% 50%, transparent 0deg, rgba(254,243,199,0.4) 20deg, transparent 45deg, transparent 90deg, rgba(251,191,36,0.35) 110deg, transparent 135deg, transparent 180deg, rgba(254,243,199,0.4) 200deg, transparent 225deg, transparent 270deg, rgba(251,191,36,0.35) 290deg, transparent 315deg)",
-          maskImage: "radial-gradient(ellipse closest-side, black 30%, rgba(0,0,0,0.45) 55%, transparent 98%)",
-          WebkitMaskImage: "radial-gradient(ellipse closest-side, black 30%, rgba(0,0,0,0.45) 55%, transparent 98%)",
-        }}
-      />
-    </>
+    <div
+      className="card-secret-back-glow pointer-events-none absolute left-[9%] top-[5%] h-[90%] w-[82%] rounded-[3%]"
+      style={{
+        boxShadow:
+          "-5px 0 26px 2px rgba(239,68,68,0.36), 5px 0 28px 3px rgba(34,211,238,0.44), 0 0 54px 8px rgba(6,182,212,0.18)",
+      }}
+    />
   );
 }
 
@@ -440,13 +430,98 @@ export function CardVfxFront({ rarity, staticOnly = false }: { rarity: Rarity; s
     );
   }
 
-  // Unique 1/1 : base sobre et prestigieuse
+  // Secret (unique) : glitch cyber inspiré de Secret_move_effect.gif
+  // 2 fantômes chromatiques RGB + 3 tranches de déchirure horizontale + éclats de bordure
+  const secretFrameStyle: CSSProperties = { left: "-7%", top: "-7%", width: "114%", height: "114%" };
+  const secretShards = [
+    { left: "2.5%", top: "17%", width: "13%", height: "1.1%", color: "#22d3ee", cls: "card-secret-shard-a", z: 7 },
+    { left: "86%", top: "24%", width: "12%", height: "1.0%", color: "#f8fafc", cls: "card-secret-shard-b", z: 3 },
+    { left: "1.5%", top: "49%", width: "15%", height: "1.2%", color: "#ef4444", cls: "card-secret-shard-a", z: 7 },
+    { left: "84%", top: "58%", width: "14%", height: "1.1%", color: "#22d3ee", cls: "card-secret-shard-b", z: 7 },
+    { left: "3%", top: "73%", width: "12%", height: "1.0%", color: "#a5f3fc", cls: "card-secret-shard-a", z: 3 },
+    { left: "85%", top: "82%", width: "13%", height: "1.2%", color: "#ef4444", cls: "card-secret-shard-b", z: 7 },
+    { left: "22%", top: "4.5%", width: "16%", height: "0.9%", color: "#22d3ee", cls: "card-secret-shard-b", z: 3 },
+    { left: "66%", top: "6.5%", width: "12%", height: "0.9%", color: "#f8fafc", cls: "card-secret-shard-a", z: 7 },
+    { left: "4%", top: "33%", width: "11%", height: "0.9%", color: "#22d3ee", cls: "card-secret-shard-b", z: 3 },
+    { left: "58%", top: "94.5%", width: "14%", height: "1.0%", color: "#ef4444", cls: "card-secret-shard-a", z: 7 },
+  ];
+
   return (
     <>
-      <StarGlint x="50%" y="3.8%" size={20} color="#fefce8" delay="0s" dur="2.8s" />
-      <StarGlint x="50%" y="95.8%" size={16} color="#fde68a" delay="1.1s" dur="2.8s" />
-      <StarGlint x="5.2%" y="50%" size={14} color="#fef3c7" delay="0.6s" dur="3.0s" />
-      <StarGlint x="94.8%" y="50%" size={14} color="#fef3c7" delay="1.7s" dur="3.0s" />
+      {/* Fantôme chromatique rouge */}
+      {/* eslint-disable-next-line @next/next/no-img-element -- couche glitch RGB */}
+      <img
+        src="/frames/unique.webp"
+        alt=""
+        draggable={false}
+        className="card-secret-chroma-red pointer-events-none absolute max-w-none select-none mix-blend-screen"
+        style={{
+          ...secretFrameStyle,
+          filter: "brightness(1.35) sepia(1) hue-rotate(-55deg) saturate(5)",
+        }}
+      />
+      {/* Fantôme chromatique cyan */}
+      {/* eslint-disable-next-line @next/next/no-img-element -- couche glitch RGB */}
+      <img
+        src="/frames/unique.webp"
+        alt=""
+        draggable={false}
+        className="card-secret-chroma-cyan pointer-events-none absolute max-w-none select-none mix-blend-screen"
+        style={{
+          ...secretFrameStyle,
+          filter: "brightness(1.35) sepia(1) hue-rotate(135deg) saturate(5)",
+        }}
+      />
+      {/* Tranche 1 : bandeau de titre */}
+      {/* eslint-disable-next-line @next/next/no-img-element -- tranche de déchirure horizontale */}
+      <img
+        src="/frames/unique.webp"
+        alt=""
+        draggable={false}
+        className="card-secret-slice-1 pointer-events-none absolute max-w-none select-none"
+        style={{ ...secretFrameStyle, clipPath: "inset(14.9% 0 75.4% 0)" }}
+      />
+      {/* Tranche 2 : bande médiane-basse */}
+      {/* eslint-disable-next-line @next/next/no-img-element -- tranche de déchirure horizontale */}
+      <img
+        src="/frames/unique.webp"
+        alt=""
+        draggable={false}
+        className="card-secret-slice-2 pointer-events-none absolute max-w-none select-none"
+        style={{ ...secretFrameStyle, clipPath: "inset(53.5% 0 28.9% 0)" }}
+      />
+      {/* Tranche 3 : bord inférieur */}
+      {/* eslint-disable-next-line @next/next/no-img-element -- tranche de déchirure horizontale */}
+      <img
+        src="/frames/unique.webp"
+        alt=""
+        draggable={false}
+        className="card-secret-slice-3 pointer-events-none absolute max-w-none select-none"
+        style={{ ...secretFrameStyle, clipPath: "inset(79.8% 0 9.6% 0)" }}
+      />
+      {/* Éclats horizontaux en 3D sur les bords du cadre */}
+      {secretShards.map((s, idx) => (
+        <div
+          key={idx}
+          className="pointer-events-none absolute"
+          style={{
+            left: s.left,
+            top: s.top,
+            width: s.width,
+            height: s.height,
+            transform: `translateZ(${s.z}px)`,
+            transformStyle: "preserve-3d",
+          }}
+        >
+          <span
+            className={`${s.cls} pointer-events-none absolute inset-0`}
+            style={{
+              backgroundColor: s.color,
+              boxShadow: `0 0 6px ${s.color}`,
+            }}
+          />
+        </div>
+      ))}
     </>
   );
 }

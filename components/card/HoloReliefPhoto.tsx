@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Rarity } from "@/lib/types";
 import { useCardTilt } from "./CardTiltContext";
+import { SECRET_GLITCH_PERIOD_MS } from "./SecretGlitchSync";
 
 type RarityTint = {
   primary: [number, number, number];
@@ -16,7 +17,7 @@ const RARITY_TINTS: Record<Rarity, RarityTint> = {
   epique: { primary: [0.85, 0.68, 1.0], secondary: [0.96, 0.91, 1.0], prismatic: 0 },
   legendaire: { primary: [1.0, 0.9, 0.56], secondary: [1.0, 0.97, 0.84], prismatic: 0 },
   prismatique: { primary: [0.52, 0.88, 1.0], secondary: [0.94, 0.68, 1.0], prismatic: 1 },
-  unique: { primary: [1.0, 0.95, 0.78], secondary: [1.0, 1.0, 1.0], prismatic: 0 },
+  unique: { primary: [0.42, 0.94, 1.0], secondary: [0.94, 0.98, 1.0], prismatic: 0 },
 };
 
 const VERTEX_SHADER = `
@@ -42,6 +43,8 @@ const FRAGMENT_SHADER = `
   uniform vec3 uPrimaryTint;
   uniform vec3 uSecondaryTint;
   uniform float uPrismatic;
+  uniform float uGlitch;
+  uniform float uGlitchPhase;
 
   float luma(vec3 c) {
     return dot(c, vec3(0.299, 0.587, 0.114));
@@ -62,12 +65,53 @@ const FRAGMENT_SHADER = `
   }
 
   void main() {
-    vec4 base = texture2D(uTex, vUv);
+    float dx = 0.0;
+    float chroma = 0.0;
+    float scanFlash = 0.0;
+
+    if (uGlitch > 0.5) {
+      float p = fract(uGlitchPhase);
+
+      // Pulse 1 : léger split chromatique synchro avec le 1er sursaut du cadre
+      if (p >= 0.28 && p <= 0.36) {
+        chroma = 0.0065 * sin((p - 0.28) / 0.08 * 3.14159);
+      }
+
+      // Grosse déchirure principale (70%-80%) alignée sur les tranches horizontales du cadre
+      if (p >= 0.70 && p <= 0.80) {
+        // Bande médiane-basse (alignée sur carte Y 54%..74% = photo vUv.y 0.48..0.79)
+        if (vUv.y >= 0.48 && vUv.y <= 0.79) {
+          if (p >= 0.71 && p < 0.75) dx = -0.052;
+          else if (p >= 0.75 && p < 0.78) dx = 0.040;
+          else if (p >= 0.78) dx = -0.022;
+        }
+        // Bande inférieure (alignée sur tranche basse du cadre)
+        else if (vUv.y >= 0.94) {
+          if (p >= 0.72 && p < 0.76) dx = 0.044;
+          else if (p >= 0.76) dx = -0.028;
+        }
+        // Fine micro-bande supérieure
+        else if (vUv.y >= 0.06 && vUv.y <= 0.14) {
+          if (p >= 0.72 && p < 0.755) dx = 0.026;
+        }
+
+        chroma = 0.011 + abs(dx) * 0.35;
+        scanFlash = sin(vUv.y * 220.0 + p * 60.0) * 0.045;
+      }
+    }
+
+    vec2 gUv = clamp(vUv + vec2(dx, 0.0), 0.001, 0.999);
+    vec4 base = texture2D(uTex, gUv);
+    if (chroma > 0.0001) {
+      float r = texture2D(uTex, clamp(gUv + vec2(chroma, 0.0), 0.001, 0.999)).r;
+      float b = texture2D(uTex, clamp(gUv - vec2(chroma, 0.0), 0.001, 0.999)).b;
+      base.rgb = vec3(r, base.g, b);
+    }
     float baseLuma = luma(base.rgb);
 
     // Multi-scale Sobel emboss : biseau 3D physique net de 2-3px sur les vrais contours
-    vec2 g1 = sobelGrad(vUv, uTexelSize * 1.5);
-    vec2 g2 = sobelGrad(vUv, uTexelSize * 3.5);
+    vec2 g1 = sobelGrad(gUv, uTexelSize * 1.5);
+    vec2 g2 = sobelGrad(gUv, uTexelSize * 3.5);
     float gx = g1.x * 0.55 + g2.x * 1.15;
     float gy = g1.y * 0.55 + g2.y * 1.15;
     float edge = length(vec2(gx, gy));
@@ -102,7 +146,7 @@ const FRAGMENT_SHADER = `
     float varnishMask = clamp(reliefWeight * 1.1 + smoothstep(0.45, 0.92, baseLuma) * 0.45, 0.0, 1.0);
 
     // Bande de lumière métallique diagonale qui s'intensifie quand on incline sur le côté
-    float sweepPos = vUv.x * 0.82 + vUv.y * 0.36 - tiltOffset.x * 0.75 + tiltOffset.y * 0.25;
+    float sweepPos = gUv.x * 0.82 + gUv.y * 0.36 - tiltOffset.x * 0.75 + tiltOffset.y * 0.25;
     float sheen = exp(-pow((sweepPos - 0.52) * 3.8, 2.0)) * (0.12 + tiltMag * 0.21);
 
     vec3 primaryTint = uPrimaryTint;
@@ -115,7 +159,8 @@ const FRAGMENT_SHADER = `
 
     vec3 highlight =
       primaryTint * (spec * (0.22 + varnishMask * 0.68)) +
-      secondaryTint * (sheen * (0.34 + reliefWeight * 0.5));
+      secondaryTint * (sheen * (0.34 + reliefWeight * 0.5)) +
+      vec3(0.25, 0.88, 1.0) * max(scanFlash, 0.0);
 
     vec3 outColor = clamp(sculptedBase + highlight, 0.0, 1.0);
     gl_FragColor = vec4(outColor, 1.0);
@@ -144,6 +189,8 @@ export default function HoloReliefPhoto({ src, alt, rarity }: { src: string; alt
   const tiltRef = useCardTilt();
   const tintRef = useRef<RarityTint>(RARITY_TINTS[rarity]);
   tintRef.current = RARITY_TINTS[rarity];
+  const rarityRef = useRef<Rarity>(rarity);
+  rarityRef.current = rarity;
   const [webglReady, setWebglReady] = useState(false);
 
   useEffect(() => {
@@ -180,6 +227,9 @@ export default function HoloReliefPhoto({ src, alt, rarity }: { src: string; alt
     const uPrimaryTint = gl.getUniformLocation(prog, "uPrimaryTint");
     const uSecondaryTint = gl.getUniformLocation(prog, "uSecondaryTint");
     const uPrismatic = gl.getUniformLocation(prog, "uPrismatic");
+    const uGlitch = gl.getUniformLocation(prog, "uGlitch");
+    const uGlitchPhase = gl.getUniformLocation(prog, "uGlitchPhase");
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
 
     const tex = gl.createTexture();
     const img = new Image();
@@ -244,6 +294,9 @@ export default function HoloReliefPhoto({ src, alt, rarity }: { src: string; alt
         gl.uniform3f(uPrimaryTint, tint.primary[0], tint.primary[1], tint.primary[2]);
         gl.uniform3f(uSecondaryTint, tint.secondary[0], tint.secondary[1], tint.secondary[2]);
         gl.uniform1f(uPrismatic, tint.prismatic);
+        const isSecret = rarityRef.current === "unique";
+        gl.uniform1f(uGlitch, isSecret && !reduceMotion ? 1 : 0);
+        gl.uniform1f(uGlitchPhase, isSecret && !reduceMotion ? (now % SECRET_GLITCH_PERIOD_MS) / SECRET_GLITCH_PERIOD_MS : 0);
 
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         raf = requestAnimationFrame(render);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Rarity } from "@/lib/types";
 import { useCardTilt } from "./CardTiltContext";
 
@@ -95,6 +95,7 @@ const RARITY_SHADER_CONFIG: Partial<Record<Rarity, { tint: [number, number, numb
   epique: { tint: [0.92, 0.80, 1.0], strength: 4.2, iridescent: 0 },
   legendaire: { tint: [1.0, 0.93, 0.62], strength: 4.8, iridescent: 0 },
   prismatique: { tint: [0.92, 0.97, 1.0], strength: 5.4, iridescent: 0 },
+  unique: { tint: [0.68, 0.95, 1.0], strength: 5.6, iridescent: 0 },
 };
 
 function compileShader(gl: WebGLRenderingContext, type: number, src: string) {
@@ -113,7 +114,17 @@ function compileShader(gl: WebGLRenderingContext, type: number, src: string) {
  * Rendu WebGL1 des motifs en relief bombé : calcule un dôme lissé à partir de l'alpha
  * et éclaire les courbes métalliques en temps réel selon le tilt 3D.
  */
-export default function DomedOrnamentCanvas({ src, rarity, className = "" }: { src: string; rarity: Rarity; className?: string }) {
+export default function DomedOrnamentCanvas({
+  src,
+  rarity,
+  className = "",
+  style,
+}: {
+  src: string;
+  rarity: Rarity;
+  className?: string;
+  style?: CSSProperties;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const tiltRef = useCardTilt();
   const [webglReady, setWebglReady] = useState(false);
@@ -230,7 +241,7 @@ export default function DomedOrnamentCanvas({ src, rarity, className = "" }: { s
   }, [src, tiltRef, tr, tg, tb, domeStrength, iridescent]);
 
   return (
-    <div className={className} aria-hidden="true">
+    <div className={className} style={style} aria-hidden="true">
       {/* eslint-disable-next-line @next/next/no-img-element -- fallback si WebGL indisponible */}
       <img
         src={src}
