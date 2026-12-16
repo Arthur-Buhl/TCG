@@ -149,6 +149,22 @@ const fr = {
     purgeDone: (n: number) => `Purger les faites (${n})`,
     purgeDoneConfirm: (n: number) => `Supprimer définitivement ${n} image(s) déjà utilisée(s) de la bibliothèque ? Les cartes créées gardent leur photo.`,
     purged: (n: number) => `${n} image(s) supprimée(s) ✓`,
+    secretModeTitle: "Règle des cartes Secrètes",
+    secretModeSql: "Exécute supabase/secret_mode.sql dans Supabase pour régler cette option.",
+    secretModes: {
+      global_unique: {
+        label: "Unique (1 au total)",
+        hint: "Un seul exemplaire sur tout le jeu : dès qu'un joueur la tire, personne d'autre ne peut l'avoir.",
+      },
+      one_per_player: {
+        label: "1 par joueur",
+        hint: "Chaque joueur peut obtenir chaque Secrète au maximum une fois (pas de doublon).",
+      },
+      unlimited: {
+        label: "Illimité",
+        hint: "Tout le monde peut tirer les Secrètes autant de fois qu'il veut, comme les autres cartes.",
+      },
+    },
   },
 };
 
@@ -288,6 +304,22 @@ const en: Dict = {
     purgeDone: (n) => `Purge done (${n})`,
     purgeDoneConfirm: (n) => `Permanently delete ${n} already-used image(s) from the library? Existing cards keep their photo.`,
     purged: (n) => `${n} image(s) deleted ✓`,
+    secretModeTitle: "Secret cards rule",
+    secretModeSql: "Run supabase/secret_mode.sql in Supabase to configure this option.",
+    secretModes: {
+      global_unique: {
+        label: "Unique (1 total)",
+        hint: "Only one copy across the whole game: once pulled by a player, no one else can pull it.",
+      },
+      one_per_player: {
+        label: "1 per player",
+        hint: "Each player can own at most one copy of each Secret card (no duplicates).",
+      },
+      unlimited: {
+        label: "Unlimited",
+        hint: "Anyone can pull Secret cards as many times as they want, like other rarities.",
+      },
+    },
   },
 };
 

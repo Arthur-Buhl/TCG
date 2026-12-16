@@ -1,6 +1,9 @@
 export const RARITIES = ["commun", "rare", "epique", "legendaire", "prismatique", "unique"] as const;
 export type Rarity = (typeof RARITIES)[number];
 
+export const SECRET_MODES = ["global_unique", "one_per_player", "unlimited"] as const;
+export type SecretMode = (typeof SECRET_MODES)[number];
+
 export const RARITY_LABEL: Record<Rarity, string> = {
   commun: "Commun",
   rare: "Rare",

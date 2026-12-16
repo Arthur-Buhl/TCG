@@ -3,16 +3,23 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { RARITIES, type Rarity } from "@/lib/types";
+import { RARITIES, SECRET_MODES, type Rarity, type SecretMode } from "@/lib/types";
 import { useT } from "./I18nProvider";
 
-/** Réglage des chances de drop par rareté (poids en ‰ dans rarity_weights, saisis en %). */
-export default function DropRates({ weights }: { weights: Record<Rarity, number> | null }) {
+/** Réglage des chances de drop par rareté et de la règle des cartes Secrètes. */
+export default function DropRates({
+  weights,
+  secretMode = null,
+}: {
+  weights: Record<Rarity, number> | null;
+  secretMode?: SecretMode | null;
+}) {
   const t = useT();
   const a = t.admin;
   const router = useRouter();
   const [pct, setPct] = useState<Record<Rarity, string>>(() =>
     Object.fromEntries(RARITIES.map((r) => [r, String((weights?.[r] ?? 0) / 10)])) as Record<Rarity, string>);
+  const [mode, setMode] = useState<SecretMode>(secretMode ?? "global_unique");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
 
@@ -23,11 +30,23 @@ export default function DropRates({ weights }: { weights: Record<Rarity, number>
 
   const save = () => start(async () => {
     setMsg(null);
-    const { error } = await createClient().rpc("set_rarity_weights", {
+    const supabase = createClient();
+    const { error } = await supabase.rpc("set_rarity_weights", {
       p_weights: Object.fromEntries(RARITIES.map((r) => [r, perMille(r)])),
     });
-    setMsg(error ? { ok: false, text: a.error(error.message) } : { ok: true, text: a.saved });
-    if (!error) router.refresh();
+    if (error) {
+      setMsg({ ok: false, text: a.error(error.message) });
+      return;
+    }
+    if (secretMode !== null) {
+      const { error: mErr } = await supabase.rpc("set_secret_mode", { p_mode: mode });
+      if (mErr) {
+        setMsg({ ok: false, text: a.error(mErr.message) });
+        return;
+      }
+    }
+    setMsg({ ok: true, text: a.saved });
+    router.refresh();
   });
 
   return (
@@ -49,6 +68,46 @@ export default function DropRates({ weights }: { weights: Record<Rarity, number>
       <p className={`text-sm font-semibold ${total === 1000 ? "text-emerald-400" : "text-amber-300"}`}>
         {a.dropTotal((total / 10).toLocaleString(t.locale))}
       </p>
+
+      <div className="space-y-2 border-t border-zinc-800 pt-4">
+        <p className="text-sm font-medium text-zinc-200">{a.secretModeTitle}</p>
+        {secretMode === null ? (
+          <p className="rounded-lg border border-amber-900/60 bg-amber-950/20 px-3 py-2 text-xs text-amber-200">
+            {a.secretModeSql}
+          </p>
+        ) : (
+          <div role="radiogroup" aria-label={a.secretModeTitle} className="space-y-2">
+            {SECRET_MODES.map((m) => {
+              const active = mode === m;
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setMode(m)}
+                  className={`w-full rounded-lg border px-3 py-2.5 text-left transition ${
+                    active
+                      ? "border-amber-400/70 bg-amber-950/25"
+                      : "border-zinc-800 bg-zinc-900/70 hover:border-zinc-700"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`text-sm font-semibold ${active ? "text-amber-300" : "text-zinc-200"}`}>
+                      {a.secretModes[m].label}
+                    </span>
+                    <span className={`h-3.5 w-3.5 rounded-full border ${
+                      active ? "border-amber-300 bg-amber-400" : "border-zinc-600"
+                    }`} />
+                  </div>
+                  <p className="mt-1 text-xs text-zinc-400">{a.secretModes[m].hint}</p>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
       <button type="button" disabled={pending || total !== 1000} onClick={save}
         className="rounded-lg bg-amber-400 px-4 py-2 text-sm font-bold text-zinc-950 hover:bg-amber-300 disabled:opacity-50">
         {pending ? a.saving : a.save}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { cardNo, type AdminImage, type Card as CardT, type Rarity } from "@/lib/types";
+import { cardNo, type AdminImage, type Card as CardT, type Rarity, type SecretMode } from "@/lib/types";
 import { sortCards, type SortKey } from "@/lib/sortCards";
 import SortSelect from "./SortSelect";
 import AdminCardForm from "./AdminCardForm";
@@ -11,12 +11,14 @@ import DropRates from "./DropRates";
 import ImageLibrary from "./ImageLibrary";
 import { useT } from "./I18nProvider";
 
-export default function AdminCards({ cards, nextNumber, images, owned = {}, weights = null }: {
+export default function AdminCards({ cards, nextNumber, images, owned = {}, weights = null, secretMode = null }: {
   cards: CardT[]; nextNumber: number; images: AdminImage[];
   /** Exemplaires possédés par l'admin, par id de carte. */
   owned?: Record<string, number>;
   /** Poids de drop en ‰ (null = drop_rates.sql pas exécuté). */
   weights?: Record<Rarity, number> | null;
+  /** Règle de tirage des cartes Secrètes (null = secret_mode.sql pas exécuté). */
+  secretMode?: SecretMode | null;
 }) {
   const t = useT();
   const a = t.admin;
@@ -40,7 +42,7 @@ export default function AdminCards({ cards, nextNumber, images, owned = {}, weig
       </div>
 
       {tab === "drop" ? (
-        <DropRates weights={weights} />
+        <DropRates weights={weights} secretMode={secretMode} />
       ) : tab === "images" ? (
         <ImageLibrary images={images} />
       ) : tab === "collection" ? (
