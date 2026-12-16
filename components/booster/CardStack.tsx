@@ -4,11 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import confetti from "canvas-confetti";
 import { AnimatePresence, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useSpring, type MotionValue } from "motion/react";
 import { RARITY_RANK, type Rarity, type Slot } from "@/lib/types";
+import { getCardVideo } from "@/lib/cardVideos";
 import { useT } from "../I18nProvider";
 import { sfxCharge, sfxReveal, sfxSwish } from "@/lib/sfx";
 import InteractiveCard from "../InteractiveCard";
 import CardBack from "./CardBack";
 import RevealBackdrop from "./RevealBackdrop";
+import ImmersiveVideoModal from "../card/ImmersiveVideoModal";
 
 /** Révélation spéciale : uniquement pour la dernière carte, et seulement si elle est légendaire, prismatique ou unique. */
 const isSpecial = (r: Rarity) => RARITY_RANK[r] >= RARITY_RANK.legendaire;
@@ -56,6 +58,7 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
   const holdRef = useRef<{ id: number; startX: number; startY: number; baseX: number; baseY: number; w: number; h: number; t0: number; moved: boolean } | null>(null);
   const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [holdingDeck, setHoldingDeck] = useState(false);
+  const [immersiveOpen, setImmersiveOpen] = useState(false);
 
   const clearHoldTimer = useCallback(() => {
     if (holdTimerRef.current !== null) {
@@ -68,6 +71,7 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
     if (onFinal && phase !== "revealed") return flip();
     clearHoldTimer();
     setHoldingDeck(false);
+    setImmersiveOpen(false);
     setDir(d);
     sfxSwish();
     setIndex((i) => i + 1);
@@ -108,17 +112,18 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
   }, [emerging, index, slots, last, special]);
 
   useEffect(() => {
-    if (emerging) return;
+    if (emerging || immersiveOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); advance(1); }
       if (e.key === "ArrowLeft") advance(-1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [emerging, advance]);
+  }, [emerging, immersiveOpen, advance]);
 
   const visible = slots.map((s, i) => ({ s, i })).filter(({ i }) => i >= index).reverse();
   const current = slots[index];
+  const currentVideo = current ? getCardVideo(current.card.name) : null;
   const finalScene = onFinal && fx;
   const showInfo = current && !(onFinal && phase !== "revealed");
 
@@ -162,7 +167,7 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
   };
 
   const onDeckDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (emerging) return;
+    if (emerging || immersiveOpen) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     const r = deckStageRef.current?.getBoundingClientRect();
     if (!r) return;
@@ -178,11 +183,22 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
       t0: performance.now(),
       moved: false,
     };
-    if (!(onFinal && phase !== "revealed")) {
+    if (!(onFinal && phase !== "revealed") && currentVideo) {
+      setHoldingDeck(true);
+      const pid = e.pointerId;
       holdTimerRef.current = setTimeout(() => {
         holdTimerRef.current = null;
-        if (holdRef.current) setHoldingDeck(true);
-      }, 180);
+        holdRef.current = null;
+        setHoldingDeck(false);
+        try {
+          if (deckStageRef.current?.hasPointerCapture(pid)) {
+            deckStageRef.current.releasePointerCapture(pid);
+          }
+        } catch { /* capture déjà relâchée */ }
+        mx.set(0.5);
+        my.set(0.5);
+        setImmersiveOpen(true);
+      }, 350);
     }
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* pointeur déjà relâché */ }
   };
@@ -192,7 +208,10 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
     if (hold && hold.id === e.pointerId) {
       const dx = e.clientX - hold.startX;
       const dy = e.clientY - hold.startY;
-      if (Math.hypot(dx, dy) > 10) hold.moved = true;
+      if (Math.hypot(dx, dy) > 10) {
+        hold.moved = true;
+        clearHoldTimer();
+      }
       if (deckActive) {
         mx.set(Math.min(1, Math.max(0, hold.baseX + dx / (hold.w * 0.65))));
         my.set(Math.min(1, Math.max(0, hold.baseY + dy / (hold.h * 0.65))));
@@ -254,7 +273,7 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
         <div ref={deckRef} className="deck-3d relative h-full w-full">
           <AnimatePresence custom={dir}>
             {visible.map(({ s, i }) => (
-              <StackCard key={i} slot={s} depth={i - index} dir={dir} deckTilt={deckTilt} holding={holdingDeck}
+              <StackCard key={i} slot={s} depth={i - index} dir={dir} deckTilt={deckTilt} holding={holdingDeck} diving={immersiveOpen}
                 hideBehind={current?.card.rarity === "prismatique"}
                 final={i === last && special ? { phase, fx: fx!, reduce } : undefined} />
             ))}
@@ -281,14 +300,18 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
         className={`relative rounded-lg border border-zinc-700 px-5 py-2 text-sm transition-opacity duration-300 hover:bg-zinc-900 ${emerging ? "pointer-events-none opacity-0" : "opacity-100"} ${finalScene ? "z-40 bg-zinc-950" : ""}`}>
         {onFinal && phase !== "revealed" ? t.open.flip : index >= last ? t.open.seeRecap : t.open.next}
       </button>
+
+      {currentVideo && (
+        <ImmersiveVideoModal src={currentVideo} open={immersiveOpen} onClose={() => setImmersiveOpen(false)} />
+      )}
     </div>
   );
 }
 
 type Final = { phase: Phase; fx: NonNullable<(typeof FX)[Rarity]>; reduce: boolean };
 
-function StackCard({ slot, depth, dir, deckTilt, holding, hideBehind, final }: {
-  slot: Slot; depth: number; dir: number; deckTilt: { sx: MotionValue<number>; sy: MotionValue<number> }; holding: boolean; hideBehind?: boolean; final?: Final;
+function StackCard({ slot, depth, dir, deckTilt, holding, diving, hideBehind, final }: {
+  slot: Slot; depth: number; dir: number; deckTilt: { sx: MotionValue<number>; sy: MotionValue<number> }; holding: boolean; diving: boolean; hideBehind?: boolean; final?: Final;
 }) {
   const isTop = depth === 0;
   const faceDown = final && final.phase !== "revealed";
@@ -316,6 +339,7 @@ function StackCard({ slot, depth, dir, deckTilt, holding, hideBehind, final }: {
             tilt={isTop}
             externalTilt={isTop ? deckTilt : undefined}
             externalHolding={isTop ? holding : false}
+            externalDiving={isTop ? diving : false}
           />
         )}
       </div>

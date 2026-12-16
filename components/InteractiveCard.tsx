@@ -6,6 +6,7 @@ import type { Card as CardT } from "@/lib/types";
 import { getCardVideo } from "@/lib/cardVideos";
 import Card from "./Card";
 import { CardTiltContext, type TiltState } from "./card/CardTiltContext";
+import ImmersiveVideoModal from "./card/ImmersiveVideoModal";
 
 type Props = {
   card: Pick<CardT, "name" | "image_url" | "rarity">;
@@ -17,25 +18,46 @@ type Props = {
   externalTilt?: { sx: MotionValue<number>; sy: MotionValue<number> };
   /** État d'appui maintenu fourni par un parent (ex. CardStack). */
   externalHolding?: boolean;
+  /** Effet de plongée vers la vidéo contrôlé par un parent (ex. CardStack). */
+  externalDiving?: boolean;
   className?: string;
 };
 
 const MAX_TILT_DEG = 20;
+const DIVE_HOLD_MS = 350;
 
 /**
  * Carte interactive : pilote l'inclinaison 3D uniquement sur `.card-3d-body` via des
  * variables CSS (`--rx`, `--ry`, `--mx`, `--my`, `--holo-angle`) pour laisser `.card-vfx-back`
  * fixe derrière, et partage le tilt lissé avec `HoloReliefPhoto`.
+ * Pour les Secrètes avec vidéo, rester appuyé 350 ms déclenche la plongée immersive plein écran.
  */
-export default function InteractiveCard({ card, holo, tilt = true, externalTilt, externalHolding, className = "" }: Props) {
+export default function InteractiveCard({
+  card,
+  holo,
+  tilt = true,
+  externalTilt,
+  externalHolding,
+  externalDiving = false,
+  className = "",
+}: Props) {
   const reduce = useReducedMotion();
   const active = tilt && !reduce;
   const selfControlled = active && !externalTilt;
   const videoUrl = getCardVideo(card.name);
   const [dragging, setDragging] = useState(false);
+  const [immersiveOpen, setImmersiveOpen] = useState(false);
   const hostRef = useRef<HTMLDivElement>(null);
   const tiltRef = useRef<TiltState>({ x: 0.5, y: 0.5 });
   const holdRef = useRef<{ id: number; startX: number; startY: number; baseX: number; baseY: number; w: number; h: number } | null>(null);
+  const diveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearDiveTimer = useCallback(() => {
+    if (diveTimerRef.current !== null) {
+      clearTimeout(diveTimerRef.current);
+      diveTimerRef.current = null;
+    }
+  }, []);
 
   const mx = useMotionValue(0.5);
   const my = useMotionValue(0.5);
@@ -72,20 +94,24 @@ export default function InteractiveCard({ card, holo, tilt = true, externalTilt,
     syncVars(sx.get(), sy.get());
   }, [syncVars, sx, sy]);
 
+  useEffect(() => clearDiveTimer, [clearDiveTimer]);
+
   useMotionValueEvent(sx, "change", (x) => syncVars(x, sy.get()));
   useMotionValueEvent(sy, "change", (y) => syncVars(sx.get(), y));
 
   const resetTilt = useCallback(() => {
+    clearDiveTimer();
     holdRef.current = null;
     setDragging(false);
     mx.set(0.5);
     my.set(0.5);
-  }, [mx, my]);
+  }, [clearDiveTimer, mx, my]);
 
   function onDown(e: React.PointerEvent<HTMLDivElement>) {
-    if (!selfControlled || (e.pointerType === "mouse" && e.button !== 0)) return;
+    if (!selfControlled || immersiveOpen || (e.pointerType === "mouse" && e.button !== 0)) return;
     const r = hostRef.current?.getBoundingClientRect();
     if (!r) return;
+    clearDiveTimer();
     const baseX = e.pointerType === "mouse" ? mx.get() : 0.5;
     const baseY = e.pointerType === "mouse" ? my.get() : 0.5;
     holdRef.current = {
@@ -98,6 +124,16 @@ export default function InteractiveCard({ card, holo, tilt = true, externalTilt,
       h: Math.max(80, r.height),
     };
     setDragging(true);
+    if (videoUrl) {
+      diveTimerRef.current = setTimeout(() => {
+        diveTimerRef.current = null;
+        holdRef.current = null;
+        setDragging(false);
+        mx.set(0.5);
+        my.set(0.5);
+        setImmersiveOpen(true);
+      }, DIVE_HOLD_MS);
+    }
   }
 
   function onMove(e: React.PointerEvent) {
@@ -113,14 +149,18 @@ export default function InteractiveCard({ card, holo, tilt = true, externalTilt,
     const onWinMove = (e: PointerEvent) => {
       const hold = holdRef.current;
       if (!hold || hold.id !== e.pointerId) return;
-      const nx = hold.baseX + (e.clientX - hold.startX) / (hold.w * 0.65);
-      const ny = hold.baseY + (e.clientY - hold.startY) / (hold.h * 0.65);
+      const dx = e.clientX - hold.startX;
+      const dy = e.clientY - hold.startY;
+      if (Math.hypot(dx, dy) > 12) clearDiveTimer();
+      const nx = hold.baseX + dx / (hold.w * 0.65);
+      const ny = hold.baseY + dy / (hold.h * 0.65);
       mx.set(Math.min(1, Math.max(0, nx)));
       my.set(Math.min(1, Math.max(0, ny)));
     };
     const onWinEnd = (e: PointerEvent) => {
       const hold = holdRef.current;
       if (!hold || hold.id !== e.pointerId) return;
+      clearDiveTimer();
       holdRef.current = null;
       setDragging(false);
       if (e.type === "pointercancel" || e.pointerType !== "mouse") {
@@ -139,7 +179,10 @@ export default function InteractiveCard({ card, holo, tilt = true, externalTilt,
       window.removeEventListener("pointercancel", onWinEnd);
       window.removeEventListener("blur", onWinBlur);
     };
-  }, [dragging, mx, my, resetTilt]);
+  }, [clearDiveTimer, dragging, mx, my, resetTilt]);
+
+  const diving = immersiveOpen || externalDiving;
+  const anticipation = !diving && Boolean(videoUrl) && (externalHolding ?? dragging);
 
   return (
     <CardTiltContext.Provider value={tiltRef}>
@@ -151,7 +194,9 @@ export default function InteractiveCard({ card, holo, tilt = true, externalTilt,
         onPointerLeave={selfControlled ? () => { if (!holdRef.current) resetTilt(); } : undefined}
         onContextMenu={(e) => { if (active) e.preventDefault(); }}
         onDragStart={(e) => e.preventDefault()}
-        className={`relative ${selfControlled ? "select-none touch-none" : ""} ${className}`}
+        className={`relative transition-[transform,opacity] duration-300 ease-out ${
+          diving ? "scale-[1.28] opacity-0" : anticipation ? "scale-[1.04]" : "scale-100 opacity-100"
+        } ${selfControlled ? "select-none touch-none" : ""} ${className}`}
       >
         <Card
           title={card.name}
@@ -160,9 +205,12 @@ export default function InteractiveCard({ card, holo, tilt = true, externalTilt,
           isHolo={holo}
           interactive={tilt}
           videoUrl={videoUrl}
-          playingVideo={externalHolding ?? (Boolean(videoUrl) && dragging)}
+          playingVideo={anticipation}
         />
       </div>
+      {selfControlled && videoUrl && (
+        <ImmersiveVideoModal src={videoUrl} open={immersiveOpen} onClose={() => setImmersiveOpen(false)} />
+      )}
     </CardTiltContext.Provider>
   );
 }
