@@ -198,7 +198,7 @@ export default function InteractiveCard({
         onDragStart={(e) => e.preventDefault()}
         className={`relative transition-[transform,opacity,filter] ${
           diving
-            ? "scale-[2.8] opacity-0 duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]"
+            ? "opacity-0 duration-150 ease-out"
             : anticipation
               ? "scale-[1.05] drop-shadow-[0_0_24px_rgba(243,213,134,0.45)] duration-300 ease-out"
               : "scale-100 opacity-100 duration-300 ease-out"
@@ -215,7 +215,14 @@ export default function InteractiveCard({
         />
       </div>
       {selfControlled && videoUrl && (
-        <ImmersiveVideoModal src={videoUrl} open={immersiveOpen} origin={diveOrigin} onClose={() => setImmersiveOpen(false)} />
+        <ImmersiveVideoModal
+          src={videoUrl}
+          open={immersiveOpen}
+          origin={diveOrigin}
+          cardTitle={card.name}
+          cardRarity={card.rarity}
+          onClose={() => setImmersiveOpen(false)}
+        />
       )}
     </CardTiltContext.Provider>
   );

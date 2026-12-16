@@ -303,8 +303,15 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
         {onFinal && phase !== "revealed" ? t.open.flip : index >= last ? t.open.seeRecap : t.open.next}
       </button>
 
-      {currentVideo && (
-        <ImmersiveVideoModal src={currentVideo} open={immersiveOpen} origin={diveOrigin} onClose={() => setImmersiveOpen(false)} />
+      {current && currentVideo && (
+        <ImmersiveVideoModal
+          src={currentVideo}
+          open={immersiveOpen}
+          origin={diveOrigin}
+          cardTitle={current.card.name}
+          cardRarity={current.card.rarity}
+          onClose={() => setImmersiveOpen(false)}
+        />
       )}
     </div>
   );
