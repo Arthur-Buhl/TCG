@@ -10,6 +10,7 @@ export type LeaderboardPlayer = {
   username: string;
   count: number;
   holo: number;
+  packs?: number;
   pct: number;
   by_rarity: Record<Rarity, number>;
 };
@@ -78,6 +79,9 @@ export default function Leaderboard({ data, currentUserId }: { data: Leaderboard
                 <div className="h-1.5 overflow-hidden rounded-full bg-zinc-800">
                   <div className="h-full rounded-full bg-amber-400 transition-all" style={{ width: `${Math.min(100, p.pct)}%` }} />
                 </div>
+                <p className="mt-1.5 text-xs tabular-nums text-zinc-500">
+                  {t.leaderboard.packs(p.packs ?? 0)}
+                </p>
               </div>
 
               <svg

@@ -2,6 +2,8 @@
 -- (les admins restent illimités). Remplace open_pack() de drop_rates.sql en conservant rarity_weights.
 -- À exécuter dans le SQL Editor de Supabase (après drop_rates.sql).
 
+alter table public.profiles add column if not exists packs_opened int not null default 0;
+
 create or replace function public.open_pack() returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -42,6 +44,7 @@ begin
   if not exists (select 1 from public.cards) then raise exception 'Aucune carte disponible'; end if;
 
   if v_admin then
+    update public.profiles set packs_opened = packs_opened + 1 where id = v_uid;
     v_rem := c_max;
     v_next_at := null;
   else
@@ -63,7 +66,7 @@ begin
       end if;
     end if;
 
-    update public.profiles set last_free_crate_at = v_new_last where id = v_uid;
+    update public.profiles set last_free_crate_at = v_new_last, packs_opened = packs_opened + 1 where id = v_uid;
     v_rem := v_packs - 1;
     v_next_at := case when v_rem < c_max then v_new_last + (c_step * (v_rem + 1)) else null end;
   end if;

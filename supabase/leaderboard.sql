@@ -2,6 +2,15 @@
 -- trié par pourcentage de collection décroissant, avec détail du nombre de cartes par rareté.
 -- À exécuter dans le SQL Editor de Supabase.
 
+alter table public.profiles add column if not exists packs_opened int not null default 0;
+
+update public.profiles p
+set packs_opened = round(coalesce((
+  select sum(uc.quantity) from public.user_cards uc where uc.user_id = p.id
+), 0)::numeric / 5.0)::int
+where p.packs_opened = 0
+  and exists (select 1 from public.user_cards uc where uc.user_id = p.id);
+
 create or replace function public.get_leaderboard() returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -37,6 +46,7 @@ begin
             'username', p.username,
             'count', count(uc.card_id) filter (where uc.quantity > 0)::int,
             'holo', count(uc.card_id) filter (where uc.holo_quantity > 0)::int,
+            'packs', p.packs_opened,
             'pct', case when v_total > 0
               then round((count(uc.card_id) filter (where uc.quantity > 0)::numeric / v_total) * 100, 1)
               else 0 end,
@@ -53,7 +63,7 @@ begin
         left join public.user_cards uc on uc.user_id = p.id and uc.quantity > 0
         left join public.cards c on c.id = uc.card_id
         where p.is_admin = v_admin
-        group by p.id, p.username
+        group by p.id, p.username, p.packs_opened
       ) s
     ), '[]'::jsonb)
   );
