@@ -1,10 +1,17 @@
+import { redirect } from "next/navigation";
 import Leaderboard, { type LeaderboardData } from "@/components/Leaderboard";
-import { requireProfile } from "@/lib/supabase/server";
+import { getSessionUserId, requireProfile } from "@/lib/supabase/server";
 import { getT } from "@/lib/i18n-server";
 
 export default async function LeaderboardPage() {
-  const [{ supabase, profile }, t] = await Promise.all([requireProfile(), getT()]);
-  const { data, error } = await supabase.rpc("get_leaderboard");
+  const { supabase, userId } = await getSessionUserId();
+  if (!userId) redirect("/login");
+
+  const [{ profile }, t, { data, error }] = await Promise.all([
+    requireProfile(),
+    getT(),
+    supabase.rpc("get_leaderboard"),
+  ]);
 
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-8">

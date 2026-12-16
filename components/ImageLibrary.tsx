@@ -21,10 +21,8 @@ export async function uploadToLibrary(file: File): Promise<AdminImage> {
     await supabase.storage.from("admin-images").remove([path]);
     throw e2;
   }
-  await putCachedBlob(path, blob); // déjà en cache : pas de re-téléchargement
-  const signed = await supabase.storage.from("admin-images").createSignedUrl(path, 3600);
-  if (signed.error) throw signed.error;
-  return { id: data.id, path, url: signed.data.signedUrl, done: false };
+  await putCachedBlob(path, blob); // déjà en cache : pas de re-téléchargement ni d'URL signée à générer
+  return { id: data.id, path, done: false };
 }
 
 type ImageFilter = "todo" | "done" | "all";

@@ -42,7 +42,9 @@ export default function CropEditor({ src, cacheKey, crop, onCrop, onReady, title
     let objectUrl: string | null = null;
     (async () => {
       try {
-        const blob = cacheKey ? await getCachedBlob(cacheKey, src) : await (await fetch(src)).blob();
+        const blob = cacheKey
+          ? await getCachedBlob(cacheKey, src.startsWith("admin-img:") ? undefined : src)
+          : await (await fetch(src)).blob();
         objectUrl = URL.createObjectURL(blob);
         const el = new Image();
         el.src = objectUrl;

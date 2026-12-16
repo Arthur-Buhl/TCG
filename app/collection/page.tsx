@@ -1,5 +1,6 @@
+import { redirect } from "next/navigation";
 import CollectionGrid, { type CollectionEntry } from "@/components/CollectionGrid";
-import { requireProfile } from "@/lib/supabase/server";
+import { getSessionUserId, requireProfile } from "@/lib/supabase/server";
 import { getT } from "@/lib/i18n-server";
 import { cardNo, type Card as CardT } from "@/lib/types";
 
@@ -7,9 +8,12 @@ type CardRow = CardT & { discoverer: { username: string } | null };
 type FeedRow = { id: number; created_at: string; is_holo: boolean; profiles: { username: string } | null; cards: { card_number: number; name: string } | null };
 
 export default async function CollectionPage() {
-  const [{ supabase }, t] = await Promise.all([requireProfile(), getT()]);
+  const { supabase, userId } = await getSessionUserId();
+  if (!userId) redirect("/login");
 
-  const [{ data: cards }, { data: owned }, { data: feed }] = await Promise.all([
+  const [, t, { data: cards }, { data: owned }, { data: feed }] = await Promise.all([
+    requireProfile(),
+    getT(),
     supabase.from("cards").select("id, card_number, name, rarity, image_url, first_discovered_by, discoverer:profiles!cards_first_discovered_by_fkey(username)").order("card_number"),
     supabase.from("user_cards").select("card_id, quantity, holo_quantity"),
     supabase.from("pulls_log").select("id, created_at, is_holo, profiles(username), cards(card_number, name)")

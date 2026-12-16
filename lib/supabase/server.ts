@@ -3,6 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
+import { getCachedJwks } from "@/lib/supabase/jwks";
 
 export const createClient = cache(async () => {
   // Next 16 (cacheComponents) : le client Supabase lit l'heure (Date.now) ; on attend une vraie requête avant.
@@ -26,17 +27,25 @@ export const createClient = cache(async () => {
   );
 });
 
+/** Identifiant utilisateur vérifié localement via JWT/JWKS (mis en cache par requête HTTP). */
+export const getSessionUserId = cache(async () => {
+  const supabase = await createClient();
+  const jwks = await getCachedJwks();
+  const { data } = await supabase.auth.getClaims(undefined, jwks?.keys.length ? { jwks } : undefined);
+  const userId = typeof data?.claims?.sub === "string" ? data.claims.sub : null;
+  return { supabase, userId };
+});
+
 /** Utilisateur + profil mis en cache par requête HTTP pour éviter les appels dupliqués (Nav + page). */
 export const getSessionProfile = cache(async () => {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { supabase, user: null, profile: null };
+  const { supabase, userId } = await getSessionUserId();
+  if (!userId) return { supabase, userId: null, profile: null };
   const { data: profile } = await supabase
     .from("profiles")
     .select("id, username, last_free_crate_at, is_admin")
-    .eq("id", user.id)
+    .eq("id", userId)
     .single();
-  return { supabase, user, profile: profile ?? null };
+  return { supabase, userId, profile: profile ?? null };
 });
 
 /** Client + profil du joueur connecté, sinon redirection vers /login. */

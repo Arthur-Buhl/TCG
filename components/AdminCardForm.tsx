@@ -11,6 +11,7 @@ import { ImageGrid, uploadToLibrary } from "./ImageLibrary";
 import { useT } from "./I18nProvider";
 
 const CARDS_PUBLIC_MARKER = "/storage/v1/object/public/cards/";
+const ADMIN_IMG_PREFIX = "admin-img:";
 
 function cardsStoragePath(url: string | null | undefined): string | null {
   if (!url) return null;
@@ -46,7 +47,7 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
   }
 
   function pickImage(i: AdminImage | null) {
-    setSrc(i?.url ?? null);
+    setSrc(i ? (i.url ?? `${ADMIN_IMG_PREFIX}${i.path}`) : null);
     setSrcId(i?.id);
     setSrcPath(i?.path);
     setCrop(DEFAULT_CROP);
@@ -153,7 +154,7 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
               {a.importPhoto}
               <input type="file" accept="image/*" className="hidden" onChange={(e) => { importFile(e.target.files?.[0]); e.target.value = ""; }} />
             </label>
-            {sourceImage && src !== sourceImage.url && (
+            {sourceImage && srcPath !== sourceImage.path && (!sourceImage.url || src !== sourceImage.url) && (
               <button type="button" onClick={() => pickImage(sourceImage)} className="rounded-md bg-zinc-800 px-3 py-1.5 text-zinc-200">
                 {a.sourceImage}
               </button>

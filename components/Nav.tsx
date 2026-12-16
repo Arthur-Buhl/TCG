@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { createClient, getSessionProfile } from "@/lib/supabase/server";
+import { createClient, getSessionProfile, getSessionUserId } from "@/lib/supabase/server";
 import NavLinks from "@/components/NavLinks";
 import SettingsMenu from "@/components/SettingsMenu";
 import { signOut } from "@/app/login/actions";
@@ -24,12 +24,14 @@ async function countPendingTrades(supabase: Awaited<ReturnType<typeof createClie
 }
 
 export default async function Nav() {
-  const { supabase, profile } = await getSessionProfile();
-  if (!profile) return null;
-  const [t, pendingTrades] = await Promise.all([
+  const { supabase, userId } = await getSessionUserId();
+  if (!userId) return null;
+  const [{ profile }, t, pendingTrades] = await Promise.all([
+    getSessionProfile(),
     getT(),
-    countPendingTrades(supabase, profile.id),
+    countPendingTrades(supabase, userId),
   ]);
+  if (!profile) return null;
 
   return (
     <nav className="sticky top-0 z-20 border-b border-zinc-800 bg-zinc-950/90 backdrop-blur">

@@ -50,6 +50,8 @@ Déployé sur Vercel (`main` → production). Variables : `NEXT_PUBLIC_SUPABASE_
 18. `cards_storage_delete.sql` : droit de suppression sur le bucket `cards` pour les admins (nettoyage des anciennes photos lors de l'édition/suppression d'une carte).
 19. `count_pending_trades.sql` : fonction RPC `count_pending_trades()` qui regroupe en 1 appel les 3 compteurs d'échanges en attente de la barre du haut.
 20. `db_cleanup.sql` : payload JSON allégé (`card_public_json()`) dans `trade_overview()` et purge auto des échanges résolus > 7 j et anciens `pulls_log` (> 100 derniers).
+21. `secret_mode.sql` : règle de tirage des Secrètes configurable dans `/admin` (`app_settings.secret_mode`, `set_secret_mode()`, `card_drawable()`).
+22. `perf_optimizations.sql` : index d'échanges/cartes, policies RLS en `(select auth.uid())`, `trade_overview()` 100 % lecture seule sans `trade_spare()` N+1, et trigger léger de purge sur `pulls_log`.
 
 Après ta propre inscription : `update public.profiles set is_admin = true where username = 'TON_PSEUDO';`
 

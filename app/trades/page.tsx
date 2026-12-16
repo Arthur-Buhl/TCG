@@ -1,10 +1,17 @@
+import { redirect } from "next/navigation";
 import TradeCenter, { type TradeOverview } from "@/components/TradeCenter";
-import { requireProfile } from "@/lib/supabase/server";
+import { getSessionUserId, requireProfile } from "@/lib/supabase/server";
 import { getT } from "@/lib/i18n-server";
 
 export default async function TradesPage() {
-  const [{ supabase }, t] = await Promise.all([requireProfile(), getT()]);
-  const { data, error } = await supabase.rpc("trade_overview");
+  const { supabase, userId } = await getSessionUserId();
+  if (!userId) redirect("/login");
+
+  const [, t, { data, error }] = await Promise.all([
+    requireProfile(),
+    getT(),
+    supabase.rpc("trade_overview"),
+  ]);
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8">
