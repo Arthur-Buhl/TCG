@@ -7,6 +7,12 @@ const CARD_VIDEOS: Record<string, string> = {
   "mael tel aviv": "/videos/mael-tel-avive.mp4",
   "mael telavive": "/videos/mael-tel-avive.mp4",
   "mael telaviv": "/videos/mael-tel-avive.mp4",
+  "louis": "/videos/Lu%C3%ACs.mp4",
+  "luis": "/videos/Lu%C3%ACs.mp4",
+  "secret louis": "/videos/Lu%C3%ACs.mp4",
+  "secrete louis": "/videos/Lu%C3%ACs.mp4",
+  "secret luis": "/videos/Lu%C3%ACs.mp4",
+  "secrete luis": "/videos/Lu%C3%ACs.mp4",
 };
 
 /** Retourne l'URL de la vidéo immersive associée à une carte (null si aucune). */
