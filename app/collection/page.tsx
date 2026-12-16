@@ -23,10 +23,15 @@ export default async function CollectionPage() {
   const qty = new Map((owned ?? []).map((o) => [o.card_id as string, o.quantity as number]));
   const holo = new Map((owned ?? []).map((o) => [o.card_id as string, (o.holo_quantity ?? 0) as number]));
   const all = (cards ?? []) as unknown as CardRow[];
-  const total = all.length;
-  const count = all.filter((c) => qty.has(c.id)).length;
-  const entries: CollectionEntry[] = all.map((c) => ({
-    card: c, discoverer: c.discoverer?.username ?? null, quantity: qty.get(c.id) ?? 0, holoQuantity: holo.get(c.id) ?? 0,
+  // Les cartes Secrètes (`unique`) n'existent dans la collection normale qu'une fois débloquées dans un pack
+  const visible = all.filter((c) => c.rarity !== "unique" || (qty.get(c.id) ?? 0) > 0);
+  const total = visible.length;
+  const count = visible.filter((c) => (qty.get(c.id) ?? 0) > 0).length;
+  const entries: CollectionEntry[] = visible.map((c) => ({
+    card: c,
+    discoverer: c.discoverer?.username ?? null,
+    quantity: qty.get(c.id) ?? 0,
+    holoQuantity: holo.get(c.id) ?? 0,
   }));
   const pct = total ? Math.round((count / total) * 100) : 0;
 

@@ -20,7 +20,7 @@ export default async function LeaderboardPage() {
           {error?.code === "PGRST202" ? t.leaderboard.sql : t.trades.err.unknown(error?.message ?? "?")}
         </p>
       ) : (
-        <Leaderboard data={data as LeaderboardData} currentUserId={profile.id} />
+        <Leaderboard data={data as LeaderboardData} currentUserId={profile.id} isAdmin={!!profile.is_admin} />
       )}
     </main>
   );

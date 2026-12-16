@@ -27,15 +27,15 @@ export default function Recap({ slots, onAgain }: { slots: Slot[]; onAgain: () =
               </div>
               <div className="pointer-events-none absolute -right-1.5 -top-1.5 flex flex-col items-end gap-1">
                 {s.is_new && (
-                  <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[0.65rem] font-bold text-zinc-950">{t.open.isNew}</span>
+                  <span className="whitespace-nowrap rounded-full bg-amber-400 px-2 py-0.5 text-[0.65rem] font-bold leading-none text-zinc-950">{t.open.isNew}</span>
                 )}
                 {s.is_holo && (
-                  <span className="rounded-full bg-gradient-to-r from-sky-300 via-fuchsia-300 to-amber-200 px-2 py-0.5 text-[0.65rem] font-bold text-zinc-950">
+                  <span className="whitespace-nowrap rounded-full bg-gradient-to-r from-sky-300 via-fuchsia-300 to-amber-200 px-2 py-0.5 text-[0.65rem] font-bold leading-none text-zinc-950">
                     ✦ HOLO
                   </span>
                 )}
               </div>
-              <p className="mt-2 text-center text-xs text-zinc-400">
+              <p className="mt-2 truncate text-center text-xs text-zinc-400">
                 <span className="font-mono">{cardNo(s.card.card_number)}</span> · {t.rarity[s.card.rarity]}
               </p>
             </button>

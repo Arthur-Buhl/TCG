@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { cardNo, type Card as CardT, type Rarity } from "@/lib/types";
+import { cardNo, PUBLIC_RARITIES, RARITIES, type Card as CardT, type Rarity } from "@/lib/types";
 import {
   cancelListing, cancelPrivateTrade, cancelTrade, counterPrivateTrade,
   createPrivateTrade, listCard, offerOnListing, respondPrivateTrade, respondTrade, type TradeResult,
@@ -125,6 +125,10 @@ export default function TradeCenter({ data }: { data: TradeOverview }) {
   const mineFiltered = sortCards(data.mine.filter((e) => byRarity(e.card)), sort, (e) => e.card, (e) => e.spare);
   const myListings = data.my_listings ?? [];
   const players = useMemo(() => data.players ?? [], [data.players]);
+  const hasSecret =
+    data.is_admin ||
+    data.mine.some((e) => e.card.rarity === "unique") ||
+    (data.market ?? []).some((l) => l.card.rarity === "unique");
 
   const filteredPlayers = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -271,6 +275,7 @@ export default function TradeCenter({ data }: { data: TradeOverview }) {
             onChange={setSort}
             rarity={rarity}
             onRarity={(r) => { setRarity(r); setListingId(null); setOfferGive(null); setPublishCardId(null); setArmList(false); }}
+            rarities={hasSecret ? RARITIES : PUBLIC_RARITIES}
             count={market.length}
           />
 

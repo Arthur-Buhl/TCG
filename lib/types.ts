@@ -1,4 +1,5 @@
 export const RARITIES = ["commun", "rare", "epique", "legendaire", "prismatique", "unique"] as const;
+export const PUBLIC_RARITIES = ["commun", "rare", "epique", "legendaire", "prismatique"] as const;
 export type Rarity = (typeof RARITIES)[number];
 
 export const SECRET_MODES = ["global_unique", "one_per_player", "unlimited"] as const;

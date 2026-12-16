@@ -10,9 +10,9 @@ const selectCls = "rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1 text-
  * Menus « Trier par » (numéro, rareté, doublons) et, si `onRarity` est donné, « Afficher » (toutes ou une rareté)
  * avec le nombre de cartes affichées.
  */
-export default function SortSelect({ value, onChange, rarity = "", onRarity, count, className = "" }: {
+export default function SortSelect({ value, onChange, rarity = "", onRarity, rarities = RARITIES, count, className = "" }: {
   value: SortKey; onChange: (k: SortKey) => void;
-  rarity?: Rarity | ""; onRarity?: (r: Rarity | "") => void; count?: number;
+  rarity?: Rarity | ""; onRarity?: (r: Rarity | "") => void; rarities?: readonly Rarity[]; count?: number;
   className?: string;
 }) {
   const t = useT();
@@ -26,7 +26,7 @@ export default function SortSelect({ value, onChange, rarity = "", onRarity, cou
       {onRarity && (
         <select aria-label={c.show} value={rarity} onChange={(e) => onRarity(e.target.value as Rarity | "")} className={selectCls}>
           <option value="">{c.showAll}</option>
-          {RARITIES.map((r) => <option key={r} value={r}>{t.rarity[r]}</option>)}
+          {rarities.map((r) => <option key={r} value={r}>{t.rarity[r]}</option>)}
         </select>
       )}
       {count !== undefined && <span className="text-zinc-500">{c.shown(count)}</span>}

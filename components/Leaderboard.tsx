@@ -36,7 +36,7 @@ const RANK_BADGE = (i: number) =>
       : i === 2 ? "bg-amber-700 text-amber-100"
         : "bg-zinc-800 text-zinc-400";
 
-export default function Leaderboard({ data, currentUserId }: { data: LeaderboardData; currentUserId: string }) {
+export default function Leaderboard({ data, currentUserId, isAdmin = false }: { data: LeaderboardData; currentUserId: string; isAdmin?: boolean }) {
   const t = useT();
   const [openId, setOpenId] = useState<string | null>(null);
 
@@ -44,12 +44,18 @@ export default function Leaderboard({ data, currentUserId }: { data: Leaderboard
     return <p className="text-sm text-zinc-500">{t.leaderboard.empty}</p>;
   }
 
+  const secretTotal = data.totals_by_rarity?.unique ?? 0;
+  const baseTotal = Math.max(0, data.total - secretTotal);
+
   return (
     <ul className="space-y-3">
       {data.players.map((p, i) => {
         const open = openId === p.id;
         const isMe = p.id === currentUserId;
-        const pctLabel = Number.isInteger(p.pct) ? `${p.pct}%` : `${p.pct.toFixed(1).replace(".", ",")}%`;
+        const secretOwned = p.by_rarity?.unique ?? 0;
+        const denom = isAdmin ? data.total : baseTotal + secretOwned;
+        const pct = isAdmin ? p.pct : (denom > 0 ? Math.round((p.count / denom) * 1000) / 10 : 0);
+        const pctLabel = Number.isInteger(pct) ? `${pct}%` : `${pct.toFixed(1).replace(".", ",")}%`;
 
         return (
           <li
@@ -73,11 +79,11 @@ export default function Leaderboard({ data, currentUserId }: { data: Leaderboard
                   <span className="truncate font-semibold text-zinc-100">{p.username}</span>
                   <span className="shrink-0 text-sm font-bold tabular-nums text-amber-300">
                     {pctLabel}
-                    <span className="ml-2 font-normal text-xs text-zinc-400">{p.count} / {data.total}</span>
+                    <span className="ml-2 font-normal text-xs text-zinc-400">{p.count} / {denom}</span>
                   </span>
                 </div>
                 <div className="h-1.5 overflow-hidden rounded-full bg-zinc-800">
-                  <div className="h-full rounded-full bg-amber-400 transition-all" style={{ width: `${Math.min(100, p.pct)}%` }} />
+                  <div className="h-full rounded-full bg-amber-400 transition-all" style={{ width: `${Math.min(100, pct)}%` }} />
                 </div>
                 <p className="mt-1.5 text-xs tabular-nums text-zinc-500">
                   {t.leaderboard.packs(p.packs ?? 0)}
@@ -108,7 +114,7 @@ export default function Leaderboard({ data, currentUserId }: { data: Leaderboard
                   className="overflow-hidden border-t border-zinc-800/80"
                 >
                   <div className="grid grid-cols-2 gap-2 p-3.5 sm:grid-cols-3">
-                    {RARITIES.map((r) => {
+                    {RARITIES.filter((r) => isAdmin || r !== "unique" || (p.by_rarity?.unique ?? 0) > 0).map((r) => {
                       const owned = p.by_rarity?.[r] ?? 0;
                       const tot = data.totals_by_rarity?.[r] ?? 0;
                       return (
@@ -116,7 +122,7 @@ export default function Leaderboard({ data, currentUserId }: { data: Leaderboard
                           <span className="font-medium">{t.rarity[r]}</span>
                           <span className="font-mono font-bold tabular-nums">
                             {owned}
-                            {tot > 0 && <span className="font-normal text-zinc-500"> / {tot}</span>}
+                            {tot > 0 && (isAdmin || r !== "unique") && <span className="font-normal text-zinc-500"> / {tot}</span>}
                           </span>
                         </div>
                       );

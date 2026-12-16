@@ -56,16 +56,16 @@ export default function AdminCards({ cards, nextNumber, images, owned = {}, weig
         ) : (
           <>
           <SortSelect value={sort} onChange={setSort} rarity={rarity} onRarity={setRarity} count={shown.length} className="mb-4" />
-          <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 items-start gap-6 sm:grid-cols-3 lg:grid-cols-4">
             {shown.map((c) => (
               <button key={c.id} type="button" onClick={() => setSelectedId(c.id)} aria-label={a.edit(c.name)}
-                className="group text-left">
-                <div className="transition-transform group-hover:-translate-y-1">
+                className="group flex w-full flex-col text-left">
+                <div className="w-full transition-transform group-hover:-translate-y-1">
                   <Card title={c.name} imageUrl={c.image_url} rarity={c.rarity} />
                 </div>
-                <div className="mt-2 flex items-center justify-between gap-2 text-sm text-zinc-400">
-                  <span className="font-mono">{cardNo(c.card_number)} · {t.rarity[c.rarity]}</span>
-                  {dupes(c) > 0 && <span className="font-bold text-amber-400">+{dupes(c)}</span>}
+                <div className="mt-2 flex h-5 w-full items-center justify-between gap-1.5 text-xs text-zinc-400 sm:text-[13px]">
+                  <span className="min-w-0 truncate font-mono">{cardNo(c.card_number)} · {t.rarity[c.rarity]}</span>
+                  {dupes(c) > 0 && <span className="shrink-0 font-bold tabular-nums text-amber-400">+{dupes(c)}</span>}
                 </div>
               </button>
             ))}
