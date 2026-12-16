@@ -44,23 +44,23 @@ export default function CardInspector({ card, holoQuantity: holoProp, quantity, 
       aria-modal="true"
       aria-label={t.collection.inspecting(card.name)}
       onClick={onClose}
+      onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
       className="fixed inset-0 z-50 grid place-items-center overflow-hidden bg-black/85 p-4 backdrop-blur-sm"
     >
+      <button
+        type="button"
+        onClick={(e) => { e.stopPropagation(); onClose(); }}
+        aria-label={t.collection.close}
+        className="fixed right-4 top-4 z-[60] rounded-full border border-zinc-700/80 bg-zinc-900/90 px-3.5 py-2 text-sm font-medium text-zinc-200 shadow-lg backdrop-blur transition hover:border-zinc-500 hover:text-white"
+      >
+        ✕ {t.collection.close}
+      </button>
+
       <div
         onClick={(e) => e.stopPropagation()}
         className="relative flex flex-col items-center gap-4 sm:flex-row sm:items-center sm:gap-6"
       >
         <div className="relative w-[min(18rem,calc((100dvh-12rem)*0.75))] sm:w-80">
-          <button
-            type="button"
-            onClick={(e) => { e.stopPropagation(); onClose(); }}
-            aria-label={t.collection.close}
-            style={{ transform: "translateY(-100%) translateZ(80px)" }}
-            className="absolute -top-2 right-0 z-50 rounded-full px-3 py-1.5 text-sm text-zinc-300 transition hover:text-white"
-          >
-            ✕ {t.collection.close}
-          </button>
-
           <div className="relative z-0">
             <InteractiveCard card={card} holo={effectiveHolo} />
           </div>

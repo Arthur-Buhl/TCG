@@ -32,7 +32,7 @@ export default function InteractiveCard({ card, holo, tilt = true, externalTilt,
   const active = tilt && !reduce;
   const selfControlled = active && !externalTilt;
   const videoUrl = getCardVideo(card.name);
-  const [holding, setHolding] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const hostRef = useRef<HTMLDivElement>(null);
   const tiltRef = useRef<TiltState>({ x: 0.5, y: 0.5 });
   const holdRef = useRef<{ id: number; startX: number; startY: number; baseX: number; baseY: number; w: number; h: number } | null>(null);
@@ -75,9 +75,15 @@ export default function InteractiveCard({ card, holo, tilt = true, externalTilt,
   useMotionValueEvent(sx, "change", (x) => syncVars(x, sy.get()));
   useMotionValueEvent(sy, "change", (y) => syncVars(sx.get(), y));
 
+  const resetTilt = useCallback(() => {
+    holdRef.current = null;
+    setDragging(false);
+    mx.set(0.5);
+    my.set(0.5);
+  }, [mx, my]);
+
   function onDown(e: React.PointerEvent<HTMLDivElement>) {
     if (!selfControlled || (e.pointerType === "mouse" && e.button !== 0)) return;
-    if (videoUrl) setHolding(true);
     const r = hostRef.current?.getBoundingClientRect();
     if (!r) return;
     const baseX = e.pointerType === "mouse" ? mx.get() : 0.5;
@@ -91,59 +97,49 @@ export default function InteractiveCard({ card, holo, tilt = true, externalTilt,
       w: Math.max(80, r.width),
       h: Math.max(80, r.height),
     };
-    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* pointeur déjà relâché */ }
+    setDragging(true);
   }
 
   function onMove(e: React.PointerEvent) {
-    if (!selfControlled) return;
-    const hold = holdRef.current;
-    if (hold && hold.id === e.pointerId) {
-      // Appui maintenu : on tourne/incline la carte fluidement selon le mouvement du doigt ou de la souris
-      const nx = hold.baseX + (e.clientX - hold.startX) / (hold.w * 0.65);
-      const ny = hold.baseY + (e.clientY - hold.startY) / (hold.h * 0.65);
-      mx.set(Math.min(1, Math.max(0, nx)));
-      my.set(Math.min(1, Math.max(0, ny)));
-      return;
-    }
-    if (e.pointerType !== "mouse") return;
+    if (!selfControlled || holdRef.current || e.pointerType !== "mouse") return;
     const r = hostRef.current?.getBoundingClientRect();
     if (!r) return;
     mx.set(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)));
     my.set(Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)));
   }
 
-  const resetTilt = useCallback(() => {
-    holdRef.current = null;
-    setHolding(false);
-    mx.set(0.5);
-    my.set(0.5);
-  }, [mx, my]);
-
   useEffect(() => {
-    if (!holding) return;
-    const onWinEnd = () => resetTilt();
+    if (!dragging) return;
+    const onWinMove = (e: PointerEvent) => {
+      const hold = holdRef.current;
+      if (!hold || hold.id !== e.pointerId) return;
+      const nx = hold.baseX + (e.clientX - hold.startX) / (hold.w * 0.65);
+      const ny = hold.baseY + (e.clientY - hold.startY) / (hold.h * 0.65);
+      mx.set(Math.min(1, Math.max(0, nx)));
+      my.set(Math.min(1, Math.max(0, ny)));
+    };
+    const onWinEnd = (e: PointerEvent) => {
+      const hold = holdRef.current;
+      if (!hold || hold.id !== e.pointerId) return;
+      holdRef.current = null;
+      setDragging(false);
+      if (e.type === "pointercancel" || e.pointerType !== "mouse") {
+        mx.set(0.5);
+        my.set(0.5);
+      }
+    };
+    const onWinBlur = () => resetTilt();
+    window.addEventListener("pointermove", onWinMove);
     window.addEventListener("pointerup", onWinEnd);
     window.addEventListener("pointercancel", onWinEnd);
-    window.addEventListener("blur", onWinEnd);
+    window.addEventListener("blur", onWinBlur);
     return () => {
+      window.removeEventListener("pointermove", onWinMove);
       window.removeEventListener("pointerup", onWinEnd);
       window.removeEventListener("pointercancel", onWinEnd);
-      window.removeEventListener("blur", onWinEnd);
+      window.removeEventListener("blur", onWinBlur);
     };
-  }, [holding, resetTilt]);
-
-  function onUp(e: React.PointerEvent<HTMLDivElement>) {
-    try {
-      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-        e.currentTarget.releasePointerCapture(e.pointerId);
-      }
-    } catch { /* capture déjà relâchée */ }
-    if (holdRef.current?.id === e.pointerId) {
-      holdRef.current = null;
-      setHolding(false);
-      if (e.pointerType !== "mouse") resetTilt();
-    }
-  }
+  }, [dragging, mx, my, resetTilt]);
 
   return (
     <CardTiltContext.Provider value={tiltRef}>
@@ -153,8 +149,6 @@ export default function InteractiveCard({ card, holo, tilt = true, externalTilt,
         onPointerDown={selfControlled ? onDown : undefined}
         onPointerMove={selfControlled ? onMove : undefined}
         onPointerLeave={selfControlled ? () => { if (!holdRef.current) resetTilt(); } : undefined}
-        onPointerCancel={selfControlled ? resetTilt : undefined}
-        onPointerUp={selfControlled ? onUp : undefined}
         onContextMenu={(e) => { if (active) e.preventDefault(); }}
         onDragStart={(e) => e.preventDefault()}
         className={`relative ${selfControlled ? "select-none touch-none" : ""} ${className}`}
@@ -166,7 +160,7 @@ export default function InteractiveCard({ card, holo, tilt = true, externalTilt,
           isHolo={holo}
           interactive={tilt}
           videoUrl={videoUrl}
-          playingVideo={externalHolding ?? holding}
+          playingVideo={externalHolding ?? (Boolean(videoUrl) && dragging)}
         />
       </div>
     </CardTiltContext.Provider>
