@@ -48,6 +48,7 @@ Déployé sur Vercel (`main` → production). Variables : `NEXT_PUBLIC_SUPABASE_
 16. `pack_stack.sql` : recharge d'1 booster toutes les 30 min, cumulable jusqu'à 10 pour les joueurs normaux (remplace `open_pack()` de `drop_rates.sql` en conservant `rarity_weights`).
 17. `admin_secrete_each.sql` : chaque admin peut tirer 1 exemplaire de chaque carte Secrète (`unique`), sans rien changer pour les joueurs normaux (1/1 global).
 18. `cards_storage_delete.sql` : droit de suppression sur le bucket `cards` pour les admins (nettoyage des anciennes photos lors de l'édition/suppression d'une carte).
+19. `count_pending_trades.sql` : fonction RPC `count_pending_trades()` qui regroupe en 1 appel les 3 compteurs d'échanges en attente de la barre du haut.
 
 Après ta propre inscription : `update public.profiles set is_admin = true where username = 'TON_PSEUDO';`
 

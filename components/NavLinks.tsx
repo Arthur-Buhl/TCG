@@ -23,7 +23,7 @@ export default function NavLinks({ isAdmin, pendingTrades }: { isAdmin: boolean;
       {links.map((l) => {
         const active = path === l.href || path.startsWith(`${l.href}/`);
         return (
-          <Link key={l.href} href={l.href} aria-current={active ? "page" : undefined}
+          <Link key={l.href} href={l.href} prefetch={false} aria-current={active ? "page" : undefined}
             className={`relative shrink-0 px-2 py-4 text-[11px] font-semibold uppercase tracking-[0.1em] transition-colors sm:px-3 sm:text-xs sm:tracking-[0.18em] ${
               active ? "text-amber-300" : "text-zinc-400 hover:text-zinc-100"
             }`}>
