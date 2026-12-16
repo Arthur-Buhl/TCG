@@ -78,7 +78,15 @@ export default function Card({ title, imageUrl, photoSlot, rarity, isHolo = fals
                 <HoloReliefPhoto src={imageUrl} alt={title} />
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element -- images déjà compressées en WebP côté admin
-                <img src={imageUrl} alt={title} className="h-full w-full select-none object-cover" draggable={false} />
+                <img
+                  src={imageUrl}
+                  alt={title}
+                  loading={interactive ? "eager" : "lazy"}
+                  decoding="async"
+                  crossOrigin="anonymous"
+                  className="h-full w-full select-none object-cover"
+                  draggable={false}
+                />
               )
             ) : (
               <div className="grid h-full w-full place-items-center font-mono text-[3cqw] text-zinc-600">[ PHOTO ]</div>

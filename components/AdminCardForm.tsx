@@ -10,6 +10,16 @@ import CropEditor from "./CropEditor";
 import { ImageGrid, uploadToLibrary } from "./ImageLibrary";
 import { useT } from "./I18nProvider";
 
+const CARDS_PUBLIC_MARKER = "/storage/v1/object/public/cards/";
+
+function cardsStoragePath(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const idx = url.indexOf(CARDS_PUBLIC_MARKER);
+  if (idx === -1) return null;
+  const path = decodeURIComponent(url.slice(idx + CARDS_PUBLIC_MARKER.length).split("?")[0]);
+  return path || null;
+}
+
 const input = "w-full rounded-lg bg-zinc-900 border border-zinc-700 px-3 py-2 text-sm outline-none focus:border-amber-400";
 
 export default function AdminCardForm({ cardNumber, card, images, onDeleted }: { cardNumber: number; card?: CardT; images: AdminImage[]; onDeleted?: () => void }) {
@@ -62,9 +72,14 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
     if (!window.confirm(a.deleteConfirm(cardNo(cardNumber), card.name))) return;
     setSaving(true);
     setStatus(null);
-    const { data, error } = await createClient().from("cards").delete().eq("id", card.id).select("id");
+    const supabase = createClient();
+    const oldPath = cardsStoragePath(card.image_url);
+    const { data, error } = await supabase.from("cards").delete().eq("id", card.id).select("id");
     setSaving(false);
     if (error || !data?.length) return setStatus(a.error(error?.message ?? a.deleteRefused));
+    if (oldPath) {
+      await supabase.storage.from("cards").remove([oldPath]).catch(() => {});
+    }
     onDeleted?.();
     router.refresh();
   }
@@ -75,7 +90,9 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
     setStatus(null);
     try {
       const supabase = createClient();
+      const prevPath = cardsStoragePath(card?.image_url);
       let image_url = card?.image_url ?? null;
+      let uploadedPath: string | null = null;
 
       if (src && imageDirty) {
         if (!img) throw new Error(a.imageNotLoaded);
@@ -87,6 +104,7 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
           contentType: "image/webp",
         });
         if (error) throw error;
+        uploadedPath = path;
         image_url = supabase.storage.from("cards").getPublicUrl(path).data.publicUrl;
       }
 
@@ -97,6 +115,10 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
         { onConflict: "card_number" },
       );
       if (error) throw error;
+
+      if (uploadedPath && prevPath && prevPath !== uploadedPath) {
+        await supabase.storage.from("cards").remove([prevPath]).catch(() => {});
+      }
 
       if (!card) pickImage(null);
       else setImageDirty(false);

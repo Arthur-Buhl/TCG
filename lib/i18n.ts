@@ -142,6 +142,9 @@ const fr = {
     libInfo: "Visibles par les admins uniquement. Une image passe en « Déjà fait » dès qu'une carte est créée avec.",
     addImages: "Ajouter des images", sending: "Envoi…",
     filterTodo: (n: number) => `À faire (${n})`, filterDone: (n: number) => `Déjà faites (${n})`, filterAll: (n: number) => `Toutes (${n})`,
+    purgeDone: (n: number) => `Purger les faites (${n})`,
+    purgeDoneConfirm: (n: number) => `Supprimer définitivement ${n} image(s) déjà utilisée(s) de la bibliothèque ? Les cartes créées gardent leur photo.`,
+    purged: (n: number) => `${n} image(s) supprimée(s) ✓`,
   },
 };
 
@@ -274,6 +277,9 @@ const en: Dict = {
     libInfo: "Visible to admins only. An image becomes “Already done” as soon as a card is created with it.",
     addImages: "Add images", sending: "Uploading…",
     filterTodo: (n) => `To do (${n})`, filterDone: (n) => `Already done (${n})`, filterAll: (n) => `All (${n})`,
+    purgeDone: (n) => `Purge done (${n})`,
+    purgeDoneConfirm: (n) => `Permanently delete ${n} already-used image(s) from the library? Existing cards keep their photo.`,
+    purged: (n) => `${n} image(s) deleted ✓`,
   },
 };
 

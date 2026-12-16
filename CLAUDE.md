@@ -47,6 +47,7 @@ Déployé sur Vercel (`main` → production). Variables : `NEXT_PUBLIC_SUPABASE_
 15. `leaderboard.sql` : fonction `get_leaderboard()` (classement par pool — admins entre admins, joueurs entre joueurs — par % de cartes possédées + détail par rareté et holo).
 16. `pack_stack.sql` : recharge d'1 booster toutes les 30 min, cumulable jusqu'à 10 pour les joueurs normaux (remplace `open_pack()` de `drop_rates.sql` en conservant `rarity_weights`).
 17. `admin_secrete_each.sql` : chaque admin peut tirer 1 exemplaire de chaque carte Secrète (`unique`), sans rien changer pour les joueurs normaux (1/1 global).
+18. `cards_storage_delete.sql` : droit de suppression sur le bucket `cards` pour les admins (nettoyage des anciennes photos lors de l'édition/suppression d'une carte).
 
 Après ta propre inscription : `update public.profiles set is_admin = true where username = 'TON_PSEUDO';`
 

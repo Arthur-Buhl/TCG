@@ -13,5 +13,5 @@ export async function compressImage(file: File, maxWidth = 600, quality = 0.8): 
   return blob;
 }
 
-/** Version « bibliothèque » : plus grande (1600px) pour garder de la définition au recadrage. */
-export const compressForLibrary = (file: File) => compressImage(file, 1600, 0.85);
+/** Version « bibliothèque » : 1200px max en WebP 0.78, suffisant pour le recadrage 600×725 tout en économisant le Storage. */
+export const compressForLibrary = (file: File) => compressImage(file, 1200, 0.78);
