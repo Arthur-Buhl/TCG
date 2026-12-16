@@ -13,6 +13,12 @@ const CARD_VIDEOS: Record<string, string> = {
   "secrete louis": "/videos/Lu%C3%ACs.mp4",
   "secret luis": "/videos/Lu%C3%ACs.mp4",
   "secrete luis": "/videos/Lu%C3%ACs.mp4",
+  "voldemort": "/videos/Voldemor.mp4",
+  "voldemor": "/videos/Voldemor.mp4",
+  "secret voldemort": "/videos/Voldemor.mp4",
+  "secrete voldemort": "/videos/Voldemor.mp4",
+  "secret voldemor": "/videos/Voldemor.mp4",
+  "secrete voldemor": "/videos/Voldemor.mp4",
 };
 
 /** Retourne l'URL de la vidéo immersive associée à une carte (null si aucune). */
