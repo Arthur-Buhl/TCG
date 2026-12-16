@@ -22,7 +22,18 @@ export default function LoginPage() {
           </button>
         ))}
       </div>
-      <h1 className="mb-8 text-center text-3xl font-bold tracking-tight">Code Omerta</h1>
+      <div className="mb-8 flex flex-col items-center">
+        {/* eslint-disable-next-line @next/next/no-img-element -- logo statique WebP local */}
+        <img
+          src="/logo.webp"
+          alt="Code Omerta"
+          width={96}
+          height={96}
+          draggable={false}
+          className="mb-2 h-24 w-24 select-none object-contain"
+        />
+        <h1 className="text-center font-serif text-3xl font-bold tracking-wide text-amber-200">Code Omerta</h1>
+      </div>
 
       <div className="mb-6 grid grid-cols-2 rounded-lg bg-zinc-900 p-1 text-sm">
         {(["in", "up"] as const).map((m) => (

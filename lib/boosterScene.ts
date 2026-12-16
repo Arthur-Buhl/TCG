@@ -259,6 +259,21 @@ function packNormalTexture() {
   return t;
 }
 
+let boosterLogoImg: HTMLImageElement | null = null;
+let onBoosterLogoLoaded: (() => void) | null = null;
+
+function ensureBoosterLogo() {
+  if (boosterLogoImg || typeof Image === "undefined") return;
+  const img = new Image();
+  img.decoding = "async";
+  img.onload = () => {
+    onBoosterLogoLoaded?.();
+  };
+  img.src = "/logo.webp";
+  boosterLogoImg = img;
+}
+if (typeof Image !== "undefined") ensureBoosterLogo();
+
 /** Visuel imprimé du paquet (face avant ou arrière) : esthétique prestige lisse façon booster Pokémon. */
 function packTexture(front: boolean, label = "") {
   const cw = 1024, ch = Math.round((1024 * H) / W);
@@ -332,71 +347,93 @@ function packTexture(front: boolean, label = "") {
     ctx.stroke();
 
     // Emblème central sculpté
-    // Anneau extérieur à repères
-    ctx.save();
-    ctx.strokeStyle = "rgba(240,206,120,0.35)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 224, 0, Math.PI * 2);
-    ctx.stroke();
-    for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * Math.PI * 2;
-      const r0 = i % 6 === 0 ? 210 : 217;
-      const r1 = i % 6 === 0 ? 236 : 229;
-      ctx.strokeStyle = i % 6 === 0 ? "#f4d787" : "rgba(240,206,120,0.45)";
-      ctx.lineWidth = i % 6 === 0 ? 4 : 2;
+    ensureBoosterLogo();
+    if (boosterLogoImg && boosterLogoImg.complete && boosterLogoImg.naturalWidth > 0) {
+      // Fin cercle collector discret derrière le logo (sans l'écraser ni le rogner)
+      ctx.save();
+      ctx.strokeStyle = "rgba(240,206,120,0.26)";
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
-      ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+      ctx.arc(cx, cy, 250, 0, Math.PI * 2);
       ctx.stroke();
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        ctx.strokeStyle = i % 3 === 0 ? "rgba(244,215,135,0.55)" : "rgba(240,206,120,0.28)";
+        ctx.lineWidth = i % 3 === 0 ? 3 : 2;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * 244, cy + Math.sin(a) * 244);
+        ctx.lineTo(cx + Math.cos(a) * 258, cy + Math.sin(a) * 258);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      ctx.drawImage(boosterLogoImg, cx - 290, cy - 290, 580, 580);
+    } else {
+      // Fallback instantané avant le décodage de /logo.webp : anneau extérieur + médaillon + étoile sculptée
+      ctx.save();
+      ctx.strokeStyle = "rgba(240,206,120,0.35)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 224, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
+        const r0 = i % 6 === 0 ? 210 : 217;
+        const r1 = i % 6 === 0 ? 236 : 229;
+        ctx.strokeStyle = i % 6 === 0 ? "#f4d787" : "rgba(240,206,120,0.45)";
+        ctx.lineWidth = i % 6 === 0 ? 4 : 2;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+        ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Médaillon sombre + double anneau doré métallique
+      const med = ctx.createRadialGradient(cx, cy - 30, 20, cx, cy, 192);
+      med.addColorStop(0, "#2f2518");
+      med.addColorStop(0.65, "#120f0c");
+      med.addColorStop(1, "#08070a");
+      ctx.fillStyle = med;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 190, 0, Math.PI * 2);
+      ctx.fill();
+
+      const ringG = ctx.createLinearGradient(cx - 190, cy - 190, cx + 190, cy + 190);
+      ringG.addColorStop(0, "#fff0bd");
+      ringG.addColorStop(0.32, "#c89b42");
+      ringG.addColorStop(0.55, "#fbe49e");
+      ringG.addColorStop(0.82, "#8f6b28");
+      ringG.addColorStop(1, "#f2cf78");
+      ctx.strokeStyle = ringG;
+      ctx.lineWidth = 14;
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(250,231,174,0.45)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 162, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.save();
+      ctx.fillStyle = "rgba(250,224,148,0.22)";
+      ctx.translate(cx, cy);
+      ctx.rotate(Math.PI / 4);
+      drawStar4(ctx, 0, 0, 108, 16);
+      ctx.fill();
+      ctx.restore();
+
+      const starG = ctx.createLinearGradient(cx, cy - 130, cx, cy + 130);
+      starG.addColorStop(0, "#fff9e2");
+      starG.addColorStop(0.45, "#f3cf73");
+      starG.addColorStop(1, "#b88934");
+      ctx.fillStyle = starG;
+      ctx.shadowColor = "rgba(255,224,140,0.45)";
+      ctx.shadowBlur = 24;
+      drawStar4(ctx, cx, cy, 132, 24);
+      ctx.fill();
+      ctx.shadowBlur = 0;
     }
-    ctx.restore();
-
-    // Médaillon sombre + double anneau doré métallique
-    const med = ctx.createRadialGradient(cx, cy - 30, 20, cx, cy, 192);
-    med.addColorStop(0, "#2f2518");
-    med.addColorStop(0.65, "#120f0c");
-    med.addColorStop(1, "#08070a");
-    ctx.fillStyle = med;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 190, 0, Math.PI * 2);
-    ctx.fill();
-
-    const ringG = ctx.createLinearGradient(cx - 190, cy - 190, cx + 190, cy + 190);
-    ringG.addColorStop(0, "#fff0bd");
-    ringG.addColorStop(0.32, "#c89b42");
-    ringG.addColorStop(0.55, "#fbe49e");
-    ringG.addColorStop(0.82, "#8f6b28");
-    ringG.addColorStop(1, "#f2cf78");
-    ctx.strokeStyle = ringG;
-    ctx.lineWidth = 14;
-    ctx.stroke();
-
-    ctx.strokeStyle = "rgba(250,231,174,0.45)";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 162, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Étoile centrale sculptée (double éclat)
-    ctx.save();
-    ctx.fillStyle = "rgba(250,224,148,0.22)";
-    ctx.translate(cx, cy);
-    ctx.rotate(Math.PI / 4);
-    drawStar4(ctx, 0, 0, 108, 16);
-    ctx.fill();
-    ctx.restore();
-
-    const starG = ctx.createLinearGradient(cx, cy - 130, cx, cy + 130);
-    starG.addColorStop(0, "#fff9e2");
-    starG.addColorStop(0.45, "#f3cf73");
-    starG.addColorStop(1, "#b88934");
-    ctx.fillStyle = starG;
-    ctx.shadowColor = "rgba(255,224,140,0.45)";
-    ctx.shadowBlur = 24;
-    drawStar4(ctx, cx, cy, 132, 24);
-    ctx.fill();
-    ctx.shadowBlur = 0;
 
     // Ligne décorative sous le sceau
     const divY = topY + (botY - topY) * 0.60;
@@ -694,6 +731,17 @@ function createPooledEngine(initialHost: HTMLElement, initialOpts: Options): Poo
   const stripMeshes = [new THREE.Mesh(stripFront, stripMatF), new THREE.Mesh(stripBack, stripMatB)];
   pack.add(...stripMeshes);
   const stripBase = [stripFront, stripBack].map((g) => (g.getAttribute("position").array as Float32Array).slice());
+
+  onBoosterLogoLoaded = () => {
+    const nextTex = packTexture(true, currentLabel);
+    frontMat.map = nextTex;
+    stripMatF.map = nextTex;
+    frontMat.needsUpdate = true;
+    stripMatF.needsUpdate = true;
+    frontTex.dispose();
+    frontTex = nextTex;
+    if (!running) renderer.render(scene, camera);
+  };
 
   // Lumière verticale qui sort proprement de l'ouverture du paquet
   const glowTex = glowTexture();
@@ -1253,6 +1301,7 @@ function createPooledEngine(initialHost: HTMLElement, initialOpts: Options): Poo
     },
     isContextLost: () => Boolean(renderer.getContext()?.isContextLost?.()),
     destroy() {
+      onBoosterLogoLoaded = null;
       hibernate();
       el.removeEventListener("pointerdown", onDown);
       el.removeEventListener("pointermove", onMove);

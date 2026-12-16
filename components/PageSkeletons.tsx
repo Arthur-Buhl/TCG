@@ -10,7 +10,8 @@ export function OpenSkeleton() {
           <div className="h-full w-full animate-pulse overflow-hidden rounded-xl border border-amber-400/20 bg-gradient-to-b from-amber-500/15 via-zinc-900/90 to-amber-500/15">
             <div className="h-[9.5%] border-b border-amber-300/15 bg-amber-400/10" />
             <div className="flex h-[82%] items-center justify-center">
-              <div className="h-16 w-16 rounded-full border border-amber-400/20 bg-amber-400/10" />
+              {/* eslint-disable-next-line @next/next/no-img-element -- logo statique WebP local */}
+              <img src="/logo.webp" alt="" draggable={false} className="h-20 w-20 select-none object-contain opacity-85" />
             </div>
             <div className="h-[8.5%] border-t border-amber-300/15 bg-amber-400/10" />
           </div>
