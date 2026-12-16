@@ -165,6 +165,27 @@ export default function ImageLibrary({ images }: { images: AdminImage[] }) {
   const doneCount = visibleImages.length - todoCount;
   const filteredImages = visibleImages.filter((i) => (filter === "todo" ? !isDone(i) : filter === "done" ? isDone(i) : true));
 
+  async function purgeDone() {
+    const targets = visibleImages.filter((i) => isDone(i));
+    if (!targets.length || !window.confirm(a.purgeDoneConfirm(targets.length))) return;
+    setBusy(true);
+    setStatus(null);
+    const supabase = createClient();
+    const { data, error } = await supabase.from("admin_images").delete().in("id", targets.map((t) => t.id)).select("id, path");
+    if (error || !data?.length) {
+      setBusy(false);
+      return setStatus(a.error(error?.message ?? a.deleteRefused));
+    }
+    const paths = data.map((d) => d.path as string);
+    await supabase.storage.from("admin-images").remove(paths).catch(() => {});
+    await Promise.all(paths.map((p) => removeCachedBlob(p)));
+    const deleted = Object.fromEntries(data.map((d) => [d.id as string, true]));
+    setRemovedIds((r) => ({ ...r, ...deleted }));
+    setBusy(false);
+    setStatus(a.purged(data.length));
+    router.refresh();
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
@@ -172,6 +193,16 @@ export default function ImageLibrary({ images }: { images: AdminImage[] }) {
           {busy ? a.sending : a.addImages}
           <input ref={input} type="file" accept="image/*" multiple disabled={busy} className="hidden" onChange={(e) => upload(e.target.files)} />
         </label>
+        {doneCount > 0 && (
+          <button
+            type="button"
+            onClick={purgeDone}
+            disabled={busy}
+            className="rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 hover:border-red-500/60 hover:text-red-300 disabled:opacity-50"
+          >
+            {a.purgeDone(doneCount)}
+          </button>
+        )}
         {status && <span className="text-sm text-zinc-400">{status}</span>}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">

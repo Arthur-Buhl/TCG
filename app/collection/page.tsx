@@ -10,7 +10,7 @@ export default async function CollectionPage() {
   const [{ supabase }, t] = await Promise.all([requireProfile(), getT()]);
 
   const [{ data: cards }, { data: owned }, { data: feed }] = await Promise.all([
-    supabase.from("cards").select("*, discoverer:profiles!cards_first_discovered_by_fkey(username)").order("card_number"),
+    supabase.from("cards").select("id, card_number, name, rarity, image_url, first_discovered_by, discoverer:profiles!cards_first_discovered_by_fkey(username)").order("card_number"),
     supabase.from("user_cards").select("card_id, quantity, holo_quantity"),
     supabase.from("pulls_log").select("id, created_at, is_holo, profiles(username), cards(card_number, name)")
       .order("created_at", { ascending: false }).limit(10),
@@ -18,7 +18,7 @@ export default async function CollectionPage() {
 
   const qty = new Map((owned ?? []).map((o) => [o.card_id as string, o.quantity as number]));
   const holo = new Map((owned ?? []).map((o) => [o.card_id as string, (o.holo_quantity ?? 0) as number]));
-  const all = (cards ?? []) as CardRow[];
+  const all = (cards ?? []) as unknown as CardRow[];
   const total = all.length;
   const count = all.filter((c) => qty.has(c.id)).length;
   const entries: CollectionEntry[] = all.map((c) => ({
@@ -28,16 +28,14 @@ export default async function CollectionPage() {
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-2xl font-bold">Code Omerta</h1>
-        {total > 0 && count === total && (
-          <span className="rounded-full bg-amber-400 px-3 py-1 text-sm font-bold text-zinc-950">{t.collection.complete}</span>
-        )}
-      </div>
-
       <div className="mb-8">
-        <div className="mb-1 flex justify-between text-sm text-zinc-400">
-          <span>{count} / {total}</span><span>{pct}%</span>
+        <div className="mb-1.5 flex items-center justify-between text-sm text-zinc-400">
+          <span>{count} / {total}</span>
+          {total > 0 && count === total ? (
+            <span className="rounded-full bg-amber-400 px-2.5 py-0.5 text-xs font-bold text-zinc-950">{t.collection.complete}</span>
+          ) : (
+            <span>{pct}%</span>
+          )}
         </div>
         <div className="h-2 overflow-hidden rounded-full bg-zinc-800" role="progressbar" aria-valuenow={count} aria-valuemin={0} aria-valuemax={total}>
           <div className="h-full bg-amber-400 transition-all" style={{ width: `${pct}%` }} />
@@ -46,9 +44,9 @@ export default async function CollectionPage() {
 
       <CollectionGrid entries={entries} />
 
-      <section className="mt-12">
-        <h2 className="mb-3 text-lg font-semibold">{t.collection.feedTitle}</h2>
-        {feed?.length ? (
+      {!!feed?.length && (
+        <section className="mt-12">
+          <h2 className="mb-3 text-lg font-semibold">{t.collection.feedTitle}</h2>
           <ul className="divide-y divide-zinc-800 rounded-xl border border-zinc-800">
             {(feed as unknown as FeedRow[]).map((f) => (
               <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
@@ -62,10 +60,8 @@ export default async function CollectionPage() {
               </li>
             ))}
           </ul>
-        ) : (
-          <p className="text-sm text-zinc-500">{t.collection.feedEmpty}</p>
-        )}
-      </section>
+        </section>
+      )}
     </main>
   );
 }

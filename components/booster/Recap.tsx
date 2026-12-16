@@ -3,7 +3,6 @@
 import { useCallback, useState } from "react";
 import { motion } from "motion/react";
 import { cardNo, type Slot } from "@/lib/types";
-import TornPack from "./TornPack";
 import Card from "../Card";
 import CardInspector from "../CardInspector";
 import { useT } from "../I18nProvider";
@@ -17,13 +16,7 @@ export default function Recap({ slots, onAgain }: { slots: Slot[]; onAgain: () =
 
   return (
     <div className="flex flex-col items-center gap-8">
-      <div className="flex items-center gap-4">
-        <TornPack />
-        <div>
-          <h2 className="text-xl font-bold">{t.open.yourPull}</h2>
-          <p className="text-xs text-zinc-500">{t.open.inspectHint}</p>
-        </div>
-      </div>
+      <h2 className="text-xl font-bold">{t.open.yourPull}</h2>
       <div className="grid w-full grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
         {slots.map((s, i) => (
           <motion.div key={i} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.08 }}>

@@ -43,6 +43,13 @@ Déployé sur Vercel (`main` → production). Variables : `NEXT_PUBLIC_SUPABASE_
 11. `trades_market.sql` : marché des échanges (table `trade_listings`, `trade_offers.listing_id`, fonctions `create_listing`, `cancel_listing`, `offer_on_listing` ; remplace `trade_overview`, `respond_trade_offer` et `trade_cleanup`).
 12. `usernames_unique.sql` : pseudos uniques sans tenir compte des majuscules (index sur `lower(trim(username))`) + `username_available()` vérifiée à l'inscription.
 13. `drop_rates.sql` : table `rarity_weights` + `set_rarity_weights()` (admin, total 1000 ‰) ; remplace `open_pack()` pour lire les poids. Après ça, ne plus ré-exécuter `admin_pool.sql` ni `open_pack_v2.sql`.
+14. `trades_v2.sql` : marché public limité à 24 h + échanges privés en 2 étapes (table `private_trades`, fonctions `create_private_trade`, `counter_private_trade`, `respond_private_trade`, `cancel_private_trade` ; remplace `trade_overview`, `trade_cleanup`, `offer_on_listing` et `respond_trade_offer`).
+15. `leaderboard.sql` : fonction `get_leaderboard()` (classement par pool — admins entre admins, joueurs entre joueurs — par % de cartes possédées + détail par rareté et holo).
+16. `pack_stack.sql` : recharge d'1 booster toutes les 30 min, cumulable jusqu'à 10 pour les joueurs normaux (remplace `open_pack()` de `drop_rates.sql` en conservant `rarity_weights`).
+17. `admin_secrete_each.sql` : chaque admin peut tirer 1 exemplaire de chaque carte Secrète (`unique`), sans rien changer pour les joueurs normaux (1/1 global).
+18. `cards_storage_delete.sql` : droit de suppression sur le bucket `cards` pour les admins (nettoyage des anciennes photos lors de l'édition/suppression d'une carte).
+19. `count_pending_trades.sql` : fonction RPC `count_pending_trades()` qui regroupe en 1 appel les 3 compteurs d'échanges en attente de la barre du haut.
+20. `db_cleanup.sql` : payload JSON allégé (`card_public_json()`) dans `trade_overview()` et purge auto des échanges résolus > 7 j et anciens `pulls_log` (> 100 derniers).
 
 Après ta propre inscription : `update public.profiles set is_admin = true where username = 'TON_PSEUDO';`
 

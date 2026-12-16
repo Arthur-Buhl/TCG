@@ -7,7 +7,9 @@ const fmt = (ms: number) => {
   return [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60].map((n) => String(n).padStart(2, "0")).join(":");
 };
 
-export default function Countdown({ target, onDone }: { target: number; onDone: () => void }) {
+export default function Countdown({ target, onDone, className = "font-serif text-3xl font-semibold tracking-wide tabular-nums text-zinc-200" }: {
+  target: number; onDone: () => void; className?: string;
+}) {
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -19,5 +21,5 @@ export default function Countdown({ target, onDone }: { target: number; onDone: 
     if (now >= target) onDone();
   }, [now, target, onDone]);
 
-  return <span className="font-mono text-4xl tabular-nums">{fmt(target - now)}</span>;
+  return <span className={className}>{fmt(target - now)}</span>;
 }

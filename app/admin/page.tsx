@@ -3,19 +3,21 @@ import AdminCards from "@/components/AdminCards";
 import InviteManager, { type Invite } from "@/components/InviteManager";
 import { requireProfile } from "@/lib/supabase/server";
 import { getT } from "@/lib/i18n-server";
-import type { AdminImage, Card, Rarity } from "@/lib/types";
+import type { AdminImage, Card, Rarity, SecretMode } from "@/lib/types";
 
 export default async function AdminPage() {
   const [{ supabase, profile }, t] = await Promise.all([requireProfile(), getT()]);
   if (!profile.is_admin) notFound();
 
   const [{ data }, { data: mine }] = await Promise.all([
-    supabase.from("cards").select("*").order("card_number"),
+    supabase.from("cards").select("id, card_number, name, rarity, image_url, source_image_id").order("card_number"),
     supabase.from("user_cards").select("card_id, quantity"),
   ]);
   // Poids de drop (null si drop_rates.sql n'a pas encore été exécuté)
   const { data: w, error: wErr } = await supabase.from("rarity_weights").select("rarity, weight");
   const weights = wErr ? null : (Object.fromEntries((w ?? []).map((x) => [x.rarity, x.weight])) as Record<Rarity, number>);
+  const { data: sRow, error: sErr } = await supabase.from("app_settings").select("value").eq("key", "secret_mode").maybeSingle();
+  const secretMode: SecretMode | null = sErr ? null : ((sRow?.value as SecretMode | undefined) ?? "global_unique");
   // Exemplaires possédés par l'admin (pour le tri par doublons)
   const owned: Record<string, number> = Object.fromEntries((mine ?? []).map((m) => [m.card_id as string, m.quantity as number]));
   const cards = (data ?? []) as Card[];
@@ -46,7 +48,7 @@ export default async function AdminPage() {
       <h1 className="mb-6 text-2xl font-bold">Admin</h1>
       <InviteManager invites={invites} />
       <h2 className="mb-4 text-lg font-semibold">{t.admin.cards}</h2>
-      <AdminCards cards={cards} nextNumber={nextNumber} images={images} owned={owned} weights={weights} />
+      <AdminCards cards={cards} nextNumber={nextNumber} images={images} owned={owned} weights={weights} secretMode={secretMode} />
     </main>
   );
 }

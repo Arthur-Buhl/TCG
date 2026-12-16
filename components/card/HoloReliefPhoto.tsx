@@ -12,11 +12,11 @@ type RarityTint = {
 };
 
 const RARITY_TINTS: Record<Rarity, RarityTint> = {
-  commun: { primary: [0.98, 0.88, 0.58], secondary: [1.0, 0.96, 0.82], prismatic: 0 },
-  rare: { primary: [0.98, 0.88, 0.58], secondary: [1.0, 0.96, 0.82], prismatic: 0 },
-  epique: { primary: [0.85, 0.68, 1.0], secondary: [0.96, 0.91, 1.0], prismatic: 0 },
-  legendaire: { primary: [1.0, 0.9, 0.56], secondary: [1.0, 0.97, 0.84], prismatic: 0 },
-  prismatique: { primary: [0.52, 0.88, 1.0], secondary: [0.94, 0.68, 1.0], prismatic: 1 },
+  commun: { primary: [1.0, 0.84, 0.42], secondary: [1.0, 0.95, 0.78], prismatic: 0.35 },
+  rare: { primary: [1.0, 0.84, 0.42], secondary: [1.0, 0.95, 0.78], prismatic: 0.35 },
+  epique: { primary: [0.84, 0.62, 1.0], secondary: [1.0, 0.86, 0.45], prismatic: 0.45 },
+  legendaire: { primary: [0.48, 0.82, 1.0], secondary: [1.0, 0.88, 0.48], prismatic: 0.55 },
+  prismatique: { primary: [0.45, 0.88, 1.0], secondary: [0.96, 0.56, 1.0], prismatic: 1.0 },
   unique: { primary: [0.42, 0.94, 1.0], secondary: [0.94, 0.98, 1.0], prismatic: 0 },
 };
 
@@ -79,18 +79,15 @@ const FRAGMENT_SHADER = `
 
       // Grosse déchirure principale (70%-80%) alignée sur les tranches horizontales du cadre
       if (p >= 0.70 && p <= 0.80) {
-        // Bande médiane-basse (alignée sur carte Y 54%..74% = photo vUv.y 0.48..0.79)
         if (vUv.y >= 0.48 && vUv.y <= 0.79) {
           if (p >= 0.71 && p < 0.75) dx = -0.052;
           else if (p >= 0.75 && p < 0.78) dx = 0.040;
           else if (p >= 0.78) dx = -0.022;
         }
-        // Bande inférieure (alignée sur tranche basse du cadre)
         else if (vUv.y >= 0.94) {
           if (p >= 0.72 && p < 0.76) dx = 0.044;
           else if (p >= 0.76) dx = -0.028;
         }
-        // Fine micro-bande supérieure
         else if (vUv.y >= 0.06 && vUv.y <= 0.14) {
           if (p >= 0.72 && p < 0.755) dx = 0.026;
         }
@@ -107,62 +104,59 @@ const FRAGMENT_SHADER = `
       float b = texture2D(uTex, clamp(gUv - vec2(chroma, 0.0), 0.001, 0.999)).b;
       base.rgb = vec3(r, base.g, b);
     }
-    float baseLuma = luma(base.rgb);
 
-    // Multi-scale Sobel emboss : biseau 3D physique net de 2-3px sur les vrais contours
-    vec2 g1 = sobelGrad(gUv, uTexelSize * 1.5);
-    vec2 g2 = sobelGrad(gUv, uTexelSize * 3.5);
-    float gx = g1.x * 0.55 + g2.x * 1.15;
-    float gy = g1.y * 0.55 + g2.y * 1.15;
+    // 2-scale Sobel emboss : biseau 3D fluide sur les vrais contours du sujet
+    vec2 g1 = sobelGrad(gUv, uTexelSize * 1.4);
+    vec2 g2 = sobelGrad(gUv, uTexelSize * 3.0);
+    float gx = g1.x * 0.5 + g2.x * 0.7;
+    float gy = g1.y * 0.5 + g2.y * 0.7;
     float edge = length(vec2(gx, gy));
+    float reliefWeight = smoothstep(0.025, 0.25, edge);
 
-    // Grain métal brossé anisotrope type Displate Limited Edition
-    float brushFine = sin(vUv.y * 460.0 + vUv.x * 24.0) * 0.14;
-    float brushMicro = sin(vUv.y * 920.0 - vUv.x * 40.0) * 0.06;
-    float brushGrain = brushFine + brushMicro;
-
-    vec3 N = normalize(vec3(-gx * 3.4, -gy * 3.4 + brushGrain, 0.72));
+    vec3 N = normalize(vec3(-gx * 3.0, -gy * 3.0, 0.75));
 
     // Direction lumineuse pilotée par le tilt (+ léger drift au repos)
     vec2 tiltOffset = (uTilt - 0.5) * 2.0;
     float tiltMag = clamp(length(tiltOffset), 0.0, 1.0);
-    float drift = sin(uTime * 0.9) * 0.08;
+    float activity = 0.32 + tiltMag * 0.68;
+    float drift = sin(uTime * 0.9) * 0.06;
     vec3 L = normalize(vec3(tiltOffset.x * 1.45 + drift, -tiltOffset.y * 1.25 - 0.22, 0.95));
     vec3 V = vec3(0.0, 0.0, 1.0);
     vec3 H = normalize(L + V);
 
     float ndotl = dot(N, L);
     float ndoth = max(dot(N, H), 0.0);
-    float reliefWeight = smoothstep(0.03, 0.32, edge);
 
-    // Ombre + lumière tactile sur chaque arête embossée
-    float embossShade = mix(0.84, 1.18, clamp(ndotl * 0.5 + 0.5, 0.0, 1.0));
-    vec3 sculptedBase = mix(base.rgb, base.rgb * embossShade, clamp(reliefWeight * 0.85 + 0.18, 0.0, 1.0));
-    // Modulation discrète du grain brossé métallique sur la plaque
-    sculptedBase *= 1.0 + brushGrain * (0.12 + tiltMag * 0.22);
+    // Ombre + lumière fluide embossée sur les contours 3D
+    float embossShade = mix(0.84, 1.16, clamp(ndotl * 0.5 + 0.5, 0.0, 1.0));
+    vec3 sculptedBase = mix(base.rgb, base.rgb * embossShade, clamp(reliefWeight * 0.85 + 0.12, 0.0, 1.0));
 
-    // Vernis sélectif 3D brillant (arêtes + zones claires du sujet)
-    float spec = pow(ndoth, 16.0);
-    float varnishMask = clamp(reliefWeight * 1.1 + smoothstep(0.45, 0.92, baseLuma) * 0.45, 0.0, 1.0);
+    // Onde lumineuse métallique / holographique lisse qui traverse la photo au tilt
+    float sweepCoord = gUv.x * 0.85 + gUv.y * 0.45 - tiltOffset.x * 1.15 - tiltOffset.y * 0.55 + sin(uTime * 0.9) * 0.05;
+    float bandWide = exp(-pow((sweepCoord - 0.62) * 3.0, 2.0));
+    float bandSharp = exp(-pow((sweepCoord - 0.62) * 8.5, 2.0));
+    float bandSub = exp(-pow((sweepCoord - 0.18) * 5.2, 2.0)) * 0.55;
+    float sweepIntensity = clamp(bandWide * 0.65 + bandSharp * 0.75 + bandSub, 0.0, 1.0);
 
-    // Bande de lumière métallique diagonale qui s'intensifie quand on incline sur le côté
-    float sweepPos = gUv.x * 0.82 + gUv.y * 0.36 - tiltOffset.x * 0.75 + tiltOffset.y * 0.25;
-    float sheen = exp(-pow((sweepPos - 0.52) * 3.8, 2.0)) * (0.12 + tiltMag * 0.21);
+    // Spectre irisé cosinus combiné aux teintes de la rareté
+    vec3 rainbow = 0.5 + 0.5 * cos(6.28318 * (sweepCoord * 1.35 + tiltOffset.x * 0.55 + gUv.y * 0.35 + vec3(0.0, 0.33, 0.67)));
+    float nacreMix = 0.5 + 0.5 * sin(sweepCoord * 6.28318 + tiltOffset.x * 2.2);
+    vec3 rarityFoil = mix(uPrimaryTint, uSecondaryTint, nacreMix);
+    vec3 foilColor = mix(rarityFoil, rainbow, uPrismatic * 0.82);
 
-    vec3 primaryTint = uPrimaryTint;
-    vec3 secondaryTint = uSecondaryTint;
-    if (uPrismatic > 0.5) {
-      float nacre = 0.5 + 0.5 * sin(sweepPos * 6.2831 + uTilt.x * 2.5);
-      primaryTint = mix(uPrimaryTint, uSecondaryTint, nacre);
-      secondaryTint = mix(uSecondaryTint, uPrimaryTint, nacre);
-    }
+    // Reflet satiné fluide (reste visible même sur les zones claires, sans aucune trame)
+    float foilStrength = clamp((sweepIntensity * 0.36 + reliefWeight * 0.08) * activity, 0.0, 0.52);
+    vec3 metallicPhoto = mix(
+      sculptedBase,
+      sculptedBase * (0.78 + 0.44 * foilColor) + foilColor * 0.24,
+      foilStrength
+    );
 
-    vec3 highlight =
-      primaryTint * (spec * (0.22 + varnishMask * 0.68)) +
-      secondaryTint * (sheen * (0.34 + reliefWeight * 0.5)) +
-      vec3(0.25, 0.88, 1.0) * max(scanFlash, 0.0);
+    // Reflet spéculaire net sur les arêtes 3D embossées
+    float edgeSpec = pow(ndoth, 20.0);
+    vec3 glint = mix(uSecondaryTint, foilColor, 0.5) * (edgeSpec * (0.20 + reliefWeight * 0.68) * activity) + vec3(0.25, 0.88, 1.0) * max(scanFlash, 0.0);
 
-    vec3 outColor = clamp(sculptedBase + highlight, 0.0, 1.0);
+    vec3 outColor = clamp(metallicPhoto + glint, 0.0, 1.0);
     gl_FragColor = vec4(outColor, 1.0);
   }
 `;
@@ -342,6 +336,16 @@ export default function HoloReliefPhoto({ src, alt, rarity }: { src: string; alt
     <>
       {/* eslint-disable-next-line @next/next/no-img-element -- image de base + fallback si WebGL indisponible */}
       <img src={src} alt={alt} className="h-full w-full object-cover" />
+      {!webglReady && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 mix-blend-overlay opacity-60"
+          style={{
+            background:
+              "radial-gradient(circle at var(--mx, 50%) var(--my, 50%), rgba(255,255,255,0.65), transparent 55%), linear-gradient(var(--holo-angle, 125deg), transparent 22%, rgba(255,255,255,0.45) 48%, rgba(255,220,130,0.35) 54%, transparent 78%)",
+          }}
+        />
+      )}
       <canvas
         ref={canvasRef}
         aria-hidden="true"

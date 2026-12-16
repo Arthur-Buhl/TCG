@@ -1,6 +1,9 @@
 export const RARITIES = ["commun", "rare", "epique", "legendaire", "prismatique", "unique"] as const;
 export type Rarity = (typeof RARITIES)[number];
 
+export const SECRET_MODES = ["global_unique", "one_per_player", "unlimited"] as const;
+export type SecretMode = (typeof SECRET_MODES)[number];
+
 export const RARITY_LABEL: Record<Rarity, string> = {
   commun: "Commun",
   rare: "Rare",
@@ -14,13 +17,13 @@ export type Card = {
   id: string;
   card_number: number;
   name: string;
-  flavor_text: string;
+  flavor_text?: string;
   rarity: Rarity;
-  is_holo: boolean;
-  frame_style: string;
+  is_holo?: boolean;
+  frame_style?: string;
   image_url: string | null;
   source_image_id?: string | null;
-  first_discovered_by: string | null;
+  first_discovered_by?: string | null;
 };
 
 /** Image de la bibliothèque admin (bucket privé) ; `url` est une URL signée à durée limitée. */
@@ -29,12 +32,13 @@ export type AdminImage = { id: string; path: string; url: string; done: boolean 
 /** Une carte tirée dans un booster. `is_holo` = version holo débloquée par ce tirage (≠ `card.is_holo`, champ historique inutilisé). */
 export type Slot = { card: Card; is_new: boolean; is_holo: boolean };
 
-export type PackResult = { slots: Slot[]; next_at: string };
+export type PackResult = { slots: Slot[]; next_at: string | null; packs?: number; last_at?: string | null };
 
 /** Rang 0 (commun) → 5 (unique). */
 export const rarityRank = (r: Rarity) => RARITIES.indexOf(r);
 export const RARITY_RANK: Record<Rarity, number> = { commun: 0, rare: 1, epique: 2, legendaire: 3, prismatique: 4, unique: 5 };
 
-export const COOLDOWN_MS = 90 * 60 * 1000;
+export const COOLDOWN_MS = 30 * 60 * 1000;
+export const MAX_PACK_STACK = 10;
 
 export const cardNo = (n: number) => `#${String(n).padStart(3, "0")}`;

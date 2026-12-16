@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cardNo, type Card as CardT } from "@/lib/types";
 import InteractiveCard from "./InteractiveCard";
 import { useT } from "./I18nProvider";
@@ -24,6 +24,7 @@ export default function CardInspector({ card, holoQuantity: holoProp, quantity, 
   const isSecret = card.rarity === "unique";
   const t = useT();
   const [showHolo, setShowHolo] = useState((startHolo && holoQuantity > 0) || isSecret);
+  const backdropDown = useRef(false);
 
   useEffect(() => {
     const prevOverflow = document.body.style.overflow;
@@ -43,24 +44,43 @@ export default function CardInspector({ card, holoQuantity: holoProp, quantity, 
       role="dialog"
       aria-modal="true"
       aria-label={t.collection.inspecting(card.name)}
-      onClick={onClose}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        backdropDown.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        e.stopPropagation();
+        const shouldClose = e.target === e.currentTarget && backdropDown.current;
+        backdropDown.current = false;
+        if (shouldClose) {
+          e.preventDefault();
+          onClose();
+        }
+      }}
       className="fixed inset-0 z-50 grid place-items-center overflow-hidden bg-black/85 p-4 backdrop-blur-sm"
     >
+      <button
+        type="button"
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          onClose();
+        }}
+        aria-label={t.collection.close}
+        className="fixed right-4 top-4 z-[60] rounded-full border border-zinc-700/80 bg-zinc-900/90 px-3.5 py-2 text-sm font-medium text-zinc-200 shadow-lg backdrop-blur transition hover:border-zinc-500 hover:text-white"
+      >
+        ✕ {t.collection.close}
+      </button>
+
       <div
         onClick={(e) => e.stopPropagation()}
         className="relative flex flex-col items-center gap-4 sm:flex-row sm:items-center sm:gap-6"
       >
         <div className="relative w-[min(18rem,calc((100dvh-12rem)*0.75))] sm:w-80">
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t.collection.close}
-            className="absolute -top-2 right-0 z-10 -translate-y-full rounded-full px-3 py-1 text-sm text-zinc-300 transition hover:text-white"
-          >
-            ✕ {t.collection.close}
-          </button>
-
-          <InteractiveCard card={card} holo={effectiveHolo} />
+          <div className="relative z-0">
+            <InteractiveCard card={card} holo={effectiveHolo} />
+          </div>
 
           <div className="mt-4 space-y-1 text-center text-sm">
             <p className="font-semibold">{card.name}</p>
@@ -69,9 +89,6 @@ export default function CardInspector({ card, holoQuantity: holoProp, quantity, 
               {quantity !== undefined && quantity > 1 && ` · +${quantity - 1}`}
             </p>
             {discoverer && <p className="text-xs text-zinc-500">{t.collection.firstDrop} : {discoverer}</p>}
-            {showTab && !isSecret && holoQuantity === 0 && (
-              <p className="pt-1 text-xs text-zinc-600">{t.collection.holoNotUnlocked}</p>
-            )}
           </div>
         </div>
 

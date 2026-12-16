@@ -39,3 +39,19 @@ export async function cancelListing(id: string) {
 export async function offerOnListing(listing: string, give: string) {
   return call("offer_on_listing", { p_listing: listing, p_give: give });
 }
+
+export async function createPrivateTrade(to: string, give: string) {
+  return call("create_private_trade", { p_to: to, p_give: give });
+}
+
+export async function counterPrivateTrade(id: string, card: string) {
+  return call("counter_private_trade", { p_id: id, p_card: card });
+}
+
+export async function respondPrivateTrade(id: string, accept: boolean) {
+  return call("respond_private_trade", { p_id: id, p_accept: accept });
+}
+
+export async function cancelPrivateTrade(id: string) {
+  return call("cancel_private_trade", { p_id: id });
+}
