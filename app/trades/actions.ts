@@ -1,5 +1,6 @@
 "use server";
 
+import { updateTag } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 
 /** Résultat d'une action d'échange ; `error` = code renvoyé par la base (traduit dans lib/i18n.ts). */
@@ -8,7 +9,10 @@ export type TradeResult = { ok?: true; error?: string; who?: "me" | "them"; unti
 async function call(fn: string, args: Record<string, unknown>): Promise<TradeResult> {
   const supabase = await createClient();
   const { error } = await supabase.rpc(fn, args);
-  if (!error) return { ok: true };
+  if (!error) {
+    updateTag("trades");
+    return { ok: true };
+  }
   const code = error.message.match(/TRADE_[A-Z_]+/)?.[0];
   if (code === "TRADE_COOLDOWN") return { error: code, who: error.details === "them" ? "them" : "me", until: error.hint ?? undefined };
   if (code) return { error: code };

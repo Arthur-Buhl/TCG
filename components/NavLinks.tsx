@@ -1,13 +1,16 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { useT } from "./I18nProvider";
+import { preloadBoosterScene } from "./booster/BoosterPack";
 
 /** Liens de la barre du haut ; le lien de la page courante a un trait or qui glisse de l'un à l'autre. */
 export default function NavLinks({ isAdmin, pendingTrades }: { isAdmin: boolean; pendingTrades: number }) {
   const path = usePathname();
+  const router = useRouter();
   const t = useT();
   const links: { href: string; label: string; badge?: number }[] = [
     { href: "/open", label: t.nav.booster },
@@ -17,13 +20,36 @@ export default function NavLinks({ isAdmin, pendingTrades }: { isAdmin: boolean;
     ...(isAdmin ? [{ href: "/admin", label: t.nav.admin }] : []),
   ];
 
+  // Précharge Three.js pendant le temps mort du navigateur pour un retour instantané sur /open
+  useEffect(() => {
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === "function") {
+      const id = w.requestIdleCallback(() => { void preloadBoosterScene(); }, { timeout: 1500 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = setTimeout(() => { void preloadBoosterScene(); }, 600);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const warm = (href: string, active: boolean) => {
+    if (active) return;
+    router.prefetch(href, { kind: "full" });
+    if (href === "/open") void preloadBoosterScene();
+  };
+
   return (
     // Défile horizontalement si la place manque : l'engrenage et la déconnexion restent visibles
     <div className="flex min-w-0 items-center gap-0 overflow-x-auto [scrollbar-width:none] sm:gap-1">
       {links.map((l) => {
         const active = path === l.href || path.startsWith(`${l.href}/`);
         return (
-          <Link key={l.href} href={l.href} prefetch={false} aria-current={active ? "page" : undefined}
+          <Link key={l.href} href={l.href} aria-current={active ? "page" : undefined}
+            onPointerEnter={() => warm(l.href, active)}
+            onFocus={() => warm(l.href, active)}
+            onTouchStart={() => warm(l.href, active)}
             className={`relative shrink-0 px-2 py-4 text-[11px] font-semibold uppercase tracking-[0.1em] transition-colors sm:px-3 sm:text-xs sm:tracking-[0.18em] ${
               active ? "text-amber-300" : "text-zinc-400 hover:text-zinc-100"
             }`}>

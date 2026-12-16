@@ -600,14 +600,30 @@ function rayTexture() {
   });
 }
 
-export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit, onScrub, frame }: Options): BoosterScene {
+type PooledEngine = {
+  attach: (nextHost: HTMLElement, nextOpts: Options) => BoosterScene;
+  isContextLost: () => boolean;
+  destroy: () => void;
+};
+
+let pooledEngine: PooledEngine | null = null;
+
+function createPooledEngine(initialHost: HTMLElement, initialOpts: Options): PooledEngine {
+  let currentHost = initialHost;
+  let opts = initialOpts;
+  let currentLabel = initialOpts.label;
+  let activeToken = 0;
+  let running = false;
+  let stripDirty = false;
+  let finishTimer: ReturnType<typeof setTimeout> | null = null;
+  let dropTimer: ReturnType<typeof setTimeout> | null = null;
+
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.98;
   renderer.domElement.style.touchAction = "none"; // glissé gauche→droite = ouverture, appui long = rotation 3D
   renderer.domElement.style.cursor = "grab";
-  host.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -634,7 +650,7 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
   const pack = new THREE.Group();
   scene.add(pack);
 
-  const frontTex = packTexture(true, label);
+  let frontTex = packTexture(true, currentLabel);
   const backTex = packTexture(false);
   const roughTex = packRoughnessTexture();
   const normalTex = packNormalTexture();
@@ -779,6 +795,18 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
     }
   };
 
+  const clearPendingTimers = () => {
+    clearHoldTimer();
+    if (finishTimer !== null) {
+      clearTimeout(finishTimer);
+      finishTimer = null;
+    }
+    if (dropTimer !== null) {
+      clearTimeout(dropTimer);
+      dropTimer = null;
+    }
+  };
+
   /** Largeur du paquet à l'écran, en px : la déchirure avance d'autant que le curseur. */
   const packWidthPx = () => {
     const a = pack.localToWorld(new THREE.Vector3(-W / 2, YT, 0)).project(camera);
@@ -794,10 +822,11 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
     lightTarget = 0.65;
     tYaw = 0;
     tPitch = 0;
-    onCommit(done);
+    opts.onCommit(done);
   }
 
   function applyStrip() {
+    stripDirty = true;
     const f = -W / 2 + peel * (W + 0.2); // front de déchirure, de gauche à droite
     const ang = 0.55;
     [stripFront, stripBack].forEach((g, k) => {
@@ -903,7 +932,7 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
     const dx = e.clientX - drag.x0;
     const prev = peelTarget;
     peelTarget = Math.min(1, Math.max(0, drag.startPeel + dx / drag.px));
-    if (peelTarget > prev) onScrub?.(peelTarget - prev);
+    if (peelTarget > prev) opts.onScrub?.(peelTarget - prev);
     tYaw = 0;
     tPitch = 0;
     if (peelTarget >= 1) {
@@ -941,15 +970,15 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
 
   // ---------- Taille ----------
   const resize = () => {
-    const w = host.clientWidth, h = host.clientHeight;
+    const w = currentHost.clientWidth, h = currentHost.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
     renderer.domElement.style.width = "100%";
     renderer.domElement.style.height = "100%";
-    const f = frame?.();
+    const f = opts.frame?.();
     if (f && f.width && f.height) {
       // Le paquet garde la taille qu'il aurait dans le cadre ; le canvas plus grand laisse de la place autour
-      const hr = host.getBoundingClientRect();
+      const hr = currentHost.getBoundingClientRect();
       const sx = w / hr.width, sy = h / hr.height;
       camera.aspect = f.width / f.height;
       camera.setViewOffset(f.width * sx, f.height * sy, (hr.left - f.left) * sx, (hr.top - f.top) * sy, w, h);
@@ -960,10 +989,8 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
     camera.updateProjectionMatrix();
   };
   /** Rectangle de référence du paquet (le cadre s'il existe, sinon tout le canvas). */
-  const frameRect = () => frame?.() ?? el.getBoundingClientRect();
+  const frameRect = () => opts.frame?.() ?? el.getBoundingClientRect();
   const ro = new ResizeObserver(resize);
-  ro.observe(host);
-  resize();
 
   // ---------- Boucle ----------
   const clock = new THREE.Clock();
@@ -971,11 +998,12 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
   const approach = (v: number, t: number, speed: number, dt: number) => v + (t - v) * Math.min(1, dt * speed);
   let lastFrame = "";
   const tick = () => {
+    if (!running) return;
     raf = requestAnimationFrame(tick);
     const dt = Math.min(clock.getDelta(), 0.05);
     // Le cadre peut changer sans que le canvas change de taille (mise en page, police chargée…) : on suit
-    if (frame) {
-      const f = frame(), hr = host.getBoundingClientRect();
+    if (opts.frame) {
+      const f = opts.frame(), hr = currentHost.getBoundingClientRect();
       const sig = `${Math.round(f.width)}:${Math.round(f.height)}:${Math.round(hr.left - f.left)}:${Math.round(hr.top - f.top)}:${Math.round(hr.width)}:${Math.round(hr.height)}`;
       if (sig !== lastFrame) { lastFrame = sig; resize(); }
     }
@@ -991,6 +1019,7 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
     if (peel !== prevPeel || peel > 0) applyStrip();
 
     if (finishResolve && fly > 0.84) {
+      if (finishTimer !== null) { clearTimeout(finishTimer); finishTimer = null; }
       finishResolve();
       finishResolve = null;
     }
@@ -1003,6 +1032,7 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
       innerMat.opacity = fade;
       tPitch = 0.16 * (drop * drop * (3 - 2 * drop));
       if (drop >= 1 && dropResolve) {
+        if (dropTimer !== null) { clearTimeout(dropTimer); dropTimer = null; }
         dropResolve();
         dropResolve = null;
       }
@@ -1018,6 +1048,7 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
     sm.forEach((m) => (m.opacity = 1 - smooth(0.4, 1, fly)));
 
     // Lumière verticale (suit la partie déjà déchirée, puis jaillit droit vers le haut)
+    const reduce = opts.reduce;
     const pulse = reduce ? 1 : 1 + 0.045 * Math.sin(t * 7);
     const openFrac = committed ? Math.max(peel, 0.25) : peel;
     const maxOpenW = W - 2 * SIDE - 0.06;
@@ -1074,59 +1105,155 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
 
     renderer.render(scene, camera);
   };
-  tick();
+
+  const resetPackState = () => {
+    clearPendingTimers();
+    enabled = true;
+    committed = false;
+    peel = 0; peelTarget = 0;
+    fly = 0; flyTarget = 0;
+    light = 0; lightTarget = 0;
+    yaw = 0; pitch = 0; tYaw = 0; tPitch = 0;
+    drop = 0; dropping = false;
+    finishResolve = null;
+    dropResolve = null;
+    drag.mode = "none";
+    drag.id = -1;
+    lastFrame = "";
+
+    if (stripDirty) {
+      [stripFront, stripBack].forEach((g, k) => {
+        (g.getAttribute("position").array as Float32Array).set(stripBase[k]);
+        g.getAttribute("position").needsUpdate = true;
+        g.computeVertexNormals();
+      });
+      stripDirty = false;
+    }
+    stripMeshes.forEach((m) => {
+      m.position.set(0, 0, 0);
+      m.rotation.set(0, 0, 0);
+    });
+    stripMatF.opacity = 1;
+    stripMatB.opacity = 1;
+
+    if (frontMat.transparent || frontMat.opacity !== 1 || backMat.transparent || innerMat.transparent) {
+      frontMat.transparent = backMat.transparent = innerMat.transparent = false;
+      frontMat.opacity = backMat.opacity = innerMat.opacity = 1;
+      frontMat.needsUpdate = backMat.needsUpdate = innerMat.needsUpdate = true;
+    }
+
+    pack.position.set(0, 0, 0);
+    pack.rotation.set(0, 0, 0);
+    (glow.material as THREE.SpriteMaterial).opacity = 0;
+    (seam.material as THREE.MeshBasicMaterial).opacity = 0;
+    (beam.material as THREE.MeshBasicMaterial).opacity = 0;
+    for (const r of rays) r.mat.opacity = 0;
+    innerLight.intensity = 0;
+    el.style.cursor = "grab";
+  };
+
+  const hibernate = () => {
+    clearPendingTimers();
+    if (running) {
+      cancelAnimationFrame(raf);
+      running = false;
+    }
+    ro.disconnect();
+    drag.mode = "none";
+    drag.id = -1;
+    el.remove();
+  };
 
   return {
-    open: commit,
-    setEnabled(on) {
-      enabled = on;
-      el.style.cursor = "grab";
-    },
-    finish() {
-      peelTarget = 1;
-      flyTarget = 1;
-      lightTarget = 1;
-      if (reduce) { peel = 1; fly = 1; light = 1; }
-      return new Promise((r) => {
-        finishResolve = r;
-        // Sécurité : si l'animation est mise en pause (onglet en arrière-plan, économie d'énergie), on termine quand même
-        setTimeout(() => {
-          if (finishResolve !== r) return;
-          peel = peelTarget; fly = 1; light = 1;
-          finishResolve = null;
-          r();
-        }, 1800);
-      });
-    },
-    dropWrapper() {
-      if (reduce) {
-        drop = 1;
-        dropping = true;
-        return Promise.resolve();
+    attach(nextHost: HTMLElement, nextOpts: Options): BoosterScene {
+      if (running) {
+        cancelAnimationFrame(raf);
+        running = false;
+        ro.disconnect();
       }
-      frontMat.transparent = backMat.transparent = innerMat.transparent = true;
-      frontMat.needsUpdate = backMat.needsUpdate = innerMat.needsUpdate = true;
-      dropping = true;
-      return new Promise((r) => {
-        dropResolve = r;
-        setTimeout(() => {
-          if (dropResolve !== r) return;
-          drop = 1;
-          dropResolve = null;
-          r();
-        }, 1100);
-      });
+      const token = ++activeToken;
+      currentHost = nextHost;
+      opts = nextOpts;
+      if (nextOpts.label !== currentLabel) {
+        const nextTex = packTexture(true, nextOpts.label);
+        frontMat.map = nextTex;
+        stripMatF.map = nextTex;
+        frontMat.needsUpdate = true;
+        stripMatF.needsUpdate = true;
+        frontTex.dispose();
+        frontTex = nextTex;
+        currentLabel = nextOpts.label;
+      }
+      resetPackState();
+      if (el.parentElement !== currentHost) currentHost.appendChild(el);
+      ro.observe(currentHost);
+      resize();
+      clock.getDelta();
+      running = true;
+      tick();
+
+      return {
+        open: commit,
+        setEnabled(on) {
+          if (token !== activeToken) return;
+          enabled = on;
+          el.style.cursor = "grab";
+        },
+        finish() {
+          peelTarget = 1;
+          flyTarget = 1;
+          lightTarget = 1;
+          if (opts.reduce) { peel = 1; fly = 1; light = 1; }
+          if (finishTimer !== null) { clearTimeout(finishTimer); finishTimer = null; }
+          return new Promise((r) => {
+            finishResolve = r;
+            // Sécurité : si l'animation est mise en pause (onglet en arrière-plan, économie d'énergie), on termine quand même
+            finishTimer = setTimeout(() => {
+              finishTimer = null;
+              if (finishResolve !== r) return;
+              peel = peelTarget; fly = 1; light = 1;
+              finishResolve = null;
+              r();
+            }, 1800);
+          });
+        },
+        dropWrapper() {
+          if (opts.reduce) {
+            drop = 1;
+            dropping = true;
+            return Promise.resolve();
+          }
+          frontMat.transparent = backMat.transparent = innerMat.transparent = true;
+          frontMat.needsUpdate = backMat.needsUpdate = innerMat.needsUpdate = true;
+          dropping = true;
+          if (dropTimer !== null) { clearTimeout(dropTimer); dropTimer = null; }
+          return new Promise((r) => {
+            dropResolve = r;
+            dropTimer = setTimeout(() => {
+              dropTimer = null;
+              if (dropResolve !== r) return;
+              drop = 1;
+              dropResolve = null;
+              r();
+            }, 1100);
+          });
+        },
+        reseal() {
+          if (token !== activeToken) return;
+          committed = false;
+          peelTarget = 0;
+          flyTarget = 0;
+          lightTarget = 0;
+        },
+        dispose() {
+          if (token !== activeToken) return;
+          hibernate();
+        },
+      };
     },
-    reseal() {
-      committed = false;
-      peelTarget = 0;
-      flyTarget = 0;
-      lightTarget = 0;
-    },
-    dispose() {
-      clearHoldTimer();
-      cancelAnimationFrame(raf);
-      ro.disconnect();
+    isContextLost: () => Boolean(renderer.getContext()?.isContextLost?.()),
+    destroy() {
+      hibernate();
       el.removeEventListener("pointerdown", onDown);
       el.removeEventListener("pointermove", onMove);
       el.removeEventListener("pointerup", onUp);
@@ -1146,7 +1273,18 @@ export function createBoosterScene(host: HTMLElement, { reduce, label, onCommit,
       room.dispose?.();
       pmrem.dispose();
       renderer.dispose();
-      el.remove();
     },
   };
+}
+
+/** Crée ou réveille la scène 3D du booster (hibernée entre navigations pour un retour instantané). */
+export function createBoosterScene(host: HTMLElement, options: Options): BoosterScene {
+  if (pooledEngine && pooledEngine.isContextLost()) {
+    pooledEngine.destroy();
+    pooledEngine = null;
+  }
+  if (!pooledEngine) {
+    pooledEngine = createPooledEngine(host, options);
+  }
+  return pooledEngine.attach(host, options);
 }

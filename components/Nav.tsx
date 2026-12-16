@@ -37,7 +37,7 @@ export default async function Nav() {
     <nav className="sticky top-0 z-20 border-b border-zinc-800 bg-zinc-950/90 backdrop-blur">
       <div className="mx-auto flex max-w-5xl items-center gap-2 px-3 text-sm sm:px-4">
         {/* Sur téléphone, le logo texte laisse la place aux liens */}
-        <Link href="/open" prefetch={false} className="mr-4 hidden shrink-0 font-serif text-base font-bold tracking-wide text-amber-200 sm:block">Code Omerta</Link>
+        <Link href="/open" className="mr-4 hidden shrink-0 font-serif text-base font-bold tracking-wide text-amber-200 sm:block">Code Omerta</Link>
         <NavLinks isAdmin={!!profile.is_admin} pendingTrades={pendingTrades} />
         <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-3">
           <SettingsMenu />

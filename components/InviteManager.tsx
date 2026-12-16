@@ -1,14 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { invalidateClientRoutes } from "@/app/cache-actions";
 import { createClient } from "@/lib/supabase/client";
 import { useT } from "./I18nProvider";
 
 export type Invite = { code: string; used_by: string | null; used_at: string | null; created_at: string; username: string | null };
 
 export default function InviteManager({ invites }: { invites: Invite[] }) {
-  const router = useRouter();
   const a = useT().admin;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -20,7 +19,7 @@ export default function InviteManager({ invites }: { invites: Invite[] }) {
     const { error } = await createClient().rpc("create_invite");
     setBusy(false);
     if (error) return setError(error.message);
-    router.refresh();
+    await invalidateClientRoutes("admin-only");
   }
 
   async function copy(code: string) {

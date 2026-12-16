@@ -1,5 +1,5 @@
-import LoadingText from "@/components/LoadingText";
+import { TradesSkeleton } from "@/components/PageSkeletons";
 
 export default function Loading() {
-  return <LoadingText />;
+  return <TradesSkeleton />;
 }

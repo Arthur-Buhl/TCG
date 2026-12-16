@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { invalidateClientRoutes } from "@/app/cache-actions";
 import { createClient } from "@/lib/supabase/client";
 import { DEFAULT_CROP, renderCrop, type Crop } from "@/lib/cropImage";
 import { cardNo, RARITIES, type AdminImage, type Card as CardT, type Rarity } from "@/lib/types";
@@ -24,7 +24,6 @@ function cardsStoragePath(url: string | null | undefined): string | null {
 const input = "w-full rounded-lg bg-zinc-900 border border-zinc-700 px-3 py-2 text-sm outline-none focus:border-amber-400";
 
 export default function AdminCardForm({ cardNumber, card, images, onDeleted }: { cardNumber: number; card?: CardT; images: AdminImage[]; onDeleted?: () => void }) {
-  const router = useRouter();
   const t = useT();
   const a = t.admin;
   const [name, setName] = useState(card?.name ?? "");
@@ -62,7 +61,7 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
     try {
       pickImage(await uploadToLibrary(f));
       setStatus(null);
-      router.refresh();
+      await invalidateClientRoutes("admin-cards");
     } catch (err) {
       setStatus(a.error(err instanceof Error ? err.message : String(err)));
     }
@@ -82,7 +81,7 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
       await supabase.storage.from("cards").remove([oldPath]).catch(() => {});
     }
     onDeleted?.();
-    router.refresh();
+    await invalidateClientRoutes("admin-cards");
   }
 
   async function save(e: React.FormEvent) {
@@ -124,7 +123,7 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
       if (!card) pickImage(null);
       else setImageDirty(false);
       setStatus(a.saved);
-      router.refresh();
+      await invalidateClientRoutes("admin-cards");
     } catch (err) {
       setStatus(a.error(err instanceof Error ? err.message : String(err)));
     } finally {

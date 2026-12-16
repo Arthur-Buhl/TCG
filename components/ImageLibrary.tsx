@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { invalidateClientRoutes } from "@/app/cache-actions";
 import { createClient } from "@/lib/supabase/client";
 import { compressForLibrary } from "@/lib/compressImage";
 import { putCachedBlob, removeCachedBlob } from "@/lib/imageCache";
@@ -99,7 +99,6 @@ export function ImageGrid({ images, onPick, selectedId }: { images: AdminImage[]
 
 /** Onglet « Images » : import multiple + suppression. Ces images ne sont pas des cartes. */
 export default function ImageLibrary({ images }: { images: AdminImage[] }) {
-  const router = useRouter();
   const a = useT().admin;
   const input = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -127,7 +126,7 @@ export default function ImageLibrary({ images }: { images: AdminImage[] }) {
     } finally {
       setBusy(false);
       if (input.current) input.current.value = "";
-      router.refresh();
+      await invalidateClientRoutes("admin-only");
     }
   }
 
@@ -155,7 +154,7 @@ export default function ImageLibrary({ images }: { images: AdminImage[] }) {
     setRemovedIds((r) => ({ ...r, [i.id]: true }));
     setDeletingId(null);
     setStatus(a.imageDeleted);
-    router.refresh();
+    await invalidateClientRoutes("admin-only");
   }
 
   const visibleImages = images.filter((i) => !removedIds[i.id]);
@@ -181,7 +180,7 @@ export default function ImageLibrary({ images }: { images: AdminImage[] }) {
     setRemovedIds((r) => ({ ...r, ...deleted }));
     setBusy(false);
     setStatus(a.purged(data.length));
-    router.refresh();
+    await invalidateClientRoutes("admin-only");
   }
 
   return (

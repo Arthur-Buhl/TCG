@@ -155,7 +155,7 @@ export default function TradeCenter({ data }: { data: TradeOverview }) {
       const r = await action();
       setMsg(r.ok ? { ok: true, text: okText } : { ok: false, text: errorText(r) });
       if (r.ok) after?.();
-      router.refresh();
+      else router.refresh();
     });
   };
 

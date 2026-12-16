@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { invalidateClientRoutes } from "@/app/cache-actions";
 import { COOLDOWN_MS, MAX_PACK_STACK, RARITY_RANK, type PackResult, type Rarity, type Slot } from "@/lib/types";
 import BoosterPack from "./booster/BoosterPack";
 import CardStack from "./booster/CardStack";
@@ -28,9 +29,24 @@ export default function PackOpener({ initialLastAt, unlimited = false }: { initi
   const [stage, setStage] = useState<Stage>("sealed");
   const [slots, setSlots] = useState<Slot[]>([]);
   const [lastAt, setLastAt] = useState<number | null>(initialLastAt);
+  const [prevInitial, setPrevInitial] = useState(initialLastAt);
+  if (prevInitial !== initialLastAt) {
+    setPrevInitial(initialLastAt);
+    if (initialLastAt !== null) {
+      setLastAt((cur) => (cur === null || initialLastAt > cur ? initialLastAt : cur));
+    }
+  }
   const [now, setNow] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
+  const needsSyncRef = useRef(false);
   const t = useT();
+
+  useEffect(() => () => {
+    if (needsSyncRef.current) {
+      needsSyncRef.current = false;
+      void invalidateClientRoutes("pack-opened");
+    }
+  }, []);
 
   const { packs, nextAt } = computeStack(lastAt, unlimited, now);
   const ready = packs > 0;
@@ -50,6 +66,7 @@ export default function PackOpener({ initialLastAt, unlimited = false }: { initi
       return null;
     }
     const res = data as PackResult;
+    needsSyncRef.current = true;
     setSlots(res.slots);
     if (!unlimited) {
       if (res.last_at) {
@@ -65,7 +82,13 @@ export default function PackOpener({ initialLastAt, unlimited = false }: { initi
   /** Début de la sortie des cartes hors du booster encore visible devant elles. */
   const startEmerge = useCallback(() => setStage("emerging"), []);
   /** Une fois le paquet vide descendu : la pile de cartes est pleinement interactive. */
-  const afterTear = useCallback(() => setStage("stack"), []);
+  const afterTear = useCallback(() => {
+    setStage("stack");
+    if (needsSyncRef.current) {
+      needsSyncRef.current = false;
+      void invalidateClientRoutes("pack-opened");
+    }
+  }, []);
 
   if (stage === "recap") return <Recap slots={slots} onAgain={() => { setNow(Date.now()); setStage("sealed"); }} />;
 

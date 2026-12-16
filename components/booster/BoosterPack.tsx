@@ -17,6 +17,19 @@ type Props = {
   onTorn: (best: Rarity) => void;
 };
 
+let cachedCreateScene: typeof import("@/lib/boosterScene").createBoosterScene | null = null;
+let preloadPromise: Promise<typeof import("@/lib/boosterScene").createBoosterScene> | null = null;
+
+/** Précharge le module Three.js du booster en arrière-plan pour un affichage synchrone au retour sur /open. */
+export function preloadBoosterScene() {
+  if (cachedCreateScene) return Promise.resolve(cachedCreateScene);
+  preloadPromise ??= import("@/lib/boosterScene").then((m) => {
+    cachedCreateScene = m.createBoosterScene;
+    return m.createBoosterScene;
+  });
+  return preloadPromise;
+}
+
 /**
  * Étape 1 : booster 3D en aluminium (three.js, chargé à la demande, voir lib/boosterScene.ts).
  * Glissé gauche → droite : la bande du haut se décolle, s'envole, la lumière sort puis les cartes glissent hors du paquet.
@@ -27,7 +40,7 @@ export default function BoosterPack({ disabled, onTear, onEmerge, onTorn }: Prop
   const label = t.open.packLabel;
   const host = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<BoosterScene | null>(null);
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(() => cachedCreateScene !== null);
   const [emerging, setEmerging] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -55,18 +68,30 @@ export default function BoosterPack({ disabled, onTear, onEmerge, onTorn }: Prop
   useEffect(() => {
     let cancelled = false;
     let scene: BoosterScene | null = null;
-    import("@/lib/boosterScene").then(({ createBoosterScene }) => {
-      if (cancelled || !host.current) return;
+    const mount = (create: typeof import("@/lib/boosterScene").createBoosterScene) => {
+      if (!host.current) return;
       // Cadre du paquet : 1,753 × la zone de carte (37,65 % de chaque côté), quelle que soit la taille du canvas
       const frame = () => {
         const z = host.current?.parentElement?.parentElement?.getBoundingClientRect();
         if (!z) return new DOMRect();
         return new DOMRect(z.left - z.width * 0.3765, z.top - z.height * 0.3765, z.width * 1.753, z.height * 1.753);
       };
-      scene = createBoosterScene(host.current, { reduce, label, onCommit: (p) => { commit(p); }, onScrub: sfxScrub, frame });
+      scene = create(host.current, { reduce, label, onCommit: (p) => { commit(p); }, onScrub: sfxScrub, frame });
       sceneRef.current = scene;
-      setLoaded(true);
-    });
+    };
+
+    if (cachedCreateScene && host.current) {
+      mount(cachedCreateScene);
+      Promise.resolve().then(() => {
+        if (!cancelled) setLoaded(true);
+      });
+    } else {
+      preloadBoosterScene().then((create) => {
+        if (cancelled || !host.current) return;
+        mount(create);
+        setLoaded(true);
+      });
+    }
     return () => {
       cancelled = true;
       scene?.dispose();
@@ -100,7 +125,18 @@ export default function BoosterPack({ disabled, onTear, onEmerge, onTorn }: Prop
           disabled && !busy ? "opacity-50 grayscale" : ""
         }`}
       >
-        {!loaded && <div className="absolute left-[28.3%] right-[28.3%] top-[38.4%] bottom-[9.2%] animate-pulse rounded-xl bg-zinc-800/60" />}
+        {!loaded && (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute left-[28.3%] right-[28.3%] top-[38.4%] bottom-[9.2%] animate-pulse overflow-hidden rounded-xl border border-amber-400/25 bg-gradient-to-b from-amber-500/15 via-zinc-900/90 to-amber-500/15 shadow-2xl shadow-amber-500/10"
+          >
+            <div className="h-[9.5%] border-b border-amber-300/20 bg-amber-400/15" />
+            <div className="flex h-[82%] items-center justify-center">
+              <div className="h-16 w-16 rounded-full border border-amber-400/25 bg-amber-400/10" />
+            </div>
+            <div className="h-[8.5%] border-t border-amber-300/20 bg-amber-400/15" />
+          </div>
+        )}
       </div>
     </div>
   );

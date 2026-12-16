@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { invalidateClientRoutes } from "@/app/cache-actions";
 import { createClient } from "@/lib/supabase/client";
 import { RARITIES, SECRET_MODES, type Rarity, type SecretMode } from "@/lib/types";
 import { useT } from "./I18nProvider";
@@ -16,7 +16,6 @@ export default function DropRates({
 }) {
   const t = useT();
   const a = t.admin;
-  const router = useRouter();
   const [pct, setPct] = useState<Record<Rarity, string>>(() =>
     Object.fromEntries(RARITIES.map((r) => [r, String((weights?.[r] ?? 0) / 10)])) as Record<Rarity, string>);
   const [mode, setMode] = useState<SecretMode>(secretMode ?? "global_unique");
@@ -46,7 +45,7 @@ export default function DropRates({
       }
     }
     setMsg({ ok: true, text: a.saved });
-    router.refresh();
+    await invalidateClientRoutes("admin-cards");
   });
 
   return (
