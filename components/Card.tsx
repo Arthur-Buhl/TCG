@@ -3,6 +3,7 @@ import type { Rarity } from "@/lib/types";
 import HoloReliefPhoto from "./card/HoloReliefPhoto";
 import DomedOrnamentCanvas from "./card/DomedOrnamentCanvas";
 import { CardVfxBack, CardVfxFront } from "./card/CardVfx";
+import CardVideoLayer from "./card/CardVideoLayer";
 
 type Props = {
   title: string;
@@ -14,6 +15,9 @@ type Props = {
   isHolo?: boolean;
   /** Mode interactif (inspection / booster) : tilt 3D, faux relief, particules et shader WebGL. */
   interactive?: boolean;
+  /** Vidéo jouée dans la fenêtre photo lors d'un appui maintenu. */
+  videoUrl?: string | null;
+  playingVideo?: boolean;
   /** Affiche les VFX statiques (sans animation) en mode grille, ex. flux de plasma Prismatique. */
   staticVfx?: boolean;
   className?: string;
@@ -51,7 +55,7 @@ const HAS_DOMED_ORNAMENTS: Partial<Record<Rarity, boolean>> = {
  * Pas de overflow:hidden sur le wrapper (les halos de la Phase 2 doivent déborder) :
  * seul le calque photo est rogné.
  */
-export default function Card({ title, imageUrl, photoSlot, rarity, isHolo = false, interactive = false, staticVfx = false, className = "" }: Props) {
+export default function Card({ title, imageUrl, photoSlot, rarity, isHolo = false, interactive = false, videoUrl = null, playingVideo = false, staticVfx = false, className = "" }: Props) {
   const effectiveHolo = isHolo || rarity === "unique";
   const frameSrc =
     rarity === "prismatique" && effectiveHolo
@@ -99,6 +103,7 @@ export default function Card({ title, imageUrl, photoSlot, rarity, isHolo = fals
             ) : (
               <div className="grid h-full w-full place-items-center font-mono text-[3cqw] text-zinc-600">[ PHOTO ]</div>
             ))}
+          {interactive && videoUrl && <CardVideoLayer src={videoUrl} playing={playingVideo} />}
           <div className="card-photo-shadow pointer-events-none absolute inset-0" aria-hidden="true" />
         </div>
 

@@ -50,12 +50,28 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
     setPhase((p) => (p === "hidden" || p === "charge" ? "flip" : p));
   }, []);
 
+  // Rotation 3D de toute la pile d'un seul bloc + appui maintenu pour vidéo immersive
+  const deckStageRef = useRef<HTMLDivElement>(null);
+  const deckRef = useRef<HTMLDivElement>(null);
+  const holdRef = useRef<{ id: number; startX: number; startY: number; baseX: number; baseY: number; w: number; h: number; t0: number; moved: boolean } | null>(null);
+  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [holdingDeck, setHoldingDeck] = useState(false);
+
+  const clearHoldTimer = useCallback(() => {
+    if (holdTimerRef.current !== null) {
+      clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+  }, []);
+
   const advance = useCallback((d: number) => {
     if (onFinal && phase !== "revealed") return flip();
+    clearHoldTimer();
+    setHoldingDeck(false);
     setDir(d);
     sfxSwish();
     setIndex((i) => i + 1);
-  }, [onFinal, phase, flip]);
+  }, [onFinal, phase, flip, clearHoldTimer]);
 
   useEffect(() => {
     if (index >= slots.length) onDone();
@@ -107,9 +123,6 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
   const showInfo = current && !(onFinal && phase !== "revealed");
 
   // Rotation 3D de toute la pile d'un seul bloc (les cartes restent collées ensemble)
-  const deckStageRef = useRef<HTMLDivElement>(null);
-  const deckRef = useRef<HTMLDivElement>(null);
-  const holdRef = useRef<{ id: number; startX: number; startY: number; baseX: number; baseY: number; w: number; h: number; t0: number; moved: boolean } | null>(null);
   const mx = useMotionValue(0.5);
   const my = useMotionValue(0.5);
   const sx = useSpring(mx, { stiffness: 220, damping: 22 });
@@ -117,6 +130,8 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
   const deckTilt = useMemo(() => ({ sx, sy }), [sx, sy]);
   const deckActive = !reduce && !emerging && !(onFinal && phase !== "revealed");
   const MAX_DECK_TILT_DEG = 22;
+
+  useEffect(() => clearHoldTimer, [clearHoldTimer]);
 
   const syncDeck = useCallback((nx: number, ny: number) => {
     const el = deckRef.current;
@@ -139,7 +154,9 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
   useMotionValueEvent(sy, "change", (y) => syncDeck(sx.get(), y));
 
   const resetDeck = () => {
+    clearHoldTimer();
     holdRef.current = null;
+    setHoldingDeck(false);
     mx.set(0.5);
     my.set(0.5);
   };
@@ -149,6 +166,7 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
     if (e.pointerType === "mouse" && e.button !== 0) return;
     const r = deckStageRef.current?.getBoundingClientRect();
     if (!r) return;
+    clearHoldTimer();
     holdRef.current = {
       id: e.pointerId,
       startX: e.clientX,
@@ -160,6 +178,12 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
       t0: performance.now(),
       moved: false,
     };
+    if (!(onFinal && phase !== "revealed")) {
+      holdTimerRef.current = setTimeout(() => {
+        holdTimerRef.current = null;
+        if (holdRef.current) setHoldingDeck(true);
+      }, 180);
+    }
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* pointeur déjà relâché */ }
   };
 
@@ -185,7 +209,9 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
   const onDeckUp = (e: React.PointerEvent<HTMLDivElement>) => {
     const hold = holdRef.current;
     if (!hold || hold.id !== e.pointerId) return;
+    clearHoldTimer();
     holdRef.current = null;
+    setHoldingDeck(false);
     if (e.pointerType !== "mouse") {
       mx.set(0.5);
       my.set(0.5);
@@ -228,7 +254,7 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
         <div ref={deckRef} className="deck-3d relative h-full w-full">
           <AnimatePresence custom={dir}>
             {visible.map(({ s, i }) => (
-              <StackCard key={i} slot={s} depth={i - index} dir={dir} deckTilt={deckTilt}
+              <StackCard key={i} slot={s} depth={i - index} dir={dir} deckTilt={deckTilt} holding={holdingDeck}
                 hideBehind={current?.card.rarity === "prismatique"}
                 final={i === last && special ? { phase, fx: fx!, reduce } : undefined} />
             ))}
@@ -261,8 +287,8 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
 
 type Final = { phase: Phase; fx: NonNullable<(typeof FX)[Rarity]>; reduce: boolean };
 
-function StackCard({ slot, depth, dir, deckTilt, hideBehind, final }: {
-  slot: Slot; depth: number; dir: number; deckTilt: { sx: MotionValue<number>; sy: MotionValue<number> }; hideBehind?: boolean; final?: Final;
+function StackCard({ slot, depth, dir, deckTilt, holding, hideBehind, final }: {
+  slot: Slot; depth: number; dir: number; deckTilt: { sx: MotionValue<number>; sy: MotionValue<number> }; holding: boolean; hideBehind?: boolean; final?: Final;
 }) {
   const isTop = depth === 0;
   const faceDown = final && final.phase !== "revealed";
@@ -284,7 +310,13 @@ function StackCard({ slot, depth, dir, deckTilt, hideBehind, final }: {
         ) : faceDown ? (
           <CardBack />
         ) : (
-          <InteractiveCard card={slot.card} holo={slot.is_holo} tilt={isTop} externalTilt={isTop ? deckTilt : undefined} />
+          <InteractiveCard
+            card={slot.card}
+            holo={slot.is_holo}
+            tilt={isTop}
+            externalTilt={isTop ? deckTilt : undefined}
+            externalHolding={isTop ? holding : false}
+          />
         )}
       </div>
     </motion.div>

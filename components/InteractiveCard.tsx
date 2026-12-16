@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useMotionValue, useMotionValueEvent, useReducedMotion, useSpring, type MotionValue } from "motion/react";
 import type { Card as CardT } from "@/lib/types";
+import { getCardVideo } from "@/lib/cardVideos";
 import Card from "./Card";
 import { CardTiltContext, type TiltState } from "./card/CardTiltContext";
 
@@ -14,6 +15,8 @@ type Props = {
   tilt?: boolean;
   /** Tilt piloté par un parent (ex. pile entière de cartes qui tourne d'un bloc). */
   externalTilt?: { sx: MotionValue<number>; sy: MotionValue<number> };
+  /** État d'appui maintenu fourni par un parent (ex. CardStack). */
+  externalHolding?: boolean;
   className?: string;
 };
 
@@ -24,10 +27,12 @@ const MAX_TILT_DEG = 20;
  * variables CSS (`--rx`, `--ry`, `--mx`, `--my`, `--holo-angle`) pour laisser `.card-vfx-back`
  * fixe derrière, et partage le tilt lissé avec `HoloReliefPhoto`.
  */
-export default function InteractiveCard({ card, holo, tilt = true, externalTilt, className = "" }: Props) {
+export default function InteractiveCard({ card, holo, tilt = true, externalTilt, externalHolding, className = "" }: Props) {
   const reduce = useReducedMotion();
   const active = tilt && !reduce;
   const selfControlled = active && !externalTilt;
+  const videoUrl = getCardVideo(card.name);
+  const [holding, setHolding] = useState(false);
   const hostRef = useRef<HTMLDivElement>(null);
   const tiltRef = useRef<TiltState>({ x: 0.5, y: 0.5 });
   const holdRef = useRef<{ id: number; startX: number; startY: number; baseX: number; baseY: number; w: number; h: number } | null>(null);
@@ -72,6 +77,7 @@ export default function InteractiveCard({ card, holo, tilt = true, externalTilt,
 
   function onDown(e: React.PointerEvent<HTMLDivElement>) {
     if (!selfControlled || (e.pointerType === "mouse" && e.button !== 0)) return;
+    if (videoUrl) setHolding(true);
     const r = hostRef.current?.getBoundingClientRect();
     if (!r) return;
     const baseX = e.pointerType === "mouse" ? mx.get() : 0.5;
@@ -108,6 +114,7 @@ export default function InteractiveCard({ card, holo, tilt = true, externalTilt,
 
   function resetTilt() {
     holdRef.current = null;
+    setHolding(false);
     mx.set(0.5);
     my.set(0.5);
   }
@@ -115,6 +122,7 @@ export default function InteractiveCard({ card, holo, tilt = true, externalTilt,
   function onUp(e: React.PointerEvent<HTMLDivElement>) {
     if (holdRef.current?.id === e.pointerId) {
       holdRef.current = null;
+      setHolding(false);
       if (e.pointerType !== "mouse") resetTilt();
     }
   }
@@ -133,7 +141,15 @@ export default function InteractiveCard({ card, holo, tilt = true, externalTilt,
         onDragStart={(e) => e.preventDefault()}
         className={`relative ${selfControlled ? "select-none touch-none" : ""} ${className}`}
       >
-        <Card title={card.name} imageUrl={card.image_url} rarity={card.rarity} isHolo={holo} interactive={tilt} />
+        <Card
+          title={card.name}
+          imageUrl={card.image_url}
+          rarity={card.rarity}
+          isHolo={holo}
+          interactive={tilt}
+          videoUrl={videoUrl}
+          playingVideo={externalHolding ?? holding}
+        />
       </div>
     </CardTiltContext.Provider>
   );
