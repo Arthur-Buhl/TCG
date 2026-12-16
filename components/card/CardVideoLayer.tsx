@@ -28,9 +28,12 @@ export default function CardVideoLayer({ src, playing }: { src: string; playing:
       muted
       playsInline
       loop
+      controls={false}
+      disablePictureInPicture
+      disableRemotePlayback
       preload="none"
       aria-hidden="true"
-      className={`pointer-events-none absolute inset-0 z-10 h-full w-full select-none object-cover transition-opacity duration-200 ${
+      className={`pointer-events-none absolute inset-0 z-10 h-full w-full select-none bg-black object-contain transition-opacity duration-200 ${
         playing ? "opacity-100" : "opacity-0"
       }`}
     />

@@ -112,14 +112,32 @@ export default function InteractiveCard({ card, holo, tilt = true, externalTilt,
     my.set(Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)));
   }
 
-  function resetTilt() {
+  const resetTilt = useCallback(() => {
     holdRef.current = null;
     setHolding(false);
     mx.set(0.5);
     my.set(0.5);
-  }
+  }, [mx, my]);
+
+  useEffect(() => {
+    if (!holding) return;
+    const onWinEnd = () => resetTilt();
+    window.addEventListener("pointerup", onWinEnd);
+    window.addEventListener("pointercancel", onWinEnd);
+    window.addEventListener("blur", onWinEnd);
+    return () => {
+      window.removeEventListener("pointerup", onWinEnd);
+      window.removeEventListener("pointercancel", onWinEnd);
+      window.removeEventListener("blur", onWinEnd);
+    };
+  }, [holding, resetTilt]);
 
   function onUp(e: React.PointerEvent<HTMLDivElement>) {
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch { /* capture déjà relâchée */ }
     if (holdRef.current?.id === e.pointerId) {
       holdRef.current = null;
       setHolding(false);

@@ -53,14 +53,17 @@ export default function CardInspector({ card, holoQuantity: holoProp, quantity, 
         <div className="relative w-[min(18rem,calc((100dvh-12rem)*0.75))] sm:w-80">
           <button
             type="button"
-            onClick={onClose}
+            onClick={(e) => { e.stopPropagation(); onClose(); }}
             aria-label={t.collection.close}
-            className="absolute -top-2 right-0 z-10 -translate-y-full rounded-full px-3 py-1 text-sm text-zinc-300 transition hover:text-white"
+            style={{ transform: "translateY(-100%) translateZ(80px)" }}
+            className="absolute -top-2 right-0 z-50 rounded-full px-3 py-1.5 text-sm text-zinc-300 transition hover:text-white"
           >
             ✕ {t.collection.close}
           </button>
 
-          <InteractiveCard card={card} holo={effectiveHolo} />
+          <div className="relative z-0">
+            <InteractiveCard card={card} holo={effectiveHolo} />
+          </div>
 
           <div className="mt-4 space-y-1 text-center text-sm">
             <p className="font-semibold">{card.name}</p>
