@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { invalidateClientRoutes } from "@/app/cache-actions";
-import { COOLDOWN_MS, MAX_PACK_STACK, RARITY_RANK, type PackResult, type Rarity, type Slot } from "@/lib/types";
+import { COOLDOWN_MS, MAX_PACK_STACK, RARITY_RANK, STARTER_PACKS, type PackResult, type Rarity, type Slot } from "@/lib/types";
 import BoosterPack from "./booster/BoosterPack";
 import CardStack from "./booster/CardStack";
 import Recap from "./booster/Recap";
@@ -19,7 +19,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Calcule le nombre de boosters cumulés (0 → 10) et l'heure du prochain à partir de `last_free_crate_at`. */
 function computeStack(lastAt: number | null, unlimited: boolean, now: number) {
   if (unlimited) return { packs: 1, nextAt: null as number | null };
-  if (lastAt === null) return { packs: 1, nextAt: null as number | null };
+  if (lastAt === null) return { packs: STARTER_PACKS, nextAt: null as number | null };
   const packs = Math.min(MAX_PACK_STACK, Math.max(0, Math.floor((now - lastAt) / COOLDOWN_MS)));
   const nextAt = packs < MAX_PACK_STACK ? lastAt + (packs + 1) * COOLDOWN_MS : null;
   return { packs, nextAt };

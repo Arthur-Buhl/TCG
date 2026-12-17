@@ -41,5 +41,6 @@ export const RARITY_RANK: Record<Rarity, number> = { commun: 0, rare: 1, epique:
 
 export const COOLDOWN_MS = 30 * 60 * 1000;
 export const MAX_PACK_STACK = 10;
+export const STARTER_PACKS = 5;
 
 export const cardNo = (n: number) => `#${String(n).padStart(3, "0")}`;

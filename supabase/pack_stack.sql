@@ -1,5 +1,6 @@
 -- Recharge de boosters toutes les 30 minutes, cumulables jusqu'à 10 pour les joueurs normaux
--- (les admins restent illimités). Remplace open_pack() de drop_rates.sql en conservant rarity_weights.
+-- (5 boosters de départ pour tout nouveau compte ; les admins restent illimités).
+-- Remplace open_pack() de drop_rates.sql en conservant rarity_weights.
 -- À exécuter dans le SQL Editor de Supabase (après drop_rates.sql).
 
 alter table public.profiles add column if not exists packs_opened int not null default 0;
@@ -32,6 +33,7 @@ declare
   v_h        int;
   c_step     constant interval := interval '30 minutes';
   c_max      constant int := 10;
+  c_starter  constant int := 5;
   -- Poids en ‰ réglés par l'admin (table rarity_weights)
   w jsonb := '{"commun":600,"rare":250,"epique":100,"legendaire":40,"prismatique":9,"unique":1}'::jsonb
     || coalesce((select jsonb_object_agg(rarity, weight) from public.rarity_weights), '{}'::jsonb);
@@ -49,9 +51,9 @@ begin
     v_next_at := null;
   else
     if v_last is null then
-      -- Premier booster : 1 disponible immédiatement ; après ouverture, 0 restant et prochain dans 30 min
-      v_packs := 1;
-      v_new_last := v_now;
+      -- Nouveau compte : 5 boosters de départ ; après ouverture du 1er, il en reste 4 et le suivant recharge dans 30 min
+      v_packs := c_starter;
+      v_new_last := v_now - (c_step * (c_starter - 1));
     else
       v_packs := least(c_max, greatest(0, floor(extract(epoch from (v_now - v_last)) / 1800)::int));
       if v_packs < 1 then
