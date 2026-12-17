@@ -5,6 +5,15 @@ import { flushSync } from "react-dom";
 import { useMotionValue, useMotionValueEvent, useReducedMotion, useSpring, type MotionValue } from "motion/react";
 import type { Card as CardT } from "@/lib/types";
 import { getCardVideo } from "@/lib/cardVideos";
+import {
+  preloadSecretSfx,
+  sfxSecretBoot,
+  sfxSecretImpact,
+  sfxSecretPortalIn,
+  sfxSecretPortalOut,
+  sfxSecretStop,
+  unlockAudio,
+} from "@/lib/sfx";
 import Card from "./Card";
 import { CardTiltContext, type TiltState } from "./card/CardTiltContext";
 import SecretVideoPortal, { type PortalPhase } from "./card/SecretVideoPortal";
@@ -121,8 +130,13 @@ export default function InteractiveCard({
   }, [syncVars, sx, sy]);
 
   useEffect(() => {
+    if (videoUrl) preloadSecretSfx();
+  }, [videoUrl]);
+
+  useEffect(() => {
     return () => {
       clearTimers();
+      sfxSecretStop();
       const v = videoRef.current;
       if (v) {
         v.pause();
@@ -142,8 +156,9 @@ export default function InteractiveCard({
     my.set(0.5);
   }, [mx, my]);
 
-  const openPortal = useCallback(() => {
+  const openPortal = useCallback((fromUserGesture = true) => {
     if (!videoUrl || phase !== "idle") return;
+    unlockAudio();
     clearTimers();
     holdRef.current = null;
     setDragging(false);
@@ -154,10 +169,18 @@ export default function InteractiveCard({
     const impactMs = reduce ? 0 : IMPACT_DELAY_MS;
     const zoomMs = reduce ? 120 : ZOOM_DURATION_MS;
 
-    // Monte le portail vidéo de façon synchrone pour déverrouiller l'audio dans le geste utilisateur
-    flushSync(() => {
+    // Monte le portail vidéo de façon synchrone sur geste utilisateur pour déverrouiller l'audio
+    if (fromUserGesture) {
+      flushSync(() => {
+        setPhase("impact");
+      });
+    } else {
       setPhase("impact");
-    });
+    }
+
+    if (!reduce) {
+      sfxSecretImpact(impactMs + zoomMs);
+    }
 
     const v = videoRef.current;
     if (v) {
@@ -173,6 +196,9 @@ export default function InteractiveCard({
     schedule(() => {
       setZoomed(true);
       setPhase("zoom-in");
+      if (!reduce) {
+        sfxSecretPortalIn(zoomMs);
+      }
 
       schedule(() => {
         setFlashActive(true);
@@ -187,7 +213,11 @@ export default function InteractiveCard({
         }, 160);
 
         const bootMs = reduce ? 120 : BOOT_ERROR_MS;
+        if (!reduce) {
+          sfxSecretBoot(bootMs);
+        }
         schedule(() => {
+          sfxSecretStop();
           setPhase("open");
           const vid = videoRef.current;
           if (vid) {
@@ -205,6 +235,10 @@ export default function InteractiveCard({
   const closePortal = useCallback(() => {
     if (phase !== "open" && phase !== "boot") return;
     clearTimers();
+    sfxSecretStop();
+    if (!reduce) {
+      sfxSecretPortalOut();
+    }
     const zoomMs = reduce ? 120 : ZOOM_DURATION_MS;
 
     if (phase === "boot") {
@@ -261,7 +295,7 @@ export default function InteractiveCard({
   useEffect(() => {
     if (portalTrigger > 0 && portalTrigger !== lastTriggerRef.current) {
       lastTriggerRef.current = portalTrigger;
-      openPortal();
+      openPortal(false);
     }
   }, [portalTrigger, openPortal]);
 
