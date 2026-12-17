@@ -7,6 +7,7 @@ const listeners = new Set<() => void>();
 let ctx: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
 let master: GainNode | null = null;
+let portalBus: GainNode | null = null;
 
 export function isMuted() {
   if (typeof window === "undefined") return false;
@@ -147,5 +148,152 @@ export function sfxReveal(r: Rarity) {
   (CHORDS[r] ?? CHORDS.legendaire!).forEach((f, i) => {
     tone({ freq: f, dur: 1.6, gain: 0.07, type: "triangle", delay: 0.08 + i * 0.09 });
     tone({ freq: f * 2, dur: 1.2, gain: 0.025, delay: 0.08 + i * 0.09 });
+  });
+}
+
+const SECRET_SOUNDS = {
+  corrupt: "/sounds/secret-corrupt.mp3",
+  breach: "/sounds/secret-breach.mp3",
+  boot: "/sounds/secret-boot.mp3",
+  out: "/sounds/secret-out.mp3",
+} as const;
+
+type SecretSoundKey = keyof typeof SECRET_SOUNDS;
+
+const rawCache = new Map<string, Promise<ArrayBuffer | null>>();
+const decodedCache = new Map<string, AudioBuffer>();
+let portalGen = 0;
+
+function fetchRawSound(url: string): Promise<ArrayBuffer | null> {
+  let p = rawCache.get(url);
+  if (!p) {
+    p = fetch(url)
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .catch(() => null);
+    rawCache.set(url, p);
+  }
+  return p;
+}
+
+/** Précharge en mémoire les bruitages du portail Secrète avant le clic. */
+export function preloadSecretSfx() {
+  if (typeof window === "undefined") return;
+  for (const url of Object.values(SECRET_SOUNDS)) {
+    void fetchRawSound(url);
+  }
+}
+
+function getPortalBus(a: { c: AudioContext; out: GainNode }) {
+  if (!portalBus) {
+    portalBus = a.c.createGain();
+    portalBus.gain.setValueAtTime(1, a.c.currentTime);
+    portalBus.connect(a.out);
+  }
+  return portalBus;
+}
+
+/** Coupe proprement les effets sonores du portail Secrète (sortie anticipée ou démontage). */
+export function sfxSecretStop() {
+  portalGen += 1;
+  if (!portalBus || !ctx) return;
+  const bus = portalBus;
+  const c = ctx;
+  portalBus = null;
+  const now = c.currentTime;
+  bus.gain.cancelScheduledValues(now);
+  bus.gain.setValueAtTime(bus.gain.value, now);
+  bus.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+  setTimeout(() => {
+    try {
+      bus.disconnect();
+    } catch {
+      // Déjà déconnecté
+    }
+  }, 80);
+}
+
+async function getDecodedSound(c: AudioContext, url: string): Promise<AudioBuffer | null> {
+  const cached = decodedCache.get(url);
+  if (cached) return cached;
+  const raw = await fetchRawSound(url);
+  if (!raw) return null;
+  try {
+    const buf = await c.decodeAudioData(raw.slice(0));
+    decodedCache.set(url, buf);
+    return buf;
+  } catch {
+    return null;
+  }
+}
+
+function playSecretSample(
+  key: SecretSoundKey,
+  o: { gain: number; delay?: number; maxDur?: number; fadeOut?: number; playbackRate?: number },
+) {
+  const a = audio();
+  if (!a) return;
+  const gen = portalGen;
+  const bus = getPortalBus(a);
+  const url = SECRET_SOUNDS[key];
+
+  void getDecodedSound(a.c, url).then((buf) => {
+    if (!buf || gen !== portalGen) return;
+    const rate = o.playbackRate ?? 1;
+    const naturalDur = buf.duration / rate;
+    const dur = Math.min(naturalDur, o.maxDur ?? Infinity);
+    const fadeOut = Math.min(o.fadeOut ?? 0.16, dur * 0.45);
+    const t = a.c.currentTime + (o.delay ?? 0);
+
+    const src = a.c.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = rate;
+
+    const g = a.c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(o.gain, t + 0.015);
+    g.gain.setValueAtTime(o.gain, Math.max(t + 0.015, t + dur - fadeOut));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+    src.connect(g).connect(bus);
+    src.start(t);
+    src.stop(t + dur + 0.02);
+  });
+}
+
+/** Corruption informatique dès le clic sur la carte Secrète (couvre impact + zoom-in). */
+export function sfxSecretImpact(totalEntryMs = 1470) {
+  playSecretSample("corrupt", {
+    gain: 0.95,
+    maxDur: totalEntryMs / 1000,
+    fadeOut: 0.18,
+  });
+}
+
+/** Rupture de faille pendant le zoom dans la carte (~1,3 s). */
+export function sfxSecretPortalIn(durMs = 1300) {
+  const s = durMs / 1000;
+  playSecretSample("breach", {
+    gain: 0.72,
+    delay: s * 0.25,
+    maxDur: s * 0.75,
+    fadeOut: 0.16,
+  });
+}
+
+/** Séquence sonore de l'écran de chargement / erreur système avant la vidéo (~1,85 s). */
+export function sfxSecretBoot(durMs = 1850) {
+  playSecretSample("boot", {
+    gain: 0.85,
+    maxDur: durMs / 1000,
+    fadeOut: 0.24,
+  });
+}
+
+/** Retour / dézoom depuis la vidéo vers la carte. */
+export function sfxSecretPortalOut(durMs = 1250) {
+  playSecretSample("out", {
+    gain: 0.7,
+    maxDur: durMs / 1000,
+    fadeOut: 0.22,
   });
 }
