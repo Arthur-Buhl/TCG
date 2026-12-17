@@ -1,13 +1,18 @@
 -- Pourcentages de drop réglables depuis /admin (onglet Drop).
--- Poids en ‰ par rareté (total 1000 = 100 %). Remplace la fonction open_pack() d'admin_pool.sql (même format).
+-- Poids en ‱ (dix-millièmes) par rareté (total 10000 = 100 %). Remplace la fonction open_pack() d'admin_pool.sql (même format).
 -- À exécuter après admin_pool.sql ; ne plus ré-exécuter admin_pool.sql ensuite (ça remettrait les poids fixes).
 
 create table if not exists public.rarity_weights (
   rarity text primary key check (rarity in ('commun','rare','epique','legendaire','prismatique','unique')),
-  weight int not null check (weight >= 0 and weight <= 1000)
+  weight int not null check (weight >= 0 and weight <= 10000)
 );
+alter table public.rarity_weights drop constraint if exists rarity_weights_weight_check;
+alter table public.rarity_weights add constraint rarity_weights_weight_check check (weight >= 0 and weight <= 10000);
+-- Migration éventuelle d'anciens poids sur 1000 vers 10000
+update public.rarity_weights set weight = weight * 10
+  where (select coalesce(sum(weight), 0) from public.rarity_weights) = 1000;
 insert into public.rarity_weights (rarity, weight) values
-  ('commun', 600), ('rare', 250), ('epique', 100), ('legendaire', 40), ('prismatique', 9), ('unique', 1)
+  ('commun', 6000), ('rare', 2500), ('epique', 1000), ('legendaire', 400), ('prismatique', 90), ('unique', 10)
 on conflict (rarity) do nothing;
 
 alter table public.rarity_weights enable row level security;
@@ -15,7 +20,7 @@ drop policy if exists "rarity_weights: lecture" on public.rarity_weights;
 create policy "rarity_weights: lecture" on public.rarity_weights for select to authenticated using (true);
 grant select on public.rarity_weights to authenticated;
 
--- Enregistre les 6 poids d'un coup (admin seulement) ; le total doit faire 1000 ‰.
+-- Enregistre les 6 poids d'un coup (admin seulement) ; le total doit faire 10000 ‱ (100 %).
 create or replace function public.set_rarity_weights(p_weights jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -27,7 +32,7 @@ begin
     if (p_weights->>v_r) is null or (p_weights->>v_r)::int < 0 then raise exception 'WEIGHTS_INVALID'; end if;
     v_sum := v_sum + (p_weights->>v_r)::int;
   end loop;
-  if v_sum <> 1000 then raise exception 'WEIGHTS_TOTAL'; end if;
+  if v_sum <> 10000 then raise exception 'WEIGHTS_TOTAL'; end if;
   insert into public.rarity_weights (rarity, weight)
     select r, (p_weights->>r)::int from unnest(array['commun','rare','epique','legendaire','prismatique','unique']) r
   on conflict (rarity) do update set weight = excluded.weight;
@@ -57,8 +62,8 @@ declare
   v_holo  boolean;
   v_q     int;
   v_h     int;
-  -- Poids en ‰ réglés par l'admin (table rarity_weights) ; valeurs par défaut si une rareté manque
-  w jsonb := '{"commun":600,"rare":250,"epique":100,"legendaire":40,"prismatique":9,"unique":1}'::jsonb
+  -- Poids en ‱ réglés par l'admin (table rarity_weights) ; valeurs par défaut si une rareté manque
+  w jsonb := '{"commun":6000,"rare":2500,"epique":1000,"legendaire":400,"prismatique":90,"unique":10}'::jsonb
     || coalesce((select jsonb_object_agg(rarity, weight) from public.rarity_weights), '{}'::jsonb);
 begin
   if v_uid is null then raise exception 'Non connecté'; end if;

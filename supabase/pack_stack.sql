@@ -34,9 +34,10 @@ declare
   c_step     constant interval := interval '30 minutes';
   c_max      constant int := 10;
   c_starter  constant int := 5;
-  -- Poids en ‰ réglés par l'admin (table rarity_weights)
-  w jsonb := '{"commun":600,"rare":250,"epique":100,"legendaire":40,"prismatique":9,"unique":1}'::jsonb
-    || coalesce((select jsonb_object_agg(rarity, weight) from public.rarity_weights), '{}'::jsonb);
+  -- Poids en ‱ (total 10000 = 100 %) :
+  --   * non-admin : 50 % commun, 29 % rare, 15 % épique, 4.15 % légendaire, 1.8 % prismatique, 0.05 % secret
+  --   * admin     : poids réglés dans rarity_weights (onglet Drop)
+  w jsonb;
 begin
   if v_uid is null then raise exception 'Non connecté'; end if;
 
@@ -46,10 +47,13 @@ begin
   if not exists (select 1 from public.cards) then raise exception 'Aucune carte disponible'; end if;
 
   if v_admin then
+    w := '{"commun":6000,"rare":2500,"epique":1000,"legendaire":400,"prismatique":90,"unique":10}'::jsonb
+      || coalesce((select jsonb_object_agg(rarity, weight) from public.rarity_weights), '{}'::jsonb);
     update public.profiles set packs_opened = packs_opened + 1 where id = v_uid;
     v_rem := c_max;
     v_next_at := null;
   else
+    w := '{"commun":5000,"rare":2900,"epique":1500,"legendaire":415,"prismatique":180,"unique":5}'::jsonb;
     if v_last is null then
       -- Nouveau compte : 5 boosters de départ ; après ouverture du 1er, il en reste 4 et le suivant recharge dans 30 min
       v_packs := c_starter;
@@ -116,7 +120,14 @@ begin
     end if;
 
     v_drawn := v_drawn || v_card.id;
-    v_holo := (('x' || lpad(encode(extensions.gen_random_bytes(2), 'hex'), 16, '0'))::bit(64)::bigint % 20) = 0;
+    v_holo := (('x' || lpad(encode(extensions.gen_random_bytes(2), 'hex'), 16, '0'))::bit(64)::bigint % 100) < case v_card.rarity
+      when 'commun' then 4
+      when 'rare' then 6
+      when 'epique' then 10
+      when 'legendaire' then 20
+      when 'prismatique' then 30
+      else 100
+    end;
     select quantity, holo_quantity into v_q, v_h from public.user_cards where user_id = v_uid and card_id = v_card.id;
     v_new := case when v_holo then coalesce(v_h, 0) = 0 else coalesce(v_q, 0) - coalesce(v_h, 0) = 0 end;
     insert into public.user_cards (user_id, card_id, holo_quantity) values (v_uid, v_card.id, case when v_holo then 1 else 0 end)
