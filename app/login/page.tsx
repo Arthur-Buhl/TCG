@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { Suspense, useActionState, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { signIn, signUp, type AuthState } from "./actions";
 import { useLang, useT } from "@/components/I18nProvider";
 import { LANGS } from "@/lib/i18n";
@@ -44,8 +45,23 @@ export default function LoginPage() {
         ))}
       </div>
 
+      <Suspense fallback={null}>
+        <DeletedNotice />
+      </Suspense>
+
       <AuthForm key={mode} mode={mode} />
     </main>
+  );
+}
+
+function DeletedNotice() {
+  const params = useSearchParams();
+  const t = useT().login;
+  if (params.get("deleted") !== "1") return null;
+  return (
+    <p role="status" className="mb-4 rounded-xl border border-emerald-800/70 bg-emerald-950/30 px-3.5 py-2.5 text-center text-sm text-emerald-300">
+      {t.accountDeleted}
+    </p>
   );
 }
 

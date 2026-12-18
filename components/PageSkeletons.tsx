@@ -91,3 +91,19 @@ export function AdminSkeleton() {
     </main>
   );
 }
+
+export function SettingsSkeleton() {
+  return (
+    <main className="mx-auto w-full max-w-5xl px-4 py-8">
+      <div className="mx-auto w-full max-w-2xl space-y-6 animate-pulse">
+        <div className="h-20 border-b border-zinc-800/80 pb-5">
+          <div className="h-4 w-32 rounded bg-zinc-900" />
+          <div className="mt-2 h-7 w-56 rounded bg-zinc-900" />
+        </div>
+        {Array.from({ length: 4 }, (_, i) => (
+          <div key={i} className="h-40 rounded-2xl border border-zinc-800 bg-zinc-900/40" />
+        ))}
+      </div>
+    </main>
+  );
+}

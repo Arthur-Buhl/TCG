@@ -16,16 +16,25 @@ const bestRarity = (slots: Slot[]) => slots.reduce((b, s) => (RARITY_RANK[s.card
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Calcule le nombre de boosters cumulés (0 → 10) et l'heure du prochain à partir de `last_free_crate_at`. */
-function computeStack(lastAt: number | null, unlimited: boolean, now: number) {
-  if (unlimited) return { packs: 1, nextAt: null as number | null };
-  if (lastAt === null) return { packs: STARTER_PACKS, nextAt: null as number | null };
-  const packs = Math.min(MAX_PACK_STACK, Math.max(0, Math.floor((now - lastAt) / COOLDOWN_MS)));
-  const nextAt = packs < MAX_PACK_STACK ? lastAt + (packs + 1) * COOLDOWN_MS : null;
-  return { packs, nextAt };
+/** Calcule le nombre de boosters cumulés (stack rechargeable 0 → 10 + boosters offerts) et l'heure du prochain. */
+function computeStack(lastAt: number | null, bonusPacks: number, unlimited: boolean, now: number) {
+  if (unlimited) return { packs: 1, bonus: 0, nextAt: null as number | null };
+  const bonus = Math.max(0, bonusPacks);
+  if (lastAt === null) return { packs: STARTER_PACKS + bonus, bonus, nextAt: null as number | null };
+  const rechargeable = Math.min(MAX_PACK_STACK, Math.max(0, Math.floor((now - lastAt) / COOLDOWN_MS)));
+  const nextAt = rechargeable < MAX_PACK_STACK ? lastAt + (rechargeable + 1) * COOLDOWN_MS : null;
+  return { packs: rechargeable + bonus, bonus, nextAt };
 }
 
-export default function PackOpener({ initialLastAt, unlimited = false }: { initialLastAt: number | null; unlimited?: boolean }) {
+export default function PackOpener({
+  initialLastAt,
+  initialBonusPacks = 0,
+  unlimited = false,
+}: {
+  initialLastAt: number | null;
+  initialBonusPacks?: number;
+  unlimited?: boolean;
+}) {
   const [stage, setStage] = useState<Stage>("sealed");
   const [slots, setSlots] = useState<Slot[]>([]);
   const [lastAt, setLastAt] = useState<number | null>(initialLastAt);
@@ -35,6 +44,12 @@ export default function PackOpener({ initialLastAt, unlimited = false }: { initi
     if (initialLastAt !== null) {
       setLastAt((cur) => (cur === null || initialLastAt > cur ? initialLastAt : cur));
     }
+  }
+  const [bonusPacks, setBonusPacks] = useState<number>(initialBonusPacks);
+  const [prevInitialBonus, setPrevInitialBonus] = useState(initialBonusPacks);
+  if (prevInitialBonus !== initialBonusPacks) {
+    setPrevInitialBonus(initialBonusPacks);
+    setBonusPacks(initialBonusPacks);
   }
   const [now, setNow] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
@@ -48,7 +63,7 @@ export default function PackOpener({ initialLastAt, unlimited = false }: { initi
     }
   }, []);
 
-  const { packs, nextAt } = computeStack(lastAt, unlimited, now);
+  const { packs, bonus, nextAt } = computeStack(lastAt, bonusPacks, unlimited, now);
   const ready = packs > 0;
 
   const onTickReady = useCallback(() => setNow(Date.now()), []);
@@ -61,6 +76,7 @@ export default function PackOpener({ initialLastAt, unlimited = false }: { initi
     if (error) {
       if (error.message === "COOLDOWN" && error.details) {
         setLastAt(new Date(error.details).getTime() - COOLDOWN_MS);
+        setBonusPacks(0);
         setNow(Date.now());
       } else setError(error.message);
       return null;
@@ -69,6 +85,9 @@ export default function PackOpener({ initialLastAt, unlimited = false }: { initi
     needsSyncRef.current = true;
     setSlots(res.slots);
     if (!unlimited) {
+      if (typeof res.bonus_packs === "number") {
+        setBonusPacks(res.bonus_packs);
+      }
       if (res.last_at) {
         setLastAt(new Date(res.last_at).getTime());
       } else if (res.next_at) {
@@ -111,6 +130,11 @@ export default function PackOpener({ initialLastAt, unlimited = false }: { initi
                 {ready ? (
                   <>
                     <p className="font-serif text-lg font-semibold tracking-wide text-zinc-200">{t.open.available(packs)}</p>
+                    {!unlimited && bonus > 0 && (
+                      <p className="rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-300">
+                        {t.open.bonusIncluded(bonus)}
+                      </p>
+                    )}
                     {nextAt !== null && (
                       <Countdown target={nextAt} onDone={onTickReady} className="font-serif text-xs tracking-wider tabular-nums text-zinc-500" />
                     )}

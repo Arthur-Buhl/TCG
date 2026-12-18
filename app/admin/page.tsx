@@ -3,7 +3,7 @@ import AdminCards from "@/components/AdminCards";
 import InviteManager, { type Invite } from "@/components/InviteManager";
 import { getSessionUserId, requireProfile } from "@/lib/supabase/server";
 import { getT } from "@/lib/i18n-server";
-import type { AdminImage, Card, Rarity, SecretMode } from "@/lib/types";
+import type { AdminImage, AdminMessage, AdminPlayer, BoosterGrant, Card, Rarity, SecretMode } from "@/lib/types";
 
 export default async function AdminPage() {
   const { supabase, userId } = await getSessionUserId();
@@ -18,6 +18,9 @@ export default async function AdminPage() {
     { data: sRow, error: sErr },
     { data: imgRows },
     { data: inv },
+    playersRes,
+    grantsRes,
+    messagesRes,
   ] = await Promise.all([
     requireProfile(),
     getT(),
@@ -31,8 +34,27 @@ export default async function AdminPage() {
       .from("invitations")
       .select("code, used_by, used_at, created_at, user:profiles!invitations_used_by_fkey(username)")
       .order("created_at", { ascending: false }),
+    supabase.from("profiles").select("id, username, bonus_packs").eq("is_admin", false).order("username"),
+    supabase.from("booster_grants").select("id, to_username, granted_by_username, amount, created_at")
+      .order("created_at", { ascending: false }).limit(30),
+    supabase.from("admin_messages").select("id, sender_id, sender_username, content, is_read, created_at")
+      .order("created_at", { ascending: false }).limit(100),
   ]);
   if (!profile.is_admin) notFound();
+
+  let players: AdminPlayer[] = [];
+  if (!playersRes.error && playersRes.data) {
+    players = playersRes.data as AdminPlayer[];
+  } else {
+    const { data: fallbackPlayers } = await supabase
+      .from("profiles")
+      .select("id, username")
+      .eq("is_admin", false)
+      .order("username");
+    players = (fallbackPlayers ?? []).map((p) => ({ id: p.id, username: p.username, bonus_packs: 0 }));
+  }
+  const grants = grantsRes.error ? null : ((grantsRes.data ?? []) as BoosterGrant[]);
+  const messages = messagesRes.error ? null : ((messagesRes.data ?? []) as AdminMessage[]);
 
   const weights = wErr ? null : (Object.fromEntries((w ?? []).map((x) => [x.rarity, x.weight])) as Record<Rarity, number>);
   const secretMode: SecretMode | null = sErr ? null : ((sRow?.value as SecretMode | undefined) ?? "global_unique");
@@ -55,7 +77,17 @@ export default async function AdminPage() {
       <h1 className="mb-6 text-2xl font-bold">Admin</h1>
       <InviteManager invites={invites} />
       <h2 className="mb-4 text-lg font-semibold">{t.admin.cards}</h2>
-      <AdminCards cards={cards} nextNumber={nextNumber} images={images} owned={owned} weights={weights} secretMode={secretMode} />
+      <AdminCards
+        cards={cards}
+        nextNumber={nextNumber}
+        images={images}
+        owned={owned}
+        weights={weights}
+        secretMode={secretMode}
+        players={players}
+        grants={grants}
+        messages={messages}
+      />
     </main>
   );
 }

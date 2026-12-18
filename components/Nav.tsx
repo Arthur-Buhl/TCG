@@ -23,15 +23,26 @@ async function countPendingTrades(supabase: Awaited<ReturnType<typeof createClie
   return (pub.count ?? 0) + (privTo.count ?? 0) + (privFrom.count ?? 0);
 }
 
+/** Messages non lus pour les admins (retourne 0 si la table n'existe pas encore). */
+async function countUnreadMessages(supabase: Awaited<ReturnType<typeof createClient>>, isAdmin: boolean) {
+  if (!isAdmin) return 0;
+  const { count, error } = await supabase
+    .from("admin_messages")
+    .select("id", { count: "exact", head: true })
+    .eq("is_read", false);
+  return error ? 0 : (count ?? 0);
+}
+
 export default async function Nav() {
   const { supabase, userId } = await getSessionUserId();
   if (!userId) return null;
-  const [{ profile }, t, pendingTrades] = await Promise.all([
-    getSessionProfile(),
+  const { profile } = await getSessionProfile();
+  if (!profile) return null;
+  const [t, pendingTrades, unreadMessages] = await Promise.all([
     getT(),
     countPendingTrades(supabase, userId),
+    countUnreadMessages(supabase, !!profile.is_admin),
   ]);
-  if (!profile) return null;
 
   return (
     <nav className="sticky top-0 z-20 border-b border-zinc-800 bg-zinc-950/90 backdrop-blur">
@@ -52,11 +63,13 @@ export default async function Nav() {
             className="h-9 w-9 select-none object-contain sm:h-10 sm:w-10"
           />
         </Link>
-        <NavLinks isAdmin={!!profile.is_admin} pendingTrades={pendingTrades} />
+        <NavLinks isAdmin={!!profile.is_admin} pendingTrades={pendingTrades} unreadMessages={unreadMessages} />
         <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-3">
           <SettingsMenu />
           <form action={signOut} className="flex items-center gap-3">
-            <span className="hidden text-zinc-500 sm:inline">{profile.username}</span>
+            <Link href="/settings" className="hidden text-zinc-400 transition-colors hover:text-amber-300 sm:inline">
+              {profile.username}
+            </Link>
             <button aria-label={t.nav.logout} title={t.nav.logout} className="grid h-8 min-w-8 place-items-center text-zinc-400 hover:text-white">
               <span className="hidden sm:inline">{t.nav.logout}</span>
               <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] sm:hidden" fill="none" stroke="currentColor" strokeWidth={1.6}

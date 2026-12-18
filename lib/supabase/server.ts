@@ -40,12 +40,22 @@ export const getSessionUserId = cache(async () => {
 export const getSessionProfile = cache(async () => {
   const { supabase, userId } = await getSessionUserId();
   if (!userId) return { supabase, userId: null, profile: null };
-  const { data: profile } = await supabase
+  const { data: profile, error } = await supabase
     .from("profiles")
-    .select("id, username, last_free_crate_at, is_admin")
+    .select("id, username, last_free_crate_at, is_admin, bonus_packs")
     .eq("id", userId)
     .single();
-  return { supabase, userId, profile: profile ?? null };
+  if (!error) return { supabase, userId, profile: profile ?? null };
+  // Dégradation gracieuse si account_boosters_messages.sql n'a pas encore ajouté bonus_packs.
+  if (error.code === "42703" || error.message.includes("bonus_packs")) {
+    const { data: fallback } = await supabase
+      .from("profiles")
+      .select("id, username, last_free_crate_at, is_admin")
+      .eq("id", userId)
+      .single();
+    return { supabase, userId, profile: fallback ? { ...fallback, bonus_packs: 0 } : null };
+  }
+  return { supabase, userId, profile: null };
 });
 
 /** Client + profil du joueur connecté, sinon redirection vers /login. */

@@ -33,7 +33,26 @@ export type AdminImage = { id: string; path: string; url?: string; done: boolean
 /** Une carte tirée dans un booster. `is_holo` = version holo débloquée par ce tirage (≠ `card.is_holo`, champ historique inutilisé). */
 export type Slot = { card: Card; is_new: boolean; is_holo: boolean };
 
-export type PackResult = { slots: Slot[]; next_at: string | null; packs?: number; last_at?: string | null };
+export type PackResult = { slots: Slot[]; next_at: string | null; packs?: number; last_at?: string | null; bonus_packs?: number };
+
+export type AdminPlayer = { id: string; username: string; bonus_packs: number };
+
+export type BoosterGrant = {
+  id: string;
+  to_username: string;
+  granted_by_username: string;
+  amount: number;
+  created_at: string;
+};
+
+export type AdminMessage = {
+  id: string;
+  sender_id: string | null;
+  sender_username: string;
+  content: string;
+  is_read: boolean;
+  created_at: string;
+};
 
 /** Rang 0 (commun) → 5 (unique). */
 export const rarityRank = (r: Rarity) => RARITIES.indexOf(r);

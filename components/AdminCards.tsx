@@ -1,28 +1,50 @@
 "use client";
 
 import { useState } from "react";
-import { cardNo, type AdminImage, type Card as CardT, type Rarity, type SecretMode } from "@/lib/types";
-import { sortCards, type SortKey } from "@/lib/sortCards";
-import SortSelect from "./SortSelect";
+import AdminBoosters from "./AdminBoosters";
 import AdminCardForm from "./AdminCardForm";
+import AdminMessages from "./AdminMessages";
 import Card from "./Card";
 import CollectionGrid from "./CollectionGrid";
 import DropRates from "./DropRates";
 import ImageLibrary from "./ImageLibrary";
 import { useT } from "./I18nProvider";
+import type { AdminImage, AdminMessage, AdminPlayer, BoosterGrant, Card as CardT, Rarity, SecretMode } from "@/lib/types";
 
-export default function AdminCards({ cards, nextNumber, images, owned = {}, weights = null, secretMode = null }: {
-  cards: CardT[]; nextNumber: number; images: AdminImage[];
+import { cardNo } from "@/lib/types";
+import { sortCards, type SortKey } from "@/lib/sortCards";
+import SortSelect from "./SortSelect";
+
+export default function AdminCards({
+  cards,
+  nextNumber,
+  images,
+  owned = {},
+  weights = null,
+  secretMode = null,
+  players = [],
+  grants = null,
+  messages = null,
+}: {
+  cards: CardT[];
+  nextNumber: number;
+  images: AdminImage[];
   /** Exemplaires possédés par l'admin, par id de carte. */
   owned?: Record<string, number>;
   /** Poids de drop en ‰ (null = drop_rates.sql pas exécuté). */
   weights?: Record<Rarity, number> | null;
   /** Règle de tirage des cartes Secrètes (null = secret_mode.sql pas exécuté). */
   secretMode?: SecretMode | null;
+  /** Joueurs non-admins (autocomplétion des dons de boosters). */
+  players?: AdminPlayer[];
+  /** Historique des dons de boosters (null = migration SQL non exécutée). */
+  grants?: BoosterGrant[] | null;
+  /** Messages des joueurs vers les admins (null = migration SQL non exécutée). */
+  messages?: AdminMessage[] | null;
 }) {
   const t = useT();
   const a = t.admin;
-  const [tab, setTab] = useState<"create" | "edit" | "collection" | "images" | "drop">("create");
+  const [tab, setTab] = useState<"create" | "edit" | "collection" | "images" | "drop" | "boosters" | "messages">("create");
   const [selectedId, setSelectedId] = useState("");
   const selected = cards.find((c) => c.id === selectedId);
   const [sort, setSort] = useState<SortKey>("number");
@@ -30,19 +52,38 @@ export default function AdminCards({ cards, nextNumber, images, owned = {}, weig
   const [rarity, setRarity] = useState<Rarity | "">("");
   const shown = sortCards(cards.filter((c) => !rarity || c.rarity === rarity), sort, (c) => c, (c) => Math.max(0, (owned[c.id] ?? 0) - 1), reversed);
   const dupes = (c: CardT) => Math.max(0, (owned[c.id] ?? 0) - 1);
+  const unreadMessages = messages ? messages.filter((m) => !m.is_read).length : 0;
 
   return (
     <section>
-      <div className="mb-4 grid max-w-2xl grid-cols-3 gap-1 rounded-lg bg-zinc-900 p-1 text-sm sm:grid-cols-5">
-        {([["create", a.tabCreate], ["edit", a.tabEdit(cards.length)], ["collection", a.tabCollection(cards.length)], ["images", a.tabImages(images.length)], ["drop", a.tabDrop]] as const).map(([k, label]) => (
+      <div className="mb-4 flex flex-wrap gap-1 rounded-xl bg-zinc-900 p-1 text-sm">
+        {([
+          ["create", a.tabCreate],
+          ["edit", a.tabEdit(cards.length)],
+          ["collection", a.tabCollection(cards.length)],
+          ["images", a.tabImages(images.length)],
+          ["drop", a.tabDrop],
+          ["boosters", a.tabBoosters],
+          ["messages", a.tabMessages(unreadMessages)],
+        ] as const).map(([k, label]) => (
           <button key={k} type="button" onClick={() => { setTab(k); setSelectedId(""); }}
-            className={`rounded-md py-2 ${tab === k ? "bg-zinc-700 text-white" : "text-zinc-400"}`}>
+            className={`flex-1 whitespace-nowrap rounded-lg px-3 py-2 font-medium transition-colors ${
+              tab === k
+                ? "bg-zinc-700 text-white"
+                : k === "messages" && unreadMessages > 0
+                  ? "text-amber-300 hover:text-amber-200"
+                  : "text-zinc-400 hover:text-zinc-200"
+            }`}>
             {label}
           </button>
         ))}
       </div>
 
-      {tab === "drop" ? (
+      {tab === "boosters" ? (
+        <AdminBoosters players={players} grants={grants} />
+      ) : tab === "messages" ? (
+        <AdminMessages messages={messages} />
+      ) : tab === "drop" ? (
         <DropRates weights={weights} secretMode={secretMode} />
       ) : tab === "images" ? (
         <ImageLibrary images={images} />

@@ -8,16 +8,24 @@ import { useT } from "./I18nProvider";
 import { preloadBoosterScene } from "./booster/BoosterPack";
 
 /** Liens de la barre du haut ; le lien de la page courante a un trait or qui glisse de l'un à l'autre. */
-export default function NavLinks({ isAdmin, pendingTrades }: { isAdmin: boolean; pendingTrades: number }) {
+export default function NavLinks({
+  isAdmin,
+  pendingTrades,
+  unreadMessages = 0,
+}: {
+  isAdmin: boolean;
+  pendingTrades: number;
+  unreadMessages?: number;
+}) {
   const path = usePathname();
   const router = useRouter();
   const t = useT();
-  const links: { href: string; label: string; badge?: number }[] = [
+  const links: { href: string; label: string; badge?: number; badgeLabel?: string }[] = [
     { href: "/open", label: t.nav.booster },
     { href: "/collection", label: t.nav.collection },
-    { href: "/trades", label: t.nav.trades, badge: pendingTrades },
+    { href: "/trades", label: t.nav.trades, badge: pendingTrades, badgeLabel: t.nav.pendingTrades(pendingTrades) },
     { href: "/leaderboard", label: t.nav.leaderboard },
-    ...(isAdmin ? [{ href: "/admin", label: t.nav.admin }] : []),
+    ...(isAdmin ? [{ href: "/admin", label: t.nav.admin, badge: unreadMessages, badgeLabel: t.nav.unreadMessages(unreadMessages) }] : []),
   ];
 
   // Précharge Three.js pendant le temps mort du navigateur pour un retour instantané sur /open
@@ -55,7 +63,7 @@ export default function NavLinks({ isAdmin, pendingTrades }: { isAdmin: boolean;
             }`}>
             {l.label}
             {!!l.badge && (
-              <span aria-label={t.nav.pendingTrades(l.badge)} title={t.nav.pendingTrades(l.badge)}
+              <span aria-label={l.badgeLabel} title={l.badgeLabel}
                 className="ml-1 inline-grid h-4 min-w-4 place-items-center rounded-full bg-amber-400 px-1 align-[1px] text-[10px] font-bold leading-none tracking-normal text-zinc-950">
                 {l.badge}
               </span>

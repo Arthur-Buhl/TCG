@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { LANGS } from "@/lib/i18n";
 import { getVolume, isMuted, setMuted, setVolume, sfxSwish, subscribeMuted, unlockAudio } from "@/lib/sfx";
@@ -80,6 +81,24 @@ export default function SettingsMenu() {
                   {LANG_NAME[l]}
                 </button>
               ))}
+            </div>
+
+            {/* Compte & Contact */}
+            <div className="mt-4 border-t border-zinc-800 pt-3">
+              <Link
+                href="/settings"
+                onClick={() => setOpen(false)}
+                className="flex w-full items-center justify-between rounded-lg border border-zinc-800 bg-zinc-900/80 px-3 py-2 text-xs font-medium text-zinc-200 transition-colors hover:border-amber-400/50 hover:text-amber-300"
+              >
+                <span className="flex items-center gap-2">
+                  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 text-amber-300" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                    <circle cx="12" cy="7" r="4" />
+                  </svg>
+                  {t.settings.accountLink}
+                </span>
+                <span aria-hidden>→</span>
+              </Link>
             </div>
           </motion.div>
         )}

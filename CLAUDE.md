@@ -1,62 +1,68 @@
 # Code Omerta (TCG entre potes)
 
 Lire aussi `AGENTS.md` : ce Next.js 16 a des changements incompatibles, lire `node_modules/next/dist/docs/` avant de coder.
-Les cadres de cartes sont spécifiés dans `CARDS_SPECS.md` (phase 1 faite, phase 2 = effets visuels).
+Les cadres et effets visuels des cartes sont spécifiés dans `CARDS_SPECS.md` (Phase 1 et Phase 2 implémentées).
 
 ## Stack
-Next.js 16.5 (Turbopack, `cacheComponents` + `partialPrefetching`), React 19, Tailwind 4, Supabase (auth, base, storage), `motion` (animations), canvas-confetti.
-Déployé sur Vercel (`main` → production). Variables : `NEXT_PUBLIC_SUPABASE_URL` (https://<id>.supabase.co, PAS l'adresse du dashboard) et `NEXT_PUBLIC_SUPABASE_ANON_KEY` (clé `sb_publishable_…`), dans `.env.local` (ignoré par git) et dans Vercel.
+Next.js 16.5 (Turbopack, `cacheComponents` + `partialPrefetching`, `experimental.staleTimes` dynamic 60 s / static 300 s), React 19, Tailwind 4, Three.js, `motion`, `canvas-confetti`, Supabase (Auth avec cache JWKS local, PostgreSQL, Storage).
+Déployé sur Vercel (`main` → production, `vercel.json` en région `cdg1`). Variables : `NEXT_PUBLIC_SUPABASE_URL` (`https://<id>.supabase.co`, PAS l'adresse du dashboard) et `NEXT_PUBLIC_SUPABASE_ANON_KEY` (clé `sb_publishable_…`), dans `.env.local` (ignoré par git) et dans Vercel.
 
 ## Fonctionnement
-- Connexion email + mot de passe ; inscription avec pseudo + code d'invitation + email (confirmation par mail).
-- Code d'invitation : soit le code maître (`app_secrets.invite_code`), soit un code à usage unique généré dans `/admin`.
-- Booster : 5 cartes toutes les 90 min (les admins n'ont pas de délai). Tirage atomique côté base (`open_pack()`), pondéré par rareté ; pas de doublon dans un pack ; une carte Unique ne tombe qu'une fois ; 1 chance sur 20 de version holo. Cartes renvoyées de la moins rare à la plus rare.
-- Raretés (cadres de Matis, `public/frames/*.webp`, originaux dans `carte_model/`) : commun, rare, épique, légendaire, prismatique, unique (affichée « Secrète », la clé reste `unique`). Poids en ‰ réglables dans `/admin` → onglet Drop (table `rarity_weights`, défaut 600 / 250 / 100 / 40 / 9 / 1).
-- `/admin` (réservé aux `profiles.is_admin`) : onglet Créer (titre, type de carte, photo), onglet Modifier (menu déroulant, suppression), invitations.
-- Bibliothèque d'images (onglet Images de `/admin`) : upload multiple, bucket privé, URL signées ; en créant/modifiant une carte l'admin choisit une image puis la recadre (zoom/déplacement, `CropEditor` + `lib/cropImage.ts`) ; le recadrage est « cuit » en WebP 600×725 dans `cards.image_url`.
-- `/collection` : cartes possédées, inspection, version holo ; `/open` : ouverture du booster.
-- Toutes les grilles de cartes se trient par numéro, rareté ou doublons et se filtrent par rareté (avec le nombre de cartes affichées) (`lib/sortCards.ts` + `components/SortSelect.tsx`) ; les doublons s'affichent « +N » (exemplaires en plus).
-- `/trades` (`components/TradeCenter.tsx`, filtre par joueur) : un doublon contre un doublon de même rareté d'un autre joueur ; copies normales seulement (pas les holo), on garde toujours 1 exemplaire ; 1 échange accepté / 12 h par joueur (admins illimités, et entre admins seulement) ; propositions expirées après 48 h ou annulées si la carte n'est plus dispo. Marché : « Proposer à tout le monde » (2 appuis) met un doublon au marché, les autres y font une offre, le vendeur accepte celle qu'il veut (l'annonce se ferme). Compteur des propositions reçues dans la barre du haut.
+- **Connexion & inscription** : email + mot de passe ; inscription avec pseudo unique insensible à la casse (`username_available()`), email (confirmation par mail) et code d'invitation (code maître `app_secrets.invite_code` ou invitation à usage unique générée dans `/admin`).
+- **Booster (`/open`)** : **5 boosters de départ** (`STARTER_PACKS = 5`) pour tout nouveau compte, puis recharge d'**1 booster toutes les 30 min** (`COOLDOWN_MS`), cumulable jusqu'à **10** (`MAX_PACK_STACK`) ; les admins n'ont pas de limite. Tirage atomique côté base (`open_pack()`), 5 cartes sans doublon dans un même pack, 1 chance sur 20 de version holo, renvoyées de la moins rare à la plus rare, avec incrémentation de `profiles.packs_opened`.
+- **Raretés & Secrètes** : 6 raretés (`public/frames/*.webp`, originaux dans `carte_model/`) : `commun`, `rare`, `epique`, `legendaire`, `prismatique`, `unique` (affichée « Secrète », la clé reste `unique`). Poids en ‰ réglables dans `/admin` → Drop (table `rarity_weights`, défaut 600 / 250 / 100 / 40 / 9 / 1). La règle d'obtention des Secrètes est réglable dans `/admin` → Drop (`app_settings.secret_mode` : `global_unique`, `one_per_player`, `unlimited`).
+- **Secrètes masquées & portail vidéo** : hors admins, les Secrètes non débloquées sont masquées dans `/collection` et exclues du dénominateur affiché dans `/leaderboard`. Sur les Secrètes associées à une vidéo (`lib/cardVideos.ts`, `public/videos/*.mp4`), un appui maintenu déclenche un portail vidéo cyber-glitch plein écran accompagné d'effets sonores (`public/sounds/secret-*.mp3`).
+- **`/admin` (réservé aux `profiles.is_admin`)** : onglets **Créer**, **Modifier** (grille triable/filtrable, édition, suppression avec nettoyage Storage), **Collection** (toutes les cartes visibles), **Images** (upload multiple, bucket privé `admin-images`, URL signées à la demande, recadrage `CropEditor` + `lib/cropImage.ts` cuit en WebP 600×725 dans `cards.image_url`, case « Déjà fait » synchronisée automatiquement et bouton de purge), **Drop** (poids + règle des Secrètes), **Boosters** (attribution ciblée par pseudo + quantité hors plafond dans `profiles.bonus_packs`, historique `booster_grants`), **Messages** (lecture seule des messages envoyés par les joueurs, marquer lu/supprimer), et **Invitations**.
+- **`/settings`** (`components/AccountSettings.tsx`, `app/settings/actions.ts`) : préférences audio/langue, changement de pseudo (`change_username()`), changement de mot de passe, envoi de message à sens unique aux admins (`send_admin_message()`), et suppression de compte (`delete_my_account()`). Accessible depuis `SettingsMenu` ou le pseudo dans `Nav`.
+- **`/collection`** : cartes possédées, inspection 3D (`CardInspector` avec bascule Normal / Holo et fermeture sur le fond sans clic traversant), fil « Derniers exploits ».
+- **`/leaderboard`** : classement par pool (joueurs entre joueurs, admins entre admins) via `get_leaderboard()`, affichant le % de collection, le nombre de packs ouverts (`packs_opened`), et au clic le détail par rareté + holos.
+- **Tri & filtres** (`lib/sortCards.ts` + `components/SortSelect.tsx`) : toutes les grilles de cartes se trient par numéro, rareté ou doublons avec bouton d'inversion de sens (↑ / ↓) et se filtrent par rareté (avec le nombre de cartes affichées) ; les doublons s'affichent `+N`.
+- **`/trades`** (`components/TradeCenter.tsx`) : deux onglets :
+  - **Marché public** : mettre un doublon au marché (annonces expirant au bout de 24 h), faire une offre sur une annonce ou accepter une offre reçue (l'annonce se ferme).
+  - **Échange privé** : recherche par pseudo et proposition en 2 étapes (offre → contre-offre → validation).
+  - Règles communes : copies normales uniquement (pas les holo), minimum 1 exemplaire conservé, même rareté, 1 échange accepté / 12 h (admins illimités et dans leur pool à part), compteur des actions en attente dans la barre du haut (`count_pending_trades()`).
 
 ## Code
-- `components/Card.tsx` : carte unique (cadre PNG + photo + titre), utilisée partout. `InteractiveCard.tsx` : tilt 3D + holo.
-- `components/PackOpener.tsx` + `components/booster/{BoosterPack,CardStack,Recap}.tsx` : animation d'ouverture.
-- Tailles pendant l'ouverture (`app/globals.css`) : `--bw` = largeur des cartes (dépend de la hauteur d'écran). Les cartes font ~92 % de la largeur du paquet scellé (canvas de `BoosterPack` en `-inset-[37.65%]`) et déborde de la zone : `.booster-top` descend la zone (paquet ET pile de cartes, pour que la 1re carte apparaisse à la place du paquet), `.pack-below` pousse le texte d'aide sous le paquet.
-- `lib/supabase/server.ts` : `createClient()` appelle `await connection()` (sinon erreur `Date.now()` avec cacheComponents) ; `requireProfile()` redirige vers /login.
-- Textes de l'interface en FR/EN dans `lib/i18n.ts` (jamais en dur) : `getT()` côté serveur (`lib/i18n-server.ts`), `useT()` côté navigateur (`components/I18nProvider.tsx`). Langue dans le cookie `lang`, choisie dans l'engrenage (`components/SettingsMenu.tsx`, avec le son). Les noms de cartes ne se traduisent pas.
-- Sons du booster synthétisés dans `lib/sfx.ts` (son coupé / volume en localStorage). Booster 3D : `lib/boosterScene.ts` (three.js).
+- `components/Card.tsx` + `components/card/{CardTiltContext,CardVfx,DomedOrnamentCanvas,HoloReliefPhoto,SecretCorruptionCanvas,SecretGlitchSync,SecretPortalCanvas,SecretVideoPortal}.tsx` + `InteractiveCard.tsx` + `CardInspector.tsx` : rendu unique des cartes, VFX statiques/interactifs, tilt 3D, relief Holo, ornements bombés et portail vidéo Secrète.
+- `components/PackOpener.tsx` + `components/booster/{BoosterPack,CardBack,CardStack,Recap,RevealBackdrop,TornPack}.tsx` : ouverture 3D, pile interactive et récapitulatif. Booster 3D : `lib/boosterScene.ts` (Three.js avec hibernation WebGL et logo `public/logo.webp`).
+- Tailles pendant l'ouverture (`app/globals.css`) : `--bw` = largeur des cartes (dépend de la hauteur d'écran). Les cartes font ~92 % de la largeur du paquet scellé (canvas de `BoosterPack` en `-inset-[37.65%]`) et débordent de la zone : `.booster-top` descend la zone (paquet ET pile de cartes), `.pack-below` pousse le compteur sous le paquet.
+- `app/cache-actions.ts`, `components/PageSkeletons.tsx`, `components/Nav.tsx`, `components/NavLinks.tsx` : invalidation du cache routeur client (`pack-opened`, `trade`, `admin-card`, `admin-image`, `admin-drop`, `admin-invite`) et skeletons de chargement.
+- `lib/supabase/{client,server,jwks}.ts` + `proxy.ts` : `createClient()` appelle `await connection()` (requis avec `cacheComponents`), vérification JWT locale via cache JWKS, `React.cache` pour `getSessionUserId()` / `requireProfile()` (redirige vers `/login`).
+- `lib/imageCache.ts` + `components/CachedImage.tsx` : cache client des images.
+- `lib/i18n.ts` / `lib/i18n-server.ts` / `components/I18nProvider.tsx` / `components/SettingsMenu.tsx` : textes FR/EN (jamais en dur ; noms des cartes non traduits), langue dans le cookie `lang`, réglages audio.
+- `lib/sfx.ts` : sons du booster synthétisés (son coupé / volume en `localStorage`) et lecture des bruitages du portail Secrète (`public/sounds/secret-*.mp3`). `lib/cardVideos.ts` : association des cartes Secrètes vers `public/videos/*.mp4`.
 - Chaque route a un `loading.tsx` (sinon avertissement « uncached data outside Suspense »).
 
 ## SQL Supabase (SQL Editor, rien ne se lance tout seul)
-`supabase/schema.sql` contient TOUT pour une base neuve. Pour une base déjà créée, exécuter seulement les migrations manquantes, dans cet ordre :
-1. `invitations.sql` : table invitations, `create_invite()`, trigger d'inscription.
-2. `grants.sql` : droits API (les projets Supabase récents n'en donnent plus automatiquement ; sans ça, erreur 42501).
+`supabase/schema.sql` couvre la base initiale jusqu'à l'étape 13 (`drop_rates.sql`) ; pour une base neuve, exécuter `schema.sql` puis les étapes 14 à 22. Pour une base déjà créée, exécuter seulement les migrations manquantes dans cet ordre :
+1. `invitations.sql` : table `invitations`, `create_invite()`, trigger d'inscription.
+2. `grants.sql` : droits API (les projets Supabase récents n'en donnent plus automatiquement ; sans ça, erreur `42501`).
 3. `rarities.sql` : 6 raretés, plus de limite à 3 cartes.
 4. `cards_delete.sql` : suppression de cartes par l'admin.
-5. `open_pack_v2.sql` : tirage des boosters v2 + colonnes holo. Sa fonction `open_pack()` est remplacée par celle de `admin_pool.sql` (étape 9) : ne jamais ré-exécuter `open_pack_v2.sql` ni une version plus ancienne après, le front attend `{slots:[{card,is_new,is_holo}], next_at}`.
-
+5. `open_pack_v2.sql` : tirage des boosters v2 + colonnes holo. Remplacé ensuite par `admin_pool.sql` / `drop_rates.sql` / `pack_stack.sql` : ne jamais ré-exécuter une ancienne version après.
 6. `admin_images.sql` : bibliothèque d'images admin (table `admin_images` + bucket PRIVÉ `admin-images`, tout en `is_admin()`).
 7. `admin_images_done.sql` : case « Déjà fait » sur les images de la bibliothèque (partagée entre admins).
 8. `cards_source_image.sql` : colonne `cards.source_image_id` + trigger qui synchronise automatiquement `admin_images.done`.
-9. `admin_pool.sql` : les admins tirent dans un pool à part (nouvelle `open_pack()`, même format de retour) : un Unique tiré par un admin reste tirable par les joueurs, pas de First Drop ni de « Derniers exploits » pour les admins ; nettoie aussi les traces des tests déjà faits.
-10. `trades.sql` : échanges (table `trade_offers`, `profiles.last_trade_at`, fonctions `trade_overview`, `create_trade_offer`, `respond_trade_offer`, `cancel_trade_offer`).
-11. `trades_market.sql` : marché des échanges (table `trade_listings`, `trade_offers.listing_id`, fonctions `create_listing`, `cancel_listing`, `offer_on_listing` ; remplace `trade_overview`, `respond_trade_offer` et `trade_cleanup`).
+9. `admin_pool.sql` : pool séparé pour les admins (un Unique tiré par un admin reste tirable par les joueurs, pas de First Drop ni de « Derniers exploits »).
+10. `trades.sql` : échanges (table `trade_offers`, `profiles.last_trade_at`, `trade_overview`, `create_trade_offer`, `respond_trade_offer`, `cancel_trade_offer`).
+11. `trades_market.sql` : marché des échanges (table `trade_listings`, `trade_offers.listing_id`, `create_listing`, `cancel_listing`, `offer_on_listing`).
 12. `usernames_unique.sql` : pseudos uniques sans tenir compte des majuscules (index sur `lower(trim(username))`) + `username_available()` vérifiée à l'inscription.
-13. `drop_rates.sql` : table `rarity_weights` + `set_rarity_weights()` (admin, total 1000 ‰) ; remplace `open_pack()` pour lire les poids. Après ça, ne plus ré-exécuter `admin_pool.sql` ni `open_pack_v2.sql`.
-14. `trades_v2.sql` : marché public limité à 24 h + échanges privés en 2 étapes (table `private_trades`, fonctions `create_private_trade`, `counter_private_trade`, `respond_private_trade`, `cancel_private_trade` ; remplace `trade_overview`, `trade_cleanup`, `offer_on_listing` et `respond_trade_offer`).
-15. `leaderboard.sql` : fonction `get_leaderboard()` (classement par pool — admins entre admins, joueurs entre joueurs — par % de cartes possédées + détail par rareté et holo).
-16. `pack_stack.sql` : recharge d'1 booster toutes les 30 min, cumulable jusqu'à 10 pour les joueurs normaux (remplace `open_pack()` de `drop_rates.sql` en conservant `rarity_weights`).
+13. `drop_rates.sql` : table `rarity_weights` + `set_rarity_weights()` (admin, total 1000 ‰) ; met à jour `open_pack()` pour lire les poids.
+14. `trades_v2.sql` : marché public limité à 24 h + échanges privés en 2 étapes (table `private_trades`, `create_private_trade`, `counter_private_trade`, `respond_private_trade`, `cancel_private_trade`).
+15. `leaderboard.sql` : ajoute `profiles.packs_opened` (avec rattrapage de l'historique) et crée `get_leaderboard()` (classement par pool — admins entre admins, joueurs entre joueurs — par % de cartes possédées, nombre de packs ouverts `packs` et détail par rareté et holo).
+16. `pack_stack.sql` : colonne `profiles.packs_opened`, **5 boosters de départ** (`c_starter = 5`), recharge d'1 booster toutes les 30 min cumulable jusqu'à 10 pour les joueurs normaux, et incrémentation de `packs_opened` dans `open_pack()` (remplace `open_pack()` de `drop_rates.sql` en conservant `rarity_weights`).
 17. `admin_secrete_each.sql` : chaque admin peut tirer 1 exemplaire de chaque carte Secrète (`unique`), sans rien changer pour les joueurs normaux (1/1 global).
 18. `cards_storage_delete.sql` : droit de suppression sur le bucket `cards` pour les admins (nettoyage des anciennes photos lors de l'édition/suppression d'une carte).
 19. `count_pending_trades.sql` : fonction RPC `count_pending_trades()` qui regroupe en 1 appel les 3 compteurs d'échanges en attente de la barre du haut.
 20. `db_cleanup.sql` : payload JSON allégé (`card_public_json()`) dans `trade_overview()` et purge auto des échanges résolus > 7 j et anciens `pulls_log` (> 100 derniers).
 21. `secret_mode.sql` : règle de tirage des Secrètes configurable dans `/admin` (`app_settings.secret_mode`, `set_secret_mode()`, `card_drawable()`).
-22. `perf_optimizations.sql` : index d'échanges/cartes, policies RLS en `(select auth.uid())`, `trade_overview()` 100 % lecture seule sans `trade_spare()` N+1, et trigger léger de purge sur `pulls_log`.
+22. `perf_optimizations.sql` : index d'échanges/cartes, policies RLS en `(select auth.uid())`, `trade_overview()` / `create_*` / `count_pending_trades()` optimisés et trigger léger de purge sur `pulls_log`.
+23. `account_boosters_messages.sql` : colonne `profiles.bonus_packs` + `booster_grants` + `grant_boosters()` + mise à jour `open_pack()`, `change_username()`, `delete_my_account()` + durcissement `handle_new_user()`, table `admin_messages` + `send_admin_message()`.
 
 Après ta propre inscription : `update public.profiles set is_admin = true where username = 'TON_PSEUDO';`
 
 ## Pièges connus
-- Un compte sans ligne dans `profiles` est renvoyé vers /login en boucle (le trigger d'inscription la crée ; sinon l'insérer à la main).
+- Un compte sans ligne dans `profiles` est renvoyé vers `/login` en boucle (le trigger d'inscription la crée ; sinon l'insérer à la main).
 - Les liens de confirmation d'email pointent vers localhost tant que Supabase → Authentication → URL Configuration n'a pas l'adresse Vercel.
 - Les URL de déploiement Vercel du type `tcg-xxxx-….vercel.app` sont figées sur UN commit et protégées par login Vercel ; utiliser l'alias de production.
-- Changer le code maître `CHANGE-MOI` avant d'ouvrir le site.
+- Changer le code maître `CHANGE-MOI` dans `app_secrets` avant d'ouvrir le site.
