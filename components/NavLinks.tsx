@@ -12,20 +12,24 @@ export default function NavLinks({
   isAdmin,
   pendingTrades,
   unreadMessages = 0,
+  pendingProposals = 0,
 }: {
   isAdmin: boolean;
   pendingTrades: number;
   unreadMessages?: number;
+  pendingProposals?: number;
 }) {
   const path = usePathname();
   const router = useRouter();
   const t = useT();
+  const adminBadge = unreadMessages + pendingProposals;
   const links: { href: string; label: string; badge?: number; badgeLabel?: string }[] = [
     { href: "/open", label: t.nav.booster },
     { href: "/collection", label: t.nav.collection },
     { href: "/trades", label: t.nav.trades, badge: pendingTrades, badgeLabel: t.nav.pendingTrades(pendingTrades) },
+    ...(!isAdmin ? [{ href: "/proposals", label: t.nav.proposals }] : []),
     { href: "/leaderboard", label: t.nav.leaderboard },
-    ...(isAdmin ? [{ href: "/admin", label: t.nav.admin, badge: unreadMessages, badgeLabel: t.nav.unreadMessages(unreadMessages) }] : []),
+    ...(isAdmin ? [{ href: "/admin", label: t.nav.admin, badge: adminBadge, badgeLabel: t.nav.adminAlerts(unreadMessages, pendingProposals) }] : []),
   ];
 
   // Précharge Three.js pendant le temps mort du navigateur pour un retour instantané sur /open

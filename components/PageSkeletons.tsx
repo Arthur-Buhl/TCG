@@ -107,3 +107,33 @@ export function SettingsSkeleton() {
     </main>
   );
 }
+
+export function ProposalsSkeleton() {
+  return (
+    <main className="mx-auto w-full max-w-5xl px-4 py-8">
+      <div className="space-y-8 animate-pulse">
+        <div className="space-y-2">
+          <div className="h-7 w-48 rounded bg-zinc-900" />
+          <div className="h-4 w-80 max-w-full rounded bg-zinc-900/70" />
+        </div>
+        <div className="grid gap-6 rounded-xl border border-zinc-800 p-4 md:grid-cols-[1fr_340px]">
+          <div className="space-y-4">
+            <div className="h-10 rounded-lg bg-zinc-900" />
+            <div className="h-10 rounded-lg bg-zinc-900" />
+            <div className="h-24 rounded-lg bg-zinc-900" />
+            <div className="h-10 w-44 rounded-lg bg-zinc-900" />
+          </div>
+          <div className="mx-auto aspect-[3/4] w-full max-w-[340px] rounded-xl border border-zinc-800 bg-zinc-900/60" />
+        </div>
+        <div className="space-y-3">
+          <div className="h-6 w-40 rounded bg-zinc-900" />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 3 }, (_, i) => (
+              <div key={i} className="h-72 rounded-2xl border border-zinc-800 bg-zinc-900/50" />
+            ))}
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}

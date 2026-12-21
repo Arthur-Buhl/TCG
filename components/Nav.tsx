@@ -33,15 +33,26 @@ async function countUnreadMessages(supabase: Awaited<ReturnType<typeof createCli
   return error ? 0 : (count ?? 0);
 }
 
+/** Propositions de cartes en attente pour les admins (retourne 0 si la table n'existe pas encore). */
+async function countPendingProposals(supabase: Awaited<ReturnType<typeof createClient>>, isAdmin: boolean) {
+  if (!isAdmin) return 0;
+  const { count, error } = await supabase
+    .from("card_proposals")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "pending");
+  return error ? 0 : (count ?? 0);
+}
+
 export default async function Nav() {
   const { supabase, userId } = await getSessionUserId();
   if (!userId) return null;
   const { profile } = await getSessionProfile();
   if (!profile) return null;
-  const [t, pendingTrades, unreadMessages] = await Promise.all([
+  const [t, pendingTrades, unreadMessages, pendingProposals] = await Promise.all([
     getT(),
     countPendingTrades(supabase, userId),
     countUnreadMessages(supabase, !!profile.is_admin),
+    countPendingProposals(supabase, !!profile.is_admin),
   ]);
 
   return (
@@ -63,7 +74,7 @@ export default async function Nav() {
             className="h-9 w-9 select-none object-contain sm:h-10 sm:w-10"
           />
         </Link>
-        <NavLinks isAdmin={!!profile.is_admin} pendingTrades={pendingTrades} unreadMessages={unreadMessages} />
+        <NavLinks isAdmin={!!profile.is_admin} pendingTrades={pendingTrades} unreadMessages={unreadMessages} pendingProposals={pendingProposals} />
         <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-3">
           <SettingsMenu />
           <form action={signOut} className="flex items-center gap-3">

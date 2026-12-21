@@ -3,7 +3,7 @@ import AdminCards from "@/components/AdminCards";
 import InviteManager, { type Invite } from "@/components/InviteManager";
 import { getSessionUserId, requireProfile } from "@/lib/supabase/server";
 import { getT } from "@/lib/i18n-server";
-import type { AdminImage, AdminMessage, AdminPlayer, BoosterGrant, Card, Rarity, SecretMode } from "@/lib/types";
+import type { AdminImage, AdminMessage, AdminPlayer, BoosterGrant, Card, CardProposal, CardProposalStatus, Rarity, SecretMode } from "@/lib/types";
 
 export default async function AdminPage() {
   const { supabase, userId } = await getSessionUserId();
@@ -21,6 +21,7 @@ export default async function AdminPage() {
     playersRes,
     grantsRes,
     messagesRes,
+    proposalsRes,
   ] = await Promise.all([
     requireProfile(),
     getT(),
@@ -39,6 +40,9 @@ export default async function AdminPage() {
       .order("created_at", { ascending: false }).limit(30),
     supabase.from("admin_messages").select("id, sender_id, sender_username, content, is_read, created_at")
       .order("created_at", { ascending: false }).limit(100),
+    supabase.from("card_proposals")
+      .select("id, user_id, proposer_username, name, rarity, note, image_path, status, review_note, reviewed_by_username, reviewed_at, created_card_id, created_card_number, created_card_image_url, created_at")
+      .order("created_at", { ascending: false }).limit(100),
   ]);
   if (!profile.is_admin) notFound();
 
@@ -55,6 +59,52 @@ export default async function AdminPage() {
   }
   const grants = grantsRes.error ? null : ((grantsRes.data ?? []) as BoosterGrant[]);
   const messages = messagesRes.error ? null : ((messagesRes.data ?? []) as AdminMessage[]);
+
+  let proposals: CardProposal[] | null = null;
+  if (!proposalsRes.error && proposalsRes.data) {
+    const pendingPaths = proposalsRes.data
+      .filter((r) => r.status === "pending" && typeof r.image_path === "string" && r.image_path.length > 0)
+      .map((r) => r.image_path as string);
+    const signedMap = new Map<string, string>();
+    if (pendingPaths.length > 0) {
+      const { data: signed } = await supabase.storage
+        .from("card-proposals")
+        .createSignedUrls(pendingPaths, 3600);
+      pendingPaths.forEach((p, i) => {
+        const url = signed?.[i]?.signedUrl;
+        if (url) signedMap.set(p, url);
+      });
+    }
+    proposals = proposalsRes.data.map((r) => {
+      const status = r.status as CardProposalStatus;
+      const imagePath = (r.image_path as string | null) ?? null;
+      const createdImageUrl = (r.created_card_image_url as string | null) ?? null;
+      const image_url =
+        status === "pending"
+          ? (imagePath ? (signedMap.get(imagePath) ?? null) : null)
+          : status === "approved"
+            ? createdImageUrl
+            : null;
+      return {
+        id: r.id as string,
+        user_id: (r.user_id as string | null) ?? null,
+        proposer_username: r.proposer_username as string,
+        name: r.name as string,
+        rarity: r.rarity as Rarity,
+        note: (r.note as string) ?? "",
+        image_path: imagePath,
+        image_url,
+        status,
+        review_note: (r.review_note as string) ?? "",
+        reviewed_by_username: (r.reviewed_by_username as string | null) ?? null,
+        reviewed_at: (r.reviewed_at as string | null) ?? null,
+        created_card_id: (r.created_card_id as string | null) ?? null,
+        created_card_number: (r.created_card_number as number | null) ?? null,
+        created_card_image_url: createdImageUrl,
+        created_at: r.created_at as string,
+      };
+    });
+  }
 
   const weights = wErr ? null : (Object.fromEntries((w ?? []).map((x) => [x.rarity, x.weight])) as Record<Rarity, number>);
   const secretMode: SecretMode | null = sErr ? null : ((sRow?.value as SecretMode | undefined) ?? "global_unique");
@@ -87,6 +137,7 @@ export default async function AdminPage() {
         players={players}
         grants={grants}
         messages={messages}
+        proposals={proposals}
       />
     </main>
   );

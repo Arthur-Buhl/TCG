@@ -54,6 +54,28 @@ export type AdminMessage = {
   created_at: string;
 };
 
+export type CardProposalStatus = "pending" | "approved" | "rejected";
+
+export type CardProposal = {
+  id: string;
+  user_id: string | null;
+  proposer_username: string;
+  name: string;
+  rarity: Rarity;
+  note: string;
+  image_path: string | null;
+  /** URL signée (si pending) ou URL publique de la carte créée (si approved). */
+  image_url: string | null;
+  status: CardProposalStatus;
+  review_note: string;
+  reviewed_by_username: string | null;
+  reviewed_at: string | null;
+  created_card_id: string | null;
+  created_card_number: number | null;
+  created_card_image_url: string | null;
+  created_at: string;
+};
+
 /** Rang 0 (commun) → 5 (unique). */
 export const rarityRank = (r: Rarity) => RARITIES.indexOf(r);
 export const RARITY_RANK: Record<Rarity, number> = { commun: 0, rare: 1, epique: 2, legendaire: 3, prismatique: 4, unique: 5 };

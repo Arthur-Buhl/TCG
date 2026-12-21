@@ -4,12 +4,13 @@ import { useState } from "react";
 import AdminBoosters from "./AdminBoosters";
 import AdminCardForm from "./AdminCardForm";
 import AdminMessages from "./AdminMessages";
+import AdminProposals from "./AdminProposals";
 import Card from "./Card";
 import CollectionGrid from "./CollectionGrid";
 import DropRates from "./DropRates";
 import ImageLibrary from "./ImageLibrary";
 import { useT } from "./I18nProvider";
-import type { AdminImage, AdminMessage, AdminPlayer, BoosterGrant, Card as CardT, Rarity, SecretMode } from "@/lib/types";
+import type { AdminImage, AdminMessage, AdminPlayer, BoosterGrant, Card as CardT, CardProposal, Rarity, SecretMode } from "@/lib/types";
 
 import { cardNo } from "@/lib/types";
 import { sortCards, type SortKey } from "@/lib/sortCards";
@@ -25,6 +26,7 @@ export default function AdminCards({
   players = [],
   grants = null,
   messages = null,
+  proposals = null,
 }: {
   cards: CardT[];
   nextNumber: number;
@@ -41,10 +43,12 @@ export default function AdminCards({
   grants?: BoosterGrant[] | null;
   /** Messages des joueurs vers les admins (null = migration SQL non exécutée). */
   messages?: AdminMessage[] | null;
+  /** Propositions de cartes des joueurs (null = migration SQL non exécutée). */
+  proposals?: CardProposal[] | null;
 }) {
   const t = useT();
   const a = t.admin;
-  const [tab, setTab] = useState<"create" | "edit" | "collection" | "images" | "drop" | "boosters" | "messages">("create");
+  const [tab, setTab] = useState<"create" | "edit" | "collection" | "images" | "drop" | "boosters" | "messages" | "proposals">("create");
   const [selectedId, setSelectedId] = useState("");
   const selected = cards.find((c) => c.id === selectedId);
   const [sort, setSort] = useState<SortKey>("number");
@@ -53,6 +57,7 @@ export default function AdminCards({
   const shown = sortCards(cards.filter((c) => !rarity || c.rarity === rarity), sort, (c) => c, (c) => Math.max(0, (owned[c.id] ?? 0) - 1), reversed);
   const dupes = (c: CardT) => Math.max(0, (owned[c.id] ?? 0) - 1);
   const unreadMessages = messages ? messages.filter((m) => !m.is_read).length : 0;
+  const pendingProposals = proposals ? proposals.filter((x) => x.status === "pending").length : 0;
 
   return (
     <section>
@@ -65,12 +70,13 @@ export default function AdminCards({
           ["drop", a.tabDrop],
           ["boosters", a.tabBoosters],
           ["messages", a.tabMessages(unreadMessages)],
+          ["proposals", a.tabProposals(pendingProposals)],
         ] as const).map(([k, label]) => (
           <button key={k} type="button" onClick={() => { setTab(k); setSelectedId(""); }}
             className={`flex-1 whitespace-nowrap rounded-lg px-3 py-2 font-medium transition-colors ${
               tab === k
                 ? "bg-zinc-700 text-white"
-                : k === "messages" && unreadMessages > 0
+                : (k === "messages" && unreadMessages > 0) || (k === "proposals" && pendingProposals > 0)
                   ? "text-amber-300 hover:text-amber-200"
                   : "text-zinc-400 hover:text-zinc-200"
             }`}>
@@ -79,7 +85,9 @@ export default function AdminCards({
         ))}
       </div>
 
-      {tab === "boosters" ? (
+      {tab === "proposals" ? (
+        <AdminProposals proposals={proposals} />
+      ) : tab === "boosters" ? (
         <AdminBoosters players={players} grants={grants} />
       ) : tab === "messages" ? (
         <AdminMessages messages={messages} />

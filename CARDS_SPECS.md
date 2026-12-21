@@ -1,110 +1,125 @@
 # Spécifications Techniques & Architecture des Cartes (Potes TCG)
 
-> **Note pour le développeur & son assistant IA (Claude) :**
-> Ce projet se déroule en **2 phases** :
-> - **Phase 1 (Actuelle) :** Mise en place de l'application, des mécaniques (ouverture de boosters, collection/index, zoom sur une carte) avec les **cadres PNG de base** (sans effets visuels).
-> - **Phase 2 (Ultérieure) :** Ajout des effets visuels avancés (halos, particules, éruptions Prismatique), de l'inclinaison 3D (tilt), du faux relief, de l'épaisseur et des variantes **Holo (shiny)**.
+> **État du projet :**
+> - **Phase 1 (Terminée) :** Cadres de base, géométrie responsive, composant unique `<Card />`, structure DOM à 2 boîtes et gestion du bandeau de titre.
+> - **Phase 2 (Implémentée) :** Inclinaison 3D (tilt), faux relief (`HoloReliefPhoto`), ornements bombés (`DomedOrnamentCanvas`), particules/auras (`CardVfx`), variantes **Holo**, ainsi que la rareté **Secrète** cyber-glitch (`SecretGlitchSync`, `SecretCorruptionCanvas`) et son portail vidéo plein écran (`SecretVideoPortal`, `SecretPortalCanvas`).
 >
-> **Objectif de ce document :** Garantir que le composant de carte créé en Phase 1 soit déjà architecturé proprement pour que la Phase 2 puisse s'y greffer sans refactorisation.
+> **Rôle de ce document :** Référence d'architecture du composant `<Card />` et de ses calques pour toute évolution future.
 
 ---
 
 ## 1. Assets & Raretés
 
-Les 6 cadres de cartes sont actuellement fournis dans le dossier `/carte_model` à la racine du projet.
-*Vous êtes libres de les déplacer dans le dossier d'assets public adapté à la stack choisie (ex. `public/frames/` ou `src/assets/frames/`).*
+Les visuels sources fournis par Matis se trouvent dans `/carte_model/` (`Commun.png`, `Rare.png`, `Epique.png`, `Legendaire.png`, `Prismatique.png`, `Secret.png`) et les versions optimisées utilisées en production dans `public/frames/*.webp`.
 
-Toutes les images sont des **PNG transparents** (extérieur et fenêtre centrale déjà détourés, bandeau de titre vide) partageant exactement le même ratio (**3:4**) et les mêmes proportions.
+Toutes les images partagent le même ratio (**3:4**), avec extérieur et fenêtre photo détourés.
 
-| Ordre | Rareté (affichage) | Clé recommandée | Fichier source |
-| :---: | :--- | :--- | :--- |
-| 1 | Commun | `commun` | `Commun.png` |
-| 2 | Rare | `rare` | `Rare.png` |
-| 3 | Épique | `epique` | `Epique.png` |
-| 4 | Légendaire | `legendaire` | `Legendaire.png` |
-| 5 | Prismatique | `prismatique` | `Prismatique.png` |
-| 6 | Unique 1/1 | `unique` | `Unique.png` |
+| Ordre | Rareté (affichage) | Clé | Fichier source (`carte_model/`) | Cadre principal (`public/frames/`) |
+| :---: | :--- | :--- | :--- | :--- |
+| 1 | Commun | `commun` | `Commun.png` | `commun.webp` |
+| 2 | Rare | `rare` | `Rare.png` | `rare.webp` |
+| 3 | Épique | `epique` | `Epique.png` | `epique.webp` |
+| 4 | Légendaire | `legendaire` | `Legendaire.png` | `legendaire.webp` |
+| 5 | Prismatique | `prismatique` | `Prismatique.png` | `prismatique.webp` |
+| 6 | Secrète (`1/1` configurable) | `unique` | `Secret.png` | `unique.webp` |
+
+### Calques découpés pour le mode interactif (`public/frames/`)
+- **Épique / Légendaire / Prismatique** : `*-base.webp`, `*-ornaments.webp`, `*-ornaments-crest.webp` (ornements bombés en canvas via `DomedOrnamentCanvas`), plus `prismatique-holo.webp`, `prismatique-holo-base.webp` et `prismatique-vfx.webp`.
+- **Secrète (`unique`)** : `unique-base.webp`, `unique-frame-bezel.webp`, `unique-glitches-mid.webp`, `unique-glitches-high.webp`, `unique-ornaments.webp`.
 
 ---
 
 ## 2. Modèle de Données & Composant Unique
 
-Il faut impérativement créer **un seul composant réutilisable** (ex. `<Card />`) utilisé partout dans l'application (ouverture de booster, grille de collection/index, vue zoomée/inspection).
+Le composant unique `<Card />` ([components/Card.tsx](components/Card.tsx)) est utilisé partout dans l'application (ouverture de booster, grille de collection, récapitulatif, échanges, inspection, éditeur admin).
 
-### Props / Champs minimums à prévoir dès la Phase 1 :
-- `title` (`string`) : Le titre affiché dans le bandeau supérieur de la carte.
-- `imageUrl` (`string`) : L'URL ou le chemin de la photo de la carte.
-- `rarity` (`'commun' | 'rare' | 'epique' | 'legendaire' | 'prismatique' | 'unique'`) : Détermine le cadre PNG chargé et les futurs effets.
-- `isHolo` (`boolean`, défaut : `false`) : **À prévoir dès maintenant dans le modèle de données et les props** (même si aucun effet visuel n'est codé en Phase 1). Servira en Phase 2 pour les versions "shiny" (surbrillance, reflets, altération de bordure).
-- `interactive` (`boolean`, défaut : `false`) : Permettra de distinguer une carte statique dans une grille d'une carte manipulable en 3D (ouverture de booster ou clic dans l'index).
+### Props actuelles de `<Card />` :
+- `title` (`string`) : titre affiché dans le bandeau supérieur de la carte.
+- `imageUrl` (`string | null`, optionnel) : URL ou chemin de la photo de la carte.
+- `photoSlot` (`ReactNode`, optionnel) : contenu personnalisé dans la fenêtre photo (ex. `CropEditor` dans l'admin).
+- `rarity` (`'commun' | 'rare' | 'epique' | 'legendaire' | 'prismatique' | 'unique'`) : détermine le cadre et les effets associés.
+- `isHolo` (`boolean`, défaut : `false`) : active les effets **Holo / shiny** (foil micro-facettes, étincelles, micro-relief sur la photo ; activé par défaut pour `unique` en inspection/carte).
+- `interactive` (`boolean`, défaut : `false`) : active le mode manipulable (tilt 3D via `CardTiltContext`, faux relief en profondeur, particules, shaders/canvas).
+- `corruptionMode` (`'in' | 'out' | null`, optionnel) : animation de corruption radiale dans la photo lors de l'entrée/sortie du portail vidéo Secrète (`SecretCorruptionCanvas`).
+- `staticVfx` (`boolean`, défaut : `false`) : affiche certains effets visuels en mode statique dans les grilles (ex. flux de plasma Prismatique).
+- `className` (`string`, optionnel) : classes supplémentaires sur le wrapper externe.
 
-*Note : Aucune autre information (badge de rareté, numéro, doublons) ne doit être incrustée directement sur le visuel de la carte. Si ces infos existent, elles seront affichées à l'extérieur du composant carte.*
+*Note : Aucune métadonnée (badge de rareté, numéro, doublons) n'est incrustée directement sur le visuel de `<Card />` — ces informations restent affichées à l'extérieur du composant.*
 
 ---
 
 ## 3. Règles d'Architecture DOM & CSS (CRITIQUE)
 
-Pour permettre les futurs effets (halos qui débordent, inclinaison 3D style Pokémon TCG, faux relief entre le cadre et la photo, et effets d'arrière-plan qui restent fixes quand la carte pivote), le composant `<Card />` **doit respecter cette hiérarchie** :
+Pour que les halos, éclats et débordements de cadre ne soient jamais coupés lors du tilt 3D, `<Card />` respecte une séparation en **2 boîtes découplées** :
 
 ### Règle d'or : Gestion du `overflow`
-- **INTERDICTION de mettre `overflow: hidden`** sur le conteneur principal de la carte (sinon les futurs halos dorés et éruptions Prismatique qui dépassent du cadre seront coupés net).
-- Le `overflow: hidden` doit être appliqué **uniquement sur le conteneur de la photo** à l'intérieur.
+- **INTERDICTION de mettre `overflow: hidden`** sur `.card-wrapper` (le conteneur principal) ni sur `.card-3d-body`.
+- Le `overflow: hidden` est appliqué **uniquement sur `.card-photo-layer`** (la fenêtre photo).
 
-### Structure HTML recommandée (2 boîtes découplées)
+### Hiérarchie DOM (dans `components/Card.tsx`)
 
 ```html
 <!-- 1. CONTENEUR EXTERNE FIXE (ne pivote PAS en 3D, PAS de overflow: hidden) -->
 <div class="card-wrapper" data-rarity="prismatique" data-holo="false">
 
-  <!-- SLOT VFX ARRIÈRE-PLAN (Phase 2 : halos, aurores, particules qui restent derrière sans pivoter) -->
+  <!-- SLOT VFX ARRIÈRE-PLAN (halos, aurores, particules fixes derrière la carte) -->
   <div class="card-vfx-back" aria-hidden="true"></div>
 
-  <!-- 2. CONTENEUR INTERNE 3D (C'est lui qui pivotera en CSS 3D : perspective / rotateX / rotateY) -->
+  <!-- 2. CONTENEUR INTERNE 3D (pilote le tilt CSS 3D preserve-3d / rotateX / rotateY) -->
   <div class="card-3d-body">
 
-    <!-- Calque 1 : La photo (recadrée proprement dans la fenêtre centrale) -->
+    <!-- Calque 1 : Photo + relief Holo + corruption Secrète (seul calque en overflow: hidden) -->
     <div class="card-photo-layer">
-      <img src="..." alt="..." /> <!-- object-fit: cover -->
+      <!-- Photo / HoloReliefPhoto + SecretCorruptionCanvas -->
     </div>
 
-    <!-- Calque 2 : Le cadre PNG transparent (Phase 2 : légèrement avancé en translateZ pour le faux relief) -->
-    <img class="card-frame-layer" src="/frames/Prismatique.png" alt="" />
+    <!-- Calque 2 : Cadre WebP transparent (légèrement avancé en translateZ en mode interactif) -->
+    <img class="card-frame-layer" src="/frames/prismatique.webp" alt="" />
 
-    <!-- Calque 3 : Le titre en HTML/CSS pur (centré dans le bandeau supérieur) -->
+    <!-- Calque 2b (interactif / Secrète) : Ornements bombés, bezel & calques glitch synchronisés -->
+
+    <!-- Calque 3 : Titre HTML/CSS centré dans le bandeau supérieur -->
     <div class="card-title-layer">
       <span>Titre de la carte</span>
     </div>
 
-    <!-- SLOT HOLO / REFLET (Phase 2 : brillance au survol / mode isHolo, pointer-events: none) -->
+    <!-- SLOT HOLO / REFLET (brillance spéculaire et micro-facettes, pointer-events: none) -->
     <div class="card-holo-overlay" aria-hidden="true"></div>
 
-    <!-- SLOT VFX AVANT-PLAN (Phase 2 : éclats lumineux sur les bords, pointer-events: none) -->
+    <!-- SLOT VFX AVANT-PLAN (éclats lumineux sur les bords, pointer-events: none) -->
     <div class="card-vfx-front" aria-hidden="true"></div>
 
   </div>
 </div>
 ```
 
-### Points clés pour le CSS :
-1. **Attributs de données (`data-rarity`, `data-holo`) :** Toujours les exposer sur `.card-wrapper` pour faciliter le ciblage CSS/JS lors de la Phase 2.
-2. **Calques non-bloquants :** Tous les slots VFX (`.card-vfx-back`, `.card-holo-overlay`, `.card-vfx-front`) doivent avoir `pointer-events: none`.
-3. **Préparation 3D :** `.card-3d-body` devra pouvoir accueillir `transform-style: preserve-3d` sans casser l'affichage (ce qui permettra en Phase 2 d'ajouter facilement une mini-épaisseur et un léger `translateZ` sur `.card-frame-layer` pour le faux relief).
-4. **Pas de retournement complet (Flip) :** Il n'y a pas de dos de carte à gérer pour l'inspection ; la rotation 3D future sera uniquement une inclinaison légère (tilt sur les côtés/haut/bas).
+### Géométrie mesurée (en % de la carte `3:4`)
+- **Raretés standard (`commun` → `prismatique`)** :
+  - Fenêtre photo : `left: 11.9%`, `top: 19.7%`, `width: 76.2%`, `height: 69.1%` (léger chevauchement de ~0,4 % sous le cadre pour éviter tout interstice).
+  - Bandeau de titre : `left: 12%`, `top: 8.6%`, `width: 76%`, `height: 9.6%`.
+- **Secrète (`unique`)** :
+  - Fenêtre photo : `left: 19.0%`, `top: 22.8%`, `width: 62.0%`, `height: 64.7%`.
+  - Bandeau de titre : `left: 16.0%`, `top: 11.9%`, `width: 66.6%`, `height: 6.4%`.
+  - Cadre étendu pour les débordements : `left: -7%`, `top: -7%`, `width: 114%`, `height: 114%`.
 
 ---
 
 ## 4. Gestion du Bandeau de Titre
 
-Le bandeau supérieur des 6 PNG a été volontairement agrandi pour accueillir **1 ou 2 lignes de texte**.
-- Le texte doit être **centré horizontalement et verticalement** à l'intérieur de la zone du bandeau (en utilisant des pourcentages relatifs à la taille de la carte pour rester responsive, que la carte soit petite dans une grille ou grande en zoom).
-- Prévoir un retour à la ligne propre (`word-wrap` / `line-clamp: 2`) et une taille de police adaptative (ex. `clamp()` ou `cqw` avec `container-type: inline-size` sur la carte) pour que le texte ne déborde jamais du bandeau.
+Le bandeau supérieur est dimensionné pour accueillir **1 ou 2 lignes de texte** centrées horizontalement et verticalement en unités relatives (`cqw` / `line-clamp-2`) grâce au conteneur de taille inline sur la carte. Sur `unique`, le titre est synchronisé avec les micro-glitchs cyber (`SecretTitleBackdrop`).
 
 ---
 
-## 5. Résumé : Ce qu'il faut faire maintenant (Phase 1)
+## 5. État d'avancement
 
-- [ ] Déplacer les 6 PNG de `carte_model/` vers le dossier d'assets du projet.
-- [ ] Créer le composant unique `<Card />` respectant la structure à 2 boîtes (sans `overflow: hidden` global) et les slots VFX vides.
-- [ ] Intégrer le champ `isHolo` dans le modèle de données (sans coder l'effet visuel).
-- [ ] Caler proprement la fenêtre de la photo (`object-fit: cover`) et la zone de texte (1-2 lignes) sur les proportions des PNG.
-- [ ] Développer les fonctionnalités de l'app (boosters, collection/index, vue détaillée au clic).
+### Phase 1 (Terminée)
+- [x] Déplacer et convertir les visuels dans `public/frames/*.webp`.
+- [x] Créer le composant unique `<Card />` respectant la structure à 2 boîtes et les slots VFX.
+- [x] Intégrer `isHolo` dans le modèle de données et les props.
+- [x] Caler la fenêtre photo et le bandeau de titre sur les proportions exactes des cadres.
+- [x] Développer l'ensemble des écrans (boosters, collection/index, inspection, échanges, classement, admin).
+
+### Phase 2 (Implémentée)
+- [x] Tilt 3D interactif (`InteractiveCard`, `CardTiltContext`) et faux relief Holo (`HoloReliefPhoto`).
+- [x] Ornements bombés en relief (`DomedOrnamentCanvas`) et effets d'arrière/avant-plan par rareté (`CardVfx`, `RevealBackdrop`).
+- [x] Modèle Secrète cyber-glitch (`SecretGlitchSync`, `SecretCorruptionCanvas`) et portail vidéo plein écran avec bruitages (`SecretVideoPortal`, `SecretPortalCanvas`, `lib/sfx.ts`, `lib/cardVideos.ts`).
