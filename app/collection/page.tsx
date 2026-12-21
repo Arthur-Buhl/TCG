@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import CollectionGrid, { type CollectionEntry } from "@/components/CollectionGrid";
+import SellDuplicates from "@/components/SellDuplicates";
 import { getSessionUserId, requireProfile } from "@/lib/supabase/server";
 import { getT } from "@/lib/i18n-server";
 import { cardNo, type Card as CardT } from "@/lib/types";
@@ -11,7 +12,7 @@ export default async function CollectionPage() {
   const { supabase, userId } = await getSessionUserId();
   if (!userId) redirect("/login");
 
-  const [, t, { data: cards }, { data: owned }, { data: feed }] = await Promise.all([
+  const [{ profile }, t, { data: cards }, { data: owned }, { data: feed }] = await Promise.all([
     requireProfile(),
     getT(),
     supabase.from("cards").select("id, card_number, name, rarity, image_url, first_discovered_by, discoverer:profiles!cards_first_discovered_by_fkey(username)").order("card_number"),
@@ -50,6 +51,8 @@ export default async function CollectionPage() {
           <div className="h-full bg-amber-400 transition-all" style={{ width: `${pct}%` }} />
         </div>
       </div>
+
+      <SellDuplicates entries={entries} coins={profile.coins} coinsEnabled={profile.coinsEnabled} />
 
       <CollectionGrid entries={entries} />
 

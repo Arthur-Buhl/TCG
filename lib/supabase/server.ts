@@ -42,10 +42,45 @@ export const getSessionProfile = cache(async () => {
   if (!userId) return { supabase, userId: null, profile: null };
   const { data: profile, error } = await supabase
     .from("profiles")
-    .select("id, username, last_free_crate_at, is_admin, bonus_packs")
+    .select("id, username, last_free_crate_at, is_admin, bonus_packs, coins")
     .eq("id", userId)
     .single();
-  if (!error) return { supabase, userId, profile: profile ?? null };
+  if (!error) {
+    return {
+      supabase,
+      userId,
+      profile: profile
+        ? { ...profile, bonus_packs: profile.bonus_packs ?? 0, coins: profile.coins ?? 0, coinsEnabled: true }
+        : null,
+    };
+  }
+  // Dégradation gracieuse si coins_market.sql n'a pas encore ajouté coins.
+  if (error.code === "42703" || error.message.includes("coins")) {
+    const { data: mid, error: midErr } = await supabase
+      .from("profiles")
+      .select("id, username, last_free_crate_at, is_admin, bonus_packs")
+      .eq("id", userId)
+      .single();
+    if (!midErr) {
+      return {
+        supabase,
+        userId,
+        profile: mid ? { ...mid, bonus_packs: mid.bonus_packs ?? 0, coins: 0, coinsEnabled: false } : null,
+      };
+    }
+    if (midErr.code === "42703" || midErr.message.includes("bonus_packs")) {
+      const { data: fallback } = await supabase
+        .from("profiles")
+        .select("id, username, last_free_crate_at, is_admin")
+        .eq("id", userId)
+        .single();
+      return {
+        supabase,
+        userId,
+        profile: fallback ? { ...fallback, bonus_packs: 0, coins: 0, coinsEnabled: false } : null,
+      };
+    }
+  }
   // Dégradation gracieuse si account_boosters_messages.sql n'a pas encore ajouté bonus_packs.
   if (error.code === "42703" || error.message.includes("bonus_packs")) {
     const { data: fallback } = await supabase
@@ -53,7 +88,11 @@ export const getSessionProfile = cache(async () => {
       .select("id, username, last_free_crate_at, is_admin")
       .eq("id", userId)
       .single();
-    return { supabase, userId, profile: fallback ? { ...fallback, bonus_packs: 0 } : null };
+    return {
+      supabase,
+      userId,
+      profile: fallback ? { ...fallback, bonus_packs: 0, coins: 0, coinsEnabled: false } : null,
+    };
   }
   return { supabase, userId, profile: null };
 });

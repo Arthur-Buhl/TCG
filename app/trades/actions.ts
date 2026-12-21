@@ -59,3 +59,35 @@ export async function respondPrivateTrade(id: string, accept: boolean) {
 export async function cancelPrivateTrade(id: string) {
   return call("cancel_private_trade", { p_id: id });
 }
+
+export type BuyBoostersResult = {
+  ok?: true;
+  bought?: number;
+  spent?: number;
+  coins?: number;
+  bonusPacks?: number;
+  error?: "insufficient" | "admin" | "amount" | "sql" | "unknown";
+  raw?: string;
+};
+
+export async function buyBoosters(amount: number): Promise<BuyBoostersResult> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("buy_boosters", { p_amount: amount });
+  if (error) {
+    if (error.message.includes("BUY_INSUFFICIENT_COINS")) return { error: "insufficient" };
+    if (error.message.includes("BUY_ADMIN_UNLIMITED")) return { error: "admin" };
+    if (error.message.includes("BUY_INVALID_AMOUNT")) return { error: "amount" };
+    if (error.code === "PGRST202" || error.code === "42883") return { error: "sql" };
+    return { error: "unknown", raw: error.message };
+  }
+  const payload = (data ?? {}) as { bought?: number; spent?: number; coins?: number; bonus_packs?: number };
+  updateTag("trades");
+  updateTag("profile");
+  return {
+    ok: true,
+    bought: typeof payload.bought === "number" ? payload.bought : amount,
+    spent: typeof payload.spent === "number" ? payload.spent : undefined,
+    coins: typeof payload.coins === "number" ? payload.coins : undefined,
+    bonusPacks: typeof payload.bonus_packs === "number" ? payload.bonus_packs : undefined,
+  };
+}

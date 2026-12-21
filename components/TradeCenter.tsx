@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useMemo, useState, useSyncExternalStore, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { cardNo, PUBLIC_RARITIES, RARITIES, type Card as CardT, type Rarity } from "@/lib/types";
+import { BOOSTER_COIN_PRICE, cardNo, PUBLIC_RARITIES, RARITIES, type Card as CardT, type Rarity } from "@/lib/types";
 import {
-  cancelListing, cancelPrivateTrade, cancelTrade, counterPrivateTrade,
+  buyBoosters, cancelListing, cancelPrivateTrade, cancelTrade, counterPrivateTrade,
   createPrivateTrade, listCard, offerOnListing, respondPrivateTrade, respondTrade, type TradeResult,
 } from "@/app/trades/actions";
 import { sortCards, type SortKey } from "@/lib/sortCards";
@@ -41,7 +42,7 @@ export type TradeOverview = {
   private_trades?: PrivateTrade[];
 };
 
-type Tab = "public" | "private";
+type Tab = "public" | "private" | "market";
 
 // Heure courante arrondie à 30 s : suffit pour les comptes à rebours, et rien côté serveur (pas d'écart à l'hydratation).
 const subscribeClock = (cb: () => void) => {
@@ -86,7 +87,17 @@ function ConfirmBar({ text, pending, onCancel, onSend }: { text: string; pending
   );
 }
 
-export default function TradeCenter({ data }: { data: TradeOverview }) {
+export default function TradeCenter({
+  data,
+  coins = 0,
+  bonusPacks = 0,
+  coinsEnabled = true,
+}: {
+  data: TradeOverview;
+  coins?: number;
+  bonusPacks?: number;
+  coinsEnabled?: boolean;
+}) {
   const t = useT();
   const tr = t.trades;
   const router = useRouter();
@@ -95,6 +106,22 @@ export default function TradeCenter({ data }: { data: TradeOverview }) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [inspect, setInspect] = useState<CardT | null>(null);
   const closeInspect = useCallback(() => setInspect(null), []);
+
+  // État Market (coins & achat de boosters)
+  const [coinBalance, setCoinBalance] = useState(coins);
+  const [prevCoins, setPrevCoins] = useState(coins);
+  if (prevCoins !== coins) {
+    setPrevCoins(coins);
+    setCoinBalance(coins);
+  }
+  const [bonusCount, setBonusCount] = useState(bonusPacks);
+  const [prevBonusPacks, setPrevBonusPacks] = useState(bonusPacks);
+  if (prevBonusPacks !== bonusPacks) {
+    setPrevBonusPacks(bonusPacks);
+    setBonusCount(bonusPacks);
+  }
+  const [buyQty, setBuyQty] = useState(1);
+  const [boughtOk, setBoughtOk] = useState(false);
 
   // Onglets : Marché public (24 h) vs Échange privé (recherche par pseudo)
   const privateTrades = useMemo(() => data.private_trades ?? [], [data.private_trades]);
@@ -190,18 +217,18 @@ export default function TradeCenter({ data }: { data: TradeOverview }) {
         </p>
       )}
 
-      {/* Navigation entre les 2 modes d'échange */}
-      <div className="grid grid-cols-2 rounded-xl border border-zinc-800 bg-zinc-900/60 p-1 text-sm">
+      {/* Navigation entre les 3 modes d'échange / boutique */}
+      <div className="grid grid-cols-3 rounded-xl border border-zinc-800 bg-zinc-900/60 p-1 text-xs sm:text-sm">
         <button
           type="button"
-          onClick={() => { setTab("public"); setMsg(null); }}
-          className={`flex items-center justify-center gap-2 rounded-lg py-2.5 font-semibold transition ${
+          onClick={() => { setTab("public"); setMsg(null); setBoughtOk(false); }}
+          className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 font-semibold transition sm:gap-2 ${
             tab === "public" ? "bg-amber-400 text-zinc-950" : "text-zinc-400 hover:text-zinc-200"
           }`}
         >
-          <span>{tr.tabPublic}</span>
+          <span className="truncate">{tr.tabPublic}</span>
           {publicActionCount > 0 && (
-            <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none ${
+            <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none ${
               tab === "public" ? "bg-zinc-950 text-amber-300" : "bg-amber-400 text-zinc-950"
             }`}>
               {publicActionCount}
@@ -210,19 +237,28 @@ export default function TradeCenter({ data }: { data: TradeOverview }) {
         </button>
         <button
           type="button"
-          onClick={() => { setTab("private"); setMsg(null); }}
-          className={`flex items-center justify-center gap-2 rounded-lg py-2.5 font-semibold transition ${
+          onClick={() => { setTab("private"); setMsg(null); setBoughtOk(false); }}
+          className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 font-semibold transition sm:gap-2 ${
             tab === "private" ? "bg-amber-400 text-zinc-950" : "text-zinc-400 hover:text-zinc-200"
           }`}
         >
-          <span>{tr.tabPrivate}</span>
+          <span className="truncate">{tr.tabPrivate}</span>
           {privateActionCount > 0 && (
-            <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none ${
+            <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none ${
               tab === "private" ? "bg-zinc-950 text-amber-300" : "bg-amber-400 text-zinc-950"
             }`}>
               {privateActionCount}
             </span>
           )}
+        </button>
+        <button
+          type="button"
+          onClick={() => { setTab("market"); setMsg(null); setBoughtOk(false); }}
+          className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 font-semibold transition sm:gap-2 ${
+            tab === "market" ? "bg-amber-400 text-zinc-950" : "text-zinc-400 hover:text-zinc-200"
+          }`}
+        >
+          <span className="truncate">{tr.tabMarket}</span>
         </button>
       </div>
 
@@ -671,6 +707,176 @@ export default function TradeCenter({ data }: { data: TradeOverview }) {
           )}
         </div>
       )}
+
+      {/* ====================================================================
+          PAGE 3 : MARKET (achat de boosters avec les coins)
+          ==================================================================== */}
+      {tab === "market" && (() => {
+        const maxBuyable = Math.min(50, Math.floor(coinBalance / BOOSTER_COIN_PRICE));
+        const clampedQty = Math.max(1, Math.min(50, buyQty));
+        const totalCost = clampedQty * BOOSTER_COIN_PRICE;
+        const canBuy = coinsEnabled && !data.is_admin && coinBalance >= totalCost && maxBuyable >= 1;
+
+        function handleBuy() {
+          if (!canBuy || pending) return;
+          setMsg(null);
+          setBoughtOk(false);
+          start(async () => {
+            const res = await buyBoosters(clampedQty);
+            if (res.ok) {
+              if (typeof res.coins === "number") setCoinBalance(res.coins);
+              if (typeof res.bonusPacks === "number") setBonusCount(res.bonusPacks);
+              setBuyQty(1);
+              setBoughtOk(true);
+              setMsg({ ok: true, text: tr.marketBought(res.bought ?? clampedQty, res.spent ?? totalCost) });
+              router.refresh();
+              return;
+            }
+            if (res.error === "insufficient") setMsg({ ok: false, text: tr.marketErrInsufficient });
+            else if (res.error === "admin") setMsg({ ok: false, text: tr.marketErrAdmin });
+            else if (res.error === "amount") setMsg({ ok: false, text: tr.marketErrAmount });
+            else if (res.error === "sql") setMsg({ ok: false, text: tr.marketSql });
+            else setMsg({ ok: false, text: tr.err.unknown(res.raw ?? res.error ?? "?") });
+            router.refresh();
+          });
+        }
+
+        return (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h2 className="text-xl font-bold">{tr.marketTitle}</h2>
+                <p className="mt-1 text-sm text-zinc-400">{tr.marketSubtitle}</p>
+              </div>
+              <div className="flex flex-wrap gap-2 text-sm">
+                <div className="rounded-xl border border-amber-400/35 bg-amber-400/10 px-3.5 py-2">
+                  <p className="text-[11px] uppercase tracking-wider text-amber-200/80">{tr.marketBalance}</p>
+                  <p className="font-bold tabular-nums text-amber-300">🪙 {t.collection.coins(coinBalance)}</p>
+                </div>
+                {!data.is_admin && (
+                  <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-3.5 py-2">
+                    <p className="text-[11px] uppercase tracking-wider text-zinc-500">{tr.marketBonusPacks}</p>
+                    <p className="font-bold tabular-nums text-zinc-100">{bonusCount}</p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {!coinsEnabled && (
+              <p className="rounded-xl border border-amber-900/60 bg-amber-950/20 px-4 py-3 text-sm text-amber-200">
+                {tr.marketSql}
+              </p>
+            )}
+
+            <div className="grid gap-6 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 sm:grid-cols-[180px_1fr] sm:items-center">
+              <div className="relative mx-auto aspect-[3/4] w-40 sm:w-full">
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-full bg-amber-400/15 blur-2xl" />
+                <div className="relative flex h-full w-full flex-col overflow-hidden rounded-xl border border-amber-400/30 bg-gradient-to-b from-amber-500/20 via-zinc-900/95 to-amber-500/20 shadow-xl">
+                  <div className="h-[10%] border-b border-amber-300/20 bg-amber-400/15" />
+                  <div className="flex flex-1 flex-col items-center justify-center gap-2 p-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- logo statique WebP local */}
+                    <img src="/logo.webp" alt="" draggable={false} className="h-16 w-16 select-none object-contain" />
+                    <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-amber-200/80">
+                      5 cartes
+                    </span>
+                  </div>
+                  <div className="h-[10%] border-t border-amber-300/20 bg-amber-400/15" />
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-lg font-bold text-zinc-100">{tr.marketBoosterTitle}</h3>
+                    <span className="rounded-full border border-amber-400/40 bg-amber-400/10 px-2.5 py-0.5 text-xs font-bold text-amber-300">
+                      🪙 {tr.marketUnitPrice(BOOSTER_COIN_PRICE)}
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-sm text-zinc-400">{tr.marketBoosterDesc}</p>
+                </div>
+
+                {data.is_admin ? (
+                  <p className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-3.5 py-2.5 text-sm text-zinc-300">
+                    {tr.marketAdminNote}
+                  </p>
+                ) : (
+                  <>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span className="text-sm text-zinc-400">{tr.marketQuantity}</span>
+                      <div className="inline-flex items-center rounded-lg border border-zinc-700 bg-zinc-950">
+                        <button
+                          type="button"
+                          disabled={pending || clampedQty <= 1}
+                          onClick={() => setBuyQty((q) => Math.max(1, q - 1))}
+                          className="px-3 py-1.5 text-sm font-bold text-zinc-200 hover:bg-zinc-800 disabled:opacity-40"
+                        >
+                          −
+                        </button>
+                        <input
+                          type="number"
+                          min={1}
+                          max={50}
+                          value={clampedQty}
+                          onChange={(e) => {
+                            const n = parseInt(e.target.value, 10);
+                            setBuyQty(Number.isFinite(n) ? Math.max(1, Math.min(50, n)) : 1);
+                          }}
+                          className="w-14 bg-transparent text-center text-sm font-semibold tabular-nums text-zinc-100 outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                          aria-label={tr.marketQuantity}
+                        />
+                        <button
+                          type="button"
+                          disabled={pending || clampedQty >= Math.max(1, maxBuyable)}
+                          onClick={() => setBuyQty((q) => Math.min(50, Math.max(1, maxBuyable), q + 1))}
+                          className="px-3 py-1.5 text-sm font-bold text-zinc-200 hover:bg-zinc-800 disabled:opacity-40"
+                        >
+                          +
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={pending || maxBuyable < 1}
+                        onClick={() => setBuyQty(Math.max(1, maxBuyable))}
+                        className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-zinc-300 hover:border-amber-400/60 hover:text-amber-300 disabled:opacity-40"
+                      >
+                        {tr.marketMax} ({maxBuyable})
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        disabled={!canBuy || pending}
+                        onClick={handleBuy}
+                        className={`w-full sm:w-auto ${btnMain}`}
+                      >
+                        {pending ? tr.marketBuying : tr.marketBuy(clampedQty, totalCost)}
+                      </button>
+                      {(boughtOk || bonusCount > 0) && (
+                        <Link
+                          href="/open"
+                          className="text-sm font-medium text-amber-300 transition-colors hover:text-amber-200"
+                        >
+                          {tr.marketOpenLink}
+                        </Link>
+                      )}
+                    </div>
+
+                    {coinsEnabled && coinBalance < BOOSTER_COIN_PRICE && (
+                      <div className="space-y-1 text-xs text-zinc-400">
+                        <p>{tr.marketNotEnough(BOOSTER_COIN_PRICE)}</p>
+                        <Link href="/collection" className="inline-block font-medium text-amber-300 hover:text-amber-200">
+                          {tr.marketSellLink}
+                        </Link>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {inspect && <CardInspector key={inspect.id} card={inspect} onClose={closeInspect} />}
     </div>

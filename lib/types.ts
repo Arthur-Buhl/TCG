@@ -1,6 +1,23 @@
 export const RARITIES = ["commun", "rare", "epique", "legendaire", "prismatique", "unique"] as const;
 export const PUBLIC_RARITIES = ["commun", "rare", "epique", "legendaire", "prismatique"] as const;
 export type Rarity = (typeof RARITIES)[number];
+export type SellableRarity = (typeof PUBLIC_RARITIES)[number];
+
+export const DUPLICATE_SELL_PRICE: Record<SellableRarity, number> = {
+  commun: 1,
+  rare: 2,
+  epique: 4,
+  legendaire: 6,
+  prismatique: 10,
+};
+
+export const BOOSTER_COIN_PRICE = 100;
+
+/** Nombre de doublons vendables : copies normales uniquement, minimum 1 exemplaire conservé, Secrètes exclues. */
+export function sellableDuplicates(quantity: number, holoQuantity: number, rarity: Rarity): number {
+  if (rarity === "unique") return 0;
+  return Math.max(0, Math.min(quantity - 1, quantity - holoQuantity));
+}
 
 export const SECRET_MODES = ["global_unique", "one_per_player", "unlimited"] as const;
 export type SecretMode = (typeof SECRET_MODES)[number];

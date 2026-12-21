@@ -7,7 +7,7 @@ export default async function TradesPage() {
   const { supabase, userId } = await getSessionUserId();
   if (!userId) redirect("/login");
 
-  const [, t, { data, error }] = await Promise.all([
+  const [{ profile }, t, { data, error }] = await Promise.all([
     requireProfile(),
     getT(),
     supabase.rpc("trade_overview"),
@@ -20,7 +20,12 @@ export default async function TradesPage() {
           {error?.code === "PGRST202" ? t.trades.err.sql : t.trades.err.unknown(error?.message ?? "?")}
         </p>
       ) : (
-        <TradeCenter data={data as TradeOverview} />
+        <TradeCenter
+          data={data as TradeOverview}
+          coins={profile.coins}
+          bonusPacks={profile.bonus_packs ?? 0}
+          coinsEnabled={profile.coinsEnabled}
+        />
       )}
     </main>
   );
