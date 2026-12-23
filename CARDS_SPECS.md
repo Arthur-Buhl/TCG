@@ -31,7 +31,7 @@ Toutes les images partagent le même ratio (**3:4**), avec extérieur et fenêtr
 
 ## 2. Modèle de Données & Composant Unique
 
-Le composant unique `<Card />` ([components/Card.tsx](components/Card.tsx)) est utilisé partout dans l'application (ouverture de booster, grille de collection, récapitulatif, échanges, inspection, éditeur admin).
+Le composant unique `<Card />` ([components/Card.tsx](components/Card.tsx)) est utilisé partout dans l'application (ouverture de booster, grille de collection, récapitulatif, échanges, roulette, inspection, éditeur admin). Il est exporté en `memo` : garder des props stables dans les grilles.
 
 ### Props actuelles de `<Card />` :
 - `title` (`string`) : titre affiché dans le bandeau supérieur de la carte.
@@ -117,7 +117,7 @@ Le bandeau supérieur est dimensionné pour accueillir **1 ou 2 lignes de texte*
 - [x] Créer le composant unique `<Card />` respectant la structure à 2 boîtes et les slots VFX.
 - [x] Intégrer `isHolo` dans le modèle de données et les props.
 - [x] Caler la fenêtre photo et le bandeau de titre sur les proportions exactes des cadres.
-- [x] Développer l'ensemble des écrans (boosters, collection/index, inspection, échanges, classement, admin).
+- [x] Développer l'ensemble des écrans (boosters, collection/index, inspection, échanges, classement, admin, réglages, propositions, Market et roulette).
 
 ### Phase 2 (Implémentée)
 - [x] Tilt 3D interactif (`InteractiveCard`, `CardTiltContext`) et faux relief Holo (`HoloReliefPhoto`).
