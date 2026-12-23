@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import type { Rarity } from "@/lib/types";
 import HoloReliefPhoto from "./card/HoloReliefPhoto";
 import DomedOrnamentCanvas from "./card/DomedOrnamentCanvas";
@@ -59,7 +59,7 @@ const HAS_DOMED_ORNAMENTS: Partial<Record<Rarity, boolean>> = {
  * Pas de overflow:hidden sur le wrapper (les halos de la Phase 2 doivent déborder) :
  * seul le calque photo est rogné.
  */
-export default function Card({ title, imageUrl, photoSlot, rarity, isHolo = false, interactive = false, corruptionMode = null, staticVfx = false, className = "" }: Props) {
+function Card({ title, imageUrl, photoSlot, rarity, isHolo = false, interactive = false, corruptionMode = null, staticVfx = false, className = "" }: Props) {
   const isSecret = rarity === "unique";
   const effectiveHolo = isHolo || isSecret;
   const frameSrc =
@@ -267,3 +267,6 @@ export default function Card({ title, imageUrl, photoSlot, rarity, isHolo = fals
     </div>
   );
 }
+
+// Les grilles affichent des dizaines de cartes : seules celles dont les props changent sont redessinées.
+export default memo(Card);
