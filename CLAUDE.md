@@ -62,6 +62,7 @@ Déployé sur Vercel (`main` → production, `vercel.json` en région `cdg1`). V
 23. `account_boosters_messages.sql` : colonne `profiles.bonus_packs` + `booster_grants` + `grant_boosters()` + mise à jour `open_pack()`, `change_username()`, `delete_my_account()` + durcissement `handle_new_user()`, table `admin_messages` + `send_admin_message()`.
 24. `card_proposals.sql` : table `card_proposals`, bucket privé `card-proposals` (2 Mo max, préfixe `<uid>/`), `submit_card_proposal()`, `approve_card_proposal()` (création atomique dans `public.cards` avec verrou consultatif sur `card_number`), et `reject_card_proposal()`.
 25. `coins_market.sql` : colonne `profiles.coins`, `sell_duplicates()` (1 / 2 / 4 / 6 / 10 coins par doublon normal, appelle `trade_cleanup()`), et `buy_boosters()` (100 coins / booster, ajoutés dans `profiles.bonus_packs`).
+26. `sell_card.sql` : `sell_card(p_card)`, vente d'un seul doublon normal depuis la fenêtre d'une carte (mêmes prix et règles que `sell_duplicates()`).
 
 Après ta propre inscription : `update public.profiles set is_admin = true where username = 'TON_PSEUDO';`
 

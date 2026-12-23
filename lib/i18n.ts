@@ -146,6 +146,10 @@ const fr = {
     sellSuccess: (sold: number, earned: number) => `${sold} doublon${sold > 1 ? "s" : ""} vendu${sold > 1 ? "s" : ""} pour +${earned} coin${earned > 1 ? "s" : ""} ✓`,
     sellSql: "Exécute supabase/coins_market.sql dans le SQL Editor de Supabase pour activer la vente de doublons.",
     sellNothing: "Aucun doublon vendable.",
+    sellOne: (price: number) => `Vendre 1 doublon · +${price} coin${price > 1 ? "s" : ""}`,
+    sellOneLeft: (n: number) => `${n} doublon${n > 1 ? "s" : ""} vendable${n > 1 ? "s" : ""}`,
+    sellOneConfirm: (name: string, price: number) => `Vendre 1 doublon de « ${name} » pour +${price} coin${price > 1 ? "s" : ""} ?`,
+    sellOneSql: "Exécute supabase/sell_card.sql dans le SQL Editor de Supabase pour activer la vente à l'unité.",
     sellError: (m: string) => `Erreur : ${m}`,
   },
   trades: {
@@ -514,6 +518,10 @@ const en: Dict = {
     sellSuccess: (sold, earned) => `Sold ${sold} duplicate${sold > 1 ? "s" : ""} for +${earned} coin${earned > 1 ? "s" : ""} ✓`,
     sellSql: "Run supabase/coins_market.sql in Supabase SQL Editor to enable selling duplicates.",
     sellNothing: "No sellable duplicates.",
+    sellOne: (price) => `Sell 1 duplicate · +${price} coin${price > 1 ? "s" : ""}`,
+    sellOneLeft: (n) => `${n} sellable duplicate${n > 1 ? "s" : ""}`,
+    sellOneConfirm: (name, price) => `Sell 1 duplicate of "${name}" for +${price} coin${price > 1 ? "s" : ""}?`,
+    sellOneSql: "Run supabase/sell_card.sql in Supabase SQL Editor to enable selling single cards.",
     sellError: (m) => `Error: ${m}`,
   },
   trades: {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { cardNo, type Card as CardT } from "@/lib/types";
 import { getCardVideo } from "@/lib/cardVideos";
 import InteractiveCard from "./InteractiveCard";
@@ -15,11 +15,13 @@ type Props = {
   discoverer?: string | null;
   /** Ouvrir directement sur la version holo. */
   startHolo?: boolean;
+  /** Actions affichées sous les infos de la carte (ex. vente à l'unité). */
+  children?: ReactNode;
   onClose: () => void;
 };
 
 /** Fenêtre d'inspection d'une carte (collection, récapitulatif du booster) : carte inclinable, bascule « Normal / Holo ». */
-export default function CardInspector({ card, holoQuantity: holoProp, quantity, discoverer, startHolo = false, onClose }: Props) {
+export default function CardInspector({ card, holoQuantity: holoProp, quantity, discoverer, startHolo = false, children, onClose }: Props) {
   const showTab = holoProp !== undefined;
   const holoQuantity = holoProp ?? 0;
   const isSecret = card.rarity === "unique";
@@ -114,6 +116,7 @@ export default function CardInspector({ card, holoQuantity: holoProp, quantity, 
               {quantity !== undefined && quantity > 1 && ` · +${quantity - 1}`}
             </p>
             {discoverer && <p className="text-xs text-zinc-500">{t.collection.firstDrop} : {discoverer}</p>}
+            {children}
           </div>
         </div>
 

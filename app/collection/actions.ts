@@ -13,9 +13,19 @@ export type SellDuplicatesResult = {
   raw?: string;
 };
 
+/** Vend tous les doublons d'une rareté (ou tous si `null`). */
 export async function sellDuplicates(rarity: SellableRarity | null): Promise<SellDuplicatesResult> {
+  return sell("sell_duplicates", { p_rarity: rarity });
+}
+
+/** Vend un seul doublon d'une carte. */
+export async function sellCard(cardId: string): Promise<SellDuplicatesResult> {
+  return sell("sell_card", { p_card: cardId });
+}
+
+async function sell(fn: string, args: Record<string, unknown>): Promise<SellDuplicatesResult> {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("sell_duplicates", { p_rarity: rarity });
+  const { data, error } = await supabase.rpc(fn, args);
 
   if (error) {
     if (error.message.includes("SELL_NOTHING")) return { error: "nothing" };

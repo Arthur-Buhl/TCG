@@ -6,6 +6,7 @@ import { sortCards, type SortKey } from "@/lib/sortCards";
 import SortSelect from "./SortSelect";
 import Card from "./Card";
 import CardInspector from "./CardInspector";
+import SellCard from "./SellCard";
 import { useT } from "./I18nProvider";
 
 export type CollectionEntry = {
@@ -15,8 +16,8 @@ export type CollectionEntry = {
   holoQuantity: number;
 };
 
-/** Grille de la collection ; clic sur une carte possédée = fenêtre d'inspection. */
-export default function CollectionGrid({ entries }: { entries: CollectionEntry[] }) {
+/** Grille de la collection ; clic sur une carte possédée = fenêtre d'inspection (avec vente à l'unité si `canSell`). */
+export default function CollectionGrid({ entries, canSell = false }: { entries: CollectionEntry[]; canSell?: boolean }) {
   const t = useT();
   const [openId, setOpenId] = useState<string | null>(null);
   const [sort, setSort] = useState<SortKey>("number");
@@ -81,7 +82,9 @@ export default function CollectionGrid({ entries }: { entries: CollectionEntry[]
 
       {selected && (
         <CardInspector key={selected.card.id} card={selected.card} holoQuantity={selected.holoQuantity}
-          quantity={selected.quantity} discoverer={selected.discoverer} onClose={close} />
+          quantity={selected.quantity} discoverer={selected.discoverer} onClose={close}>
+          {canSell && <SellCard card={selected.card} quantity={selected.quantity} holoQuantity={selected.holoQuantity} />}
+        </CardInspector>
       )}
     </>
   );

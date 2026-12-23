@@ -55,7 +55,7 @@ export default async function CollectionPage() {
 
       <SellDuplicates entries={entries} coins={profile.coins} coinsEnabled={profile.coinsEnabled} />
 
-      <CollectionGrid entries={entries} />
+      <CollectionGrid entries={entries} canSell={profile.coinsEnabled} />
 
       {!!feed?.length && (
         <section className="mt-12">
