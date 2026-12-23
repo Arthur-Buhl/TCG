@@ -36,7 +36,7 @@ export default function SettingsMenu() {
     <div ref={root} className="relative">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls={panelId} aria-label={t.settings.open}
         title={t.settings.open}
-        className={`grid h-8 w-8 place-items-center rounded-full transition-colors ${open ? "text-amber-300" : "text-zinc-400 hover:text-zinc-100"}`}>
+        className={`grid h-11 w-10 place-items-center rounded-full transition-colors ${open ? "text-amber-300" : "text-zinc-400 hover:text-zinc-100"}`}>
         <motion.svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={1.6}
           strokeLinecap="round" strokeLinejoin="round" aria-hidden animate={{ rotate: open ? 60 : 0 }} transition={{ type: "spring", stiffness: 200, damping: 18 }}>
           <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" />

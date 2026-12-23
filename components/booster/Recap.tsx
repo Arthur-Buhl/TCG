@@ -16,7 +16,7 @@ export default function Recap({ slots, onAgain }: { slots: Slot[]; onAgain: () =
 
   return (
     <div className="flex flex-col items-center gap-8">
-      <h2 className="text-xl font-bold">{t.open.yourPull}</h2>
+      <h2 className="text-2xl font-semibold">{t.open.yourPull}</h2>
       <div className="grid w-full grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
         {slots.map((s, i) => (
           <motion.div key={i} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.08 }}>
@@ -42,7 +42,7 @@ export default function Recap({ slots, onAgain }: { slots: Slot[]; onAgain: () =
           </motion.div>
         ))}
       </div>
-      <button type="button" onClick={onAgain} className="rounded-lg bg-amber-400 px-6 py-2 font-semibold text-zinc-950">
+      <button type="button" onClick={onAgain} className="btn-main px-6">
         {t.open.again}
       </button>
 

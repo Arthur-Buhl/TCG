@@ -29,11 +29,11 @@ export default function InviteManager({ invites }: { invites: Invite[] }) {
   }
 
   return (
-    <section className="mb-10 rounded-xl border border-zinc-800 p-4">
+    <section className="panel mb-10 p-4 sm:p-5">
       <div className="mb-4 flex items-center justify-between">
         <h2 className="text-lg font-semibold">{a.invitations}</h2>
         <button onClick={generate} disabled={busy}
-          className="rounded-lg bg-amber-400 px-4 py-2 text-sm font-semibold text-zinc-950 disabled:opacity-50">
+          className="btn-main">
           {busy ? "…" : a.generate}
         </button>
       </div>

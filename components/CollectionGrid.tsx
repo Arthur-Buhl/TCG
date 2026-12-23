@@ -52,7 +52,7 @@ export default function CollectionGrid({ entries }: { entries: CollectionEntry[]
           quantity > 0 ? (
             <button key={c.id} type="button" onClick={() => setOpenId(c.id)} aria-label={t.collection.inspect(c.name)}
               className="group flex w-full flex-col text-left">
-              <div className="w-full transition-transform group-hover:-translate-y-1">
+              <div className="w-full transition-transform duration-200 group-hover:-translate-y-1">
                 <Card title={c.name} imageUrl={c.image_url} rarity={c.rarity} isHolo={holoQuantity > 0} staticVfx />
               </div>
               <div className="mt-2 flex h-5 w-full items-center justify-between gap-1.5 text-xs text-zinc-400 sm:text-[13px]">
@@ -69,10 +69,9 @@ export default function CollectionGrid({ entries }: { entries: CollectionEntry[]
             </button>
           ) : (
             <div key={c.id} className="flex w-full flex-col">
-              <div className="flex aspect-[3/4] w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-700 bg-zinc-900/40 text-zinc-500">
-                <span className="text-6xl font-bold">?</span>
-                <span className="font-mono">{cardNo(c.card_number)}</span>
-                <span className="text-xs">{t.rarity[c.rarity]}</span>
+              <div className="slot-empty flex aspect-[3/4] w-full flex-col items-center justify-center gap-1.5 text-zinc-500">
+                <span className="font-serif text-3xl font-semibold tabular-nums">{cardNo(c.card_number)}</span>
+                <span className="text-sm">{t.rarity[c.rarity]}</span>
               </div>
               <div aria-hidden className="mt-2 h-5" />
             </div>

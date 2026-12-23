@@ -128,7 +128,7 @@ export default function BoosterPack({ disabled, onTear, onEmerge, onTorn }: Prop
         {!loaded && (
           <div
             aria-hidden
-            className="pointer-events-none absolute left-[28.3%] right-[28.3%] top-[38.4%] bottom-[9.2%] animate-pulse overflow-hidden rounded-xl border border-amber-400/25 bg-gradient-to-b from-amber-500/15 via-zinc-900/90 to-amber-500/15 shadow-2xl shadow-amber-500/10"
+            className="booster-css pointer-events-none absolute left-[28.3%] right-[28.3%] top-[38.4%] bottom-[9.2%] animate-pulse overflow-hidden rounded-xl border border-amber-400/25 bg-gradient-to-b from-amber-500/15 via-zinc-900/90 to-amber-500/15 shadow-2xl shadow-amber-500/10"
           >
             <div className="h-[9.5%] border-b border-amber-300/20 bg-amber-400/15" />
             <div className="flex h-[82%] items-center justify-center">

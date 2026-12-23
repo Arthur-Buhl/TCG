@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import PageHeader from "@/components/PageHeader";
 import CollectionGrid, { type CollectionEntry } from "@/components/CollectionGrid";
 import SellDuplicates from "@/components/SellDuplicates";
 import { getSessionUserId, requireProfile } from "@/lib/supabase/server";
@@ -38,18 +39,18 @@ export default async function CollectionPage() {
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8">
-      <div className="mb-8">
-        <div className="mb-1.5 flex items-center justify-between text-sm text-zinc-400">
-          <span>{count} / {total}</span>
-          {total > 0 && count === total ? (
-            <span className="rounded-full bg-amber-400 px-2.5 py-0.5 text-xs font-bold text-zinc-950">{t.collection.complete}</span>
-          ) : (
-            <span>{pct}%</span>
-          )}
+      <PageHeader title={t.nav.collection}>
+        <div className="text-right">
+          <p className="font-serif text-4xl font-semibold leading-none tabular-nums text-amber-300">{pct}%</p>
+          <p className="mt-1.5 text-sm tabular-nums text-zinc-400">
+            {total > 0 && count === total ? t.collection.complete : `${count} / ${total}`}
+          </p>
         </div>
-        <div className="h-2 overflow-hidden rounded-full bg-zinc-800" role="progressbar" aria-valuenow={count} aria-valuemin={0} aria-valuemax={total}>
-          <div className="h-full bg-amber-400 transition-all" style={{ width: `${pct}%` }} />
-        </div>
+      </PageHeader>
+      {/* Remonte sur le filet de l'en-tête : la progression en tient lieu */}
+      <div className="relative -mt-[calc(2rem+2px)] mb-6 h-1 overflow-hidden rounded-full bg-zinc-800" role="progressbar" aria-label={t.nav.collection}
+        aria-valuenow={count} aria-valuemin={0} aria-valuemax={total}>
+        <div className="h-full bg-amber-400 transition-all" style={{ width: `${pct}%` }} />
       </div>
 
       <SellDuplicates entries={entries} coins={profile.coins} coinsEnabled={profile.coinsEnabled} />
@@ -58,10 +59,10 @@ export default async function CollectionPage() {
 
       {!!feed?.length && (
         <section className="mt-12">
-          <h2 className="mb-3 text-lg font-semibold">{t.collection.feedTitle}</h2>
-          <ul className="divide-y divide-zinc-800 rounded-xl border border-zinc-800">
+          <h2 className="mb-2 text-xl font-semibold">{t.collection.feedTitle}</h2>
+          <ul className="divide-y divide-zinc-800 border-y border-zinc-800">
             {(feed as unknown as FeedRow[]).map((f) => (
-              <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+              <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
                 <span>
                   <b>{f.profiles?.username ?? "?"}</b> {t.collection.pulled}{" "}
                   <span className="text-amber-400">{f.cards ? `${cardNo(f.cards.card_number)} ${f.cards.name}` : t.collection.aLegendary}</span>{f.is_holo && <span className="text-sky-300"> ✦ holo</span>}

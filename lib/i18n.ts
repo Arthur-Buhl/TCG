@@ -34,6 +34,7 @@ const fr = {
   leaderboard: {
     empty: "Aucun joueur.",
     sql: "Exécute supabase/leaderboard.sql dans le SQL Editor de Supabase.",
+    you: "Toi",
     packs: (n: number) => `${n} pack${n > 1 ? "s" : ""} ouvert${n > 1 ? "s" : ""}`,
   },
   settings: {
@@ -123,6 +124,7 @@ const fr = {
     feedTitle: "Derniers exploits", feedEmpty: "Personne n'a encore réussi l'exploit.",
     pulled: "a tiré", aLegendary: "une Légendaire",
     inspect: (name: string) => `Inspecter ${name}`, inspecting: (name: string) => `Inspection de ${name}`,
+    tapForVideo: "Cliquer sur la carte", quitVideo: "Quitter", videoTitle: "Archive vidéo Secrète",
     close: "Fermer", holoVersion: "Version holo",
     holoLocked: "Pas encore débloquée : tire cette carte en version holo dans un booster",
     holoNotUnlocked: "Version holo non débloquée.", firstDrop: "First Drop",
@@ -165,6 +167,7 @@ const fr = {
     marketBalance: "Solde",
     marketBonusPacks: "Boosters bonus",
     marketBoosterTitle: "Booster · 5 cartes",
+    marketCardCount: "5 cartes",
     marketBoosterDesc: "S'ajoute immédiatement hors plafond (10 max), sans perturber le chrono de recharge de 30 min.",
     marketUnitPrice: (price: number) => `${price} coins / booster`,
     marketQuantity: "Quantité",
@@ -400,6 +403,7 @@ const en: Dict = {
   leaderboard: {
     empty: "No players.",
     sql: "Run supabase/leaderboard.sql in Supabase SQL Editor.",
+    you: "You",
     packs: (n) => `${n} pack${n > 1 ? "s" : ""} opened`,
   },
   settings: {
@@ -488,6 +492,7 @@ const en: Dict = {
     feedTitle: "Latest feats", feedEmpty: "Nobody has pulled it off yet.",
     pulled: "pulled", aLegendary: "a Legendary",
     inspect: (name) => `Inspect ${name}`, inspecting: (name) => `Inspecting ${name}`,
+    tapForVideo: "Click the card", quitVideo: "Quit", videoTitle: "Secret video archive",
     close: "Close", holoVersion: "Holo version",
     holoLocked: "Not unlocked yet: pull this card as a holo in a booster",
     holoNotUnlocked: "Holo version not unlocked.", firstDrop: "First Drop",
@@ -530,6 +535,7 @@ const en: Dict = {
     marketBalance: "Balance",
     marketBonusPacks: "Bonus boosters",
     marketBoosterTitle: "Booster · 5 cards",
+    marketCardCount: "5 cards",
     marketBoosterDesc: "Added immediately above the 10-pack cap, without pausing the 30-minute recharge timer.",
     marketUnitPrice: (price) => `${price} coins / booster`,
     marketQuantity: "Quantity",

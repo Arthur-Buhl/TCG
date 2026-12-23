@@ -108,7 +108,7 @@ export default function DropRates({
       </div>
 
       <button type="button" disabled={pending || total !== 10000} onClick={save}
-        className="rounded-lg bg-amber-400 px-4 py-2 text-sm font-bold text-zinc-950 hover:bg-amber-300 disabled:opacity-50">
+        className="btn-main">
         {pending ? a.saving : a.save}
       </button>
       {msg && <p role="status" className={`text-sm ${msg.ok ? "text-emerald-400" : "text-red-400"}`}>{msg.text}</p>}

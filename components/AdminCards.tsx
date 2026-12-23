@@ -61,7 +61,7 @@ export default function AdminCards({
 
   return (
     <section>
-      <div className="mb-4 flex flex-wrap gap-1 rounded-xl bg-zinc-900 p-1 text-sm">
+      <div className="tabs mb-6 flex-wrap">
         {([
           ["create", a.tabCreate],
           ["edit", a.tabEdit(cards.length)],
@@ -73,12 +73,9 @@ export default function AdminCards({
           ["proposals", a.tabProposals(pendingProposals)],
         ] as const).map(([k, label]) => (
           <button key={k} type="button" onClick={() => { setTab(k); setSelectedId(""); }}
-            className={`flex-1 whitespace-nowrap rounded-lg px-3 py-2 font-medium transition-colors ${
-              tab === k
-                ? "bg-zinc-700 text-white"
-                : (k === "messages" && unreadMessages > 0) || (k === "proposals" && pendingProposals > 0)
-                  ? "text-amber-300 hover:text-amber-200"
-                  : "text-zinc-400 hover:text-zinc-200"
+            aria-pressed={tab === k}
+            className={`tab whitespace-nowrap ${
+              tab !== k && ((k === "messages" && unreadMessages > 0) || (k === "proposals" && pendingProposals > 0)) ? "text-amber-300" : ""
             }`}>
             {label}
           </button>

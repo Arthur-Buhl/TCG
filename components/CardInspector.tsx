@@ -179,7 +179,7 @@ export default function CardInspector({ card, holoQuantity: holoProp, quantity, 
             {hasSecretVideo && (
               <div className="flex items-center gap-2 whitespace-nowrap rounded-2xl border border-white/15 bg-zinc-900/80 px-3 py-2 text-xs font-medium text-zinc-200 shadow-2xl backdrop-blur-md">
                 <span className="text-amber-200" aria-hidden="true">▸</span>
-                <span>Cliquer sur la carte</span>
+                <span>{t.collection.tapForVideo}</span>
               </div>
             )}
           </div>

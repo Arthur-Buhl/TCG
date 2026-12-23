@@ -12,6 +12,33 @@
   --color-amber-950: #1c1608;
 }
 
+/* Neutres chauds à la place du gris froid, et angles plus nets : tout le site suit, sauf les cartes (voir plus bas). */
+@theme {
+  --color-zinc-50: #faf7f0;
+  --color-zinc-100: #f2ecdf;
+  --color-zinc-200: #e4dccb;
+  --color-zinc-300: #cdc3ae;
+  --color-zinc-400: #aca28e;
+  --color-zinc-500: #8f8471;
+  --color-zinc-600: #5c5344;
+  --color-zinc-700: #41392d;
+  --color-zinc-800: #2a251d;
+  --color-zinc-900: #181510;
+  --color-zinc-950: #0e0c09;
+  --radius-md: 0.25rem;
+  --radius-lg: 0.3125rem;
+  --radius-xl: 0.4375rem;
+  --radius-2xl: 0.5625rem;
+}
+
+/* Les cartes et les boosters dessinés en CSS gardent les valeurs Tailwind d'origine. */
+.card-wrapper,
+.booster-css {
+  --color-zinc-600: oklch(44.2% 0.017 285.786);
+  --color-zinc-900: oklch(21% 0.006 285.885);
+  --radius-xl: 0.75rem;
+}
+
 /* Rien ne doit élargir la page sur téléphone (cartes qui partent sur le côté, halos). */
 html,
 body {
@@ -23,6 +50,8 @@ body {
    Les cartes font ~92 % de la largeur du paquet scellé, qui déborde donc un peu dessus et dessous (voir BoosterPack).
    --pack-over = débord du paquet sous la zone, en fraction de --bw (le texte d'aide est poussé d'autant). */
 :root {
+  --gold: #b8995a;
+  --gold-light: #cdb27a;
   --bw: clamp(11.5rem, calc((100svh - 250px) * 0.75), 17.5rem);
   --pack-over: 0.198;
 }
@@ -49,8 +78,12 @@ body {
   margin-top: calc(var(--bw) * var(--pack-over) + 0.75rem);
 }
 
+html {
+  scrollbar-color: #41392d #0a0908;
+}
+
 body {
-  background: #0a0908;
+  background: radial-gradient(60rem 30rem at 50% -10rem, rgb(184 153 90 / 0.13), transparent) no-repeat #0a0908;
   color: #e8e2d4;
   font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
@@ -58,6 +91,208 @@ body {
 h1, h2 {
   font-family: var(--font-serif);
   letter-spacing: 0.01em;
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--gold-light);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  select,
+  summary {
+    cursor: pointer;
+  }
+}
+
+/* Composants communs du site. Dans @layer components : une classe utilitaire peut toujours les ajuster. */
+@layer components {
+  .page-header {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 2rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--color-zinc-800);
+  }
+  .page-header::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: -1px;
+    width: 4rem;
+    height: 2px;
+    background: var(--gold);
+  }
+  .page-title {
+    font-size: 1.875rem;
+    line-height: 2.25rem;
+    font-weight: 600;
+    color: var(--color-zinc-100);
+  }
+
+  .panel {
+    border: 1px solid var(--color-zinc-800);
+    border-radius: var(--radius-xl);
+    background: rgb(24 21 16 / 0.6);
+  }
+
+  .btn-main,
+  .btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.5rem;
+    padding: 0.5rem 1.125rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-lg);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 600;
+    transition: background-color 150ms, border-color 150ms, color 150ms, transform 150ms;
+  }
+  .btn-main {
+    background-color: var(--gold);
+    color: #0e0c09;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22);
+  }
+  .btn-ghost {
+    border-color: var(--color-zinc-700);
+    color: var(--color-zinc-300);
+  }
+  .btn-main:hover:not(:disabled) {
+    background-color: var(--gold-light);
+  }
+  .btn-ghost:hover:not(:disabled) {
+    border-color: var(--gold);
+    color: var(--gold-light);
+  }
+  .btn-main:active:not(:disabled),
+  .btn-ghost:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  .btn-main:disabled,
+  .btn-ghost:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+
+  .field {
+    width: 100%;
+    min-height: 2.5rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--color-zinc-700);
+    border-radius: var(--radius-lg);
+    background-color: var(--color-zinc-950);
+    color: var(--color-zinc-100);
+    font-size: 0.875rem;
+    outline: none;
+    transition: border-color 150ms, box-shadow 150ms;
+  }
+  label > span:has(+ .field) {
+    display: block;
+  }
+  .field::placeholder {
+    color: var(--color-zinc-500);
+  }
+  .field:hover:not(:focus) {
+    border-color: var(--color-zinc-600);
+  }
+  .field:focus {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px rgb(184 153 90 / 0.2);
+  }
+
+  .tabs {
+    display: flex;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border: 1px solid var(--color-zinc-800);
+    border-radius: var(--radius-xl);
+    background: rgb(24 21 16 / 0.6);
+  }
+  .tab {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.375rem 0.75rem;
+    border-radius: var(--radius-lg);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 600;
+    color: var(--color-zinc-400);
+    transition: background-color 150ms, color 150ms;
+  }
+  .tab:hover {
+    color: var(--color-zinc-100);
+  }
+  .tab[aria-pressed="true"] {
+    background: var(--color-zinc-800);
+    color: var(--gold-light);
+    box-shadow: inset 0 -2px 0 var(--gold);
+  }
+
+  .count {
+    flex-shrink: 0;
+    padding: 0.1875rem 0.4375rem;
+    border-radius: 999px;
+    background: var(--gold);
+    color: #0e0c09;
+    font: 700 0.6875rem / 1 var(--font-geist-sans), sans-serif;
+  }
+
+  .empty {
+    padding: 2rem 1rem;
+    border: 1px dashed var(--color-zinc-700);
+    border-radius: var(--radius-xl);
+    text-align: center;
+    font-size: 0.875rem;
+    color: var(--color-zinc-400);
+  }
+
+  /* Emplacement d'une carte pas encore possédée : dossier classé */
+  .slot-empty {
+    border: 1px solid var(--color-zinc-800);
+    border-radius: 0.75rem;
+    background:
+      repeating-linear-gradient(135deg, transparent 0 9px, rgb(184 153 90 / 0.045) 9px 10px),
+      rgb(24 21 16 / 0.55);
+  }
+
+  @media (pointer: coarse) {
+    .btn-main,
+    .btn-ghost,
+    .tab,
+    .field {
+      min-height: 2.75rem;
+    }
+    /* Sous 16 px, iOS zoome sur le champ */
+    .field {
+      font-size: 1rem;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .btn-main:active:not(:disabled),
+    .btn-ghost:active:not(:disabled) {
+      transform: none;
+    }
+  }
+}
+
+/* Barre du haut sur téléphone : les liens défilent, le bord droit s'estompe pour le montrer. */
+@media (max-width: 639px) {
+  .nav-scroll {
+    padding-right: 1.25rem;
+    mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
+  }
 }
 
 /* ==========================================================================

@@ -11,7 +11,7 @@ import { useT } from "./I18nProvider";
 
 const MAX_NAME = 80;
 const MAX_NOTE = 300;
-const input = "w-full rounded-lg bg-zinc-900 border border-zinc-700 px-3 py-2 text-sm outline-none focus:border-amber-400";
+const input = "field";
 
 function isMissingRpc(err: { code?: string; message?: string }) {
   return err.code === "PGRST202" || err.code === "42883";

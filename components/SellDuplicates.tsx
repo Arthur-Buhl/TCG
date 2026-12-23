@@ -10,6 +10,7 @@ import {
   type SellableRarity,
 } from "@/lib/types";
 import type { CollectionEntry } from "./CollectionGrid";
+import CoinIcon from "./CoinIcon";
 import { useT } from "./I18nProvider";
 
 const RARITY_BADGE: Record<SellableRarity, string> = {
@@ -111,10 +112,10 @@ export default function SellDuplicates({
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-900/50 px-3.5 py-2.5">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3 text-sm">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-400/10 px-3 py-1 font-semibold tabular-nums text-amber-300">
-            <span aria-hidden="true">🪙</span>
+          <span className="inline-flex items-center gap-2 text-base font-semibold tabular-nums text-amber-300">
+            <CoinIcon />
             {c.coins(balance)}
           </span>
           {msg && !open && (
@@ -127,7 +128,7 @@ export default function SellDuplicates({
         <button
           type="button"
           onClick={() => { setOpen(true); setMsg(null); }}
-          className="rounded-lg bg-amber-400 px-3.5 py-1.5 text-sm font-semibold text-zinc-950 transition-colors hover:bg-amber-300"
+          className="btn-main"
         >
           <span className="hidden sm:inline">{c.sellButton(breakdown.totalCount, breakdown.totalGain)}</span>
           <span className="sm:hidden">
@@ -149,7 +150,7 @@ export default function SellDuplicates({
           <div className="w-full max-w-lg rounded-2xl border border-zinc-800 bg-zinc-950 p-5 shadow-2xl">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-lg font-bold text-zinc-100">{c.sellTitle}</h2>
+                <h2 className="text-xl font-semibold text-zinc-100">{c.sellTitle}</h2>
                 <p className="mt-1 text-xs text-zinc-400">{c.sellSubtitle}</p>
               </div>
               <button
@@ -157,7 +158,7 @@ export default function SellDuplicates({
                 disabled={pending}
                 onClick={() => setOpen(false)}
                 aria-label={c.close}
-                className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-sm text-zinc-300 hover:border-zinc-600 hover:text-white disabled:opacity-50"
+                className="btn-ghost w-10 shrink-0 px-0"
               >
                 ✕
               </button>
@@ -166,7 +167,7 @@ export default function SellDuplicates({
             <div className="mt-4 flex items-center justify-between rounded-xl border border-zinc-800/80 bg-zinc-900/60 px-3.5 py-2.5 text-sm">
               <span className="text-zinc-400">{t.trades.marketBalance}</span>
               <span className="inline-flex items-center gap-1.5 font-bold tabular-nums text-amber-300">
-                <span aria-hidden="true">🪙</span>
+                <CoinIcon />
                 {c.coins(balance)}
               </span>
             </div>
@@ -196,7 +197,7 @@ export default function SellDuplicates({
                     type="button"
                     disabled={!coinsEnabled || row.count === 0 || pending}
                     onClick={() => handleSell(row.rarity, row.count, row.gain)}
-                    className="shrink-0 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-semibold text-zinc-100 transition-colors hover:border-amber-400/60 hover:text-amber-300 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="btn-ghost shrink-0"
                   >
                     {pending && activeTarget === row.rarity ? c.selling : c.sellRarity}
                   </button>
@@ -219,7 +220,7 @@ export default function SellDuplicates({
                 type="button"
                 disabled={!coinsEnabled || breakdown.totalCount === 0 || pending}
                 onClick={() => handleSell(null, breakdown.totalCount, breakdown.totalGain)}
-                className="flex-1 rounded-lg bg-amber-400 px-4 py-2 text-sm font-bold text-zinc-950 transition-colors hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-40"
+                className="btn-main flex-1"
               >
                 {pending && activeTarget === "all"
                   ? c.selling
@@ -229,7 +230,7 @@ export default function SellDuplicates({
                 type="button"
                 disabled={pending}
                 onClick={() => setOpen(false)}
-                className="rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-300 hover:border-zinc-500 disabled:opacity-50"
+                className="btn-ghost"
               >
                 {c.close}
               </button>

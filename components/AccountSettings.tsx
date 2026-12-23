@@ -14,14 +14,15 @@ import {
 } from "@/app/settings/actions";
 import { LANGS } from "@/lib/i18n";
 import { getVolume, isMuted, setMuted, setVolume, sfxSwish, subscribeMuted, unlockAudio } from "@/lib/sfx";
+import PageHeader from "./PageHeader";
 import { useLang, useT } from "./I18nProvider";
 
 const LANG_NAME = { fr: "Français", en: "English" } as const;
 const MAX_MESSAGE_LEN = 1000;
 
-const cardCls = "rounded-2xl border border-zinc-800/90 bg-zinc-950/75 p-5 shadow-lg shadow-black/30 sm:p-6";
-const inputCls = "w-full rounded-xl border border-zinc-700/90 bg-zinc-900/90 px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 outline-none transition-colors focus:border-amber-400";
-const btnGoldCls = "inline-flex items-center justify-center rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition-colors hover:bg-amber-300 disabled:opacity-50";
+const cardCls = "panel p-5 sm:p-6";
+const inputCls = "field";
+const btnGoldCls = "btn-main";
 
 export default function AccountSettings({
   username,
@@ -37,19 +38,15 @@ export default function AccountSettings({
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-zinc-800/80 pb-5">
-        <div className="space-y-1">
-          <Link href="/open" className="inline-block text-xs font-medium text-zinc-400 transition-colors hover:text-amber-300">
-            {s.backToGame}
-          </Link>
-          <h1 className="font-serif text-2xl font-bold tracking-wide text-amber-200 sm:text-3xl">{s.pageTitle}</h1>
-          <p className="text-sm text-zinc-400">{s.pageSubtitle}</p>
+      <Link href="/open" className="inline-block text-sm font-medium text-zinc-400 transition-colors hover:text-amber-300">
+        {s.backToGame}
+      </Link>
+      <PageHeader title={s.pageTitle} subtitle={s.pageSubtitle}>
+        <div className="min-w-0 sm:text-right">
+          <p className="truncate text-sm font-semibold text-zinc-100">{username}</p>
+          {email && <p className="truncate text-xs text-zinc-500">{email}</p>}
         </div>
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 px-3.5 py-2 text-right">
-          <p className="text-sm font-semibold text-zinc-100">{username}</p>
-          {email && <p className="text-xs text-zinc-500">{email}</p>}
-        </div>
-      </header>
+      </PageHeader>
 
       <PreferencesCard />
       <UsernameCard initialUsername={username} />

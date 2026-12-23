@@ -56,7 +56,7 @@ export default async function Nav() {
   ]);
 
   return (
-    <nav className="sticky top-0 z-20 border-b border-zinc-800 bg-zinc-950/90 backdrop-blur">
+    <nav className="sticky top-0 z-20 border-b border-zinc-800 bg-zinc-950/95">
       <div className="mx-auto flex max-w-5xl items-center gap-2 px-3 text-sm sm:px-4">
         <Link
           href="/open"
@@ -75,13 +75,13 @@ export default async function Nav() {
           />
         </Link>
         <NavLinks isAdmin={!!profile.is_admin} pendingTrades={pendingTrades} unreadMessages={unreadMessages} pendingProposals={pendingProposals} />
-        <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-3">
+        <div className="ml-auto flex shrink-0 items-center gap-0 sm:gap-3">
           <SettingsMenu />
           <form action={signOut} className="flex items-center gap-3">
             <Link href="/settings" className="hidden text-zinc-400 transition-colors hover:text-amber-300 sm:inline">
               {profile.username}
             </Link>
-            <button aria-label={t.nav.logout} title={t.nav.logout} className="grid h-8 min-w-8 place-items-center text-zinc-400 hover:text-white">
+            <button aria-label={t.nav.logout} title={t.nav.logout} className="grid h-11 min-w-10 place-items-center text-zinc-400 transition-colors hover:text-zinc-100">
               <span className="hidden sm:inline">{t.nav.logout}</span>
               <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] sm:hidden" fill="none" stroke="currentColor" strokeWidth={1.6}
                 strokeLinecap="round" strokeLinejoin="round" aria-hidden>

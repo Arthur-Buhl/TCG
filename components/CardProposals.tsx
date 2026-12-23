@@ -7,12 +7,13 @@ import { DEFAULT_CROP, renderCrop, type Crop } from "@/lib/cropImage";
 import { cardNo, PUBLIC_RARITIES, RARITIES, type CardProposal, type Rarity } from "@/lib/types";
 import Card from "./Card";
 import CropEditor from "./CropEditor";
+import PageHeader from "./PageHeader";
 import { useT } from "./I18nProvider";
 
 const MAX_PENDING = 5;
 const MAX_NAME = 80;
 const MAX_NOTE = 300;
-const input = "w-full rounded-lg bg-zinc-900 border border-zinc-700 px-3 py-2 text-sm outline-none focus:border-amber-400";
+const input = "field";
 
 function isMissingRpc(err: { code?: string; message?: string }) {
   return err.code === "PGRST202" || err.code === "42883";
@@ -85,10 +86,7 @@ export default function CardProposals({
   if (items === null) {
     return (
       <div className="space-y-4">
-        <div>
-          <h1 className="text-2xl font-bold">{p.pageTitle}</h1>
-          <p className="mt-1 text-sm text-zinc-400">{p.pageSubtitle}</p>
-        </div>
+        <PageHeader title={p.pageTitle} subtitle={p.pageSubtitle} />
         <p className="rounded-xl border border-amber-900/60 bg-amber-950/20 px-4 py-3 text-sm text-amber-200">
           {p.sql}
         </p>
@@ -213,11 +211,7 @@ export default function CardProposals({
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">{p.pageTitle}</h1>
-          <p className="mt-1 text-sm text-zinc-400">{p.pageSubtitle}</p>
-        </div>
+      <PageHeader title={p.pageTitle} subtitle={p.pageSubtitle}>
         {!isAdmin && (
           <span
             className={`rounded-full border px-3 py-1 text-xs font-medium ${
@@ -229,9 +223,9 @@ export default function CardProposals({
             {p.quota(pendingCount, MAX_PENDING)}
           </span>
         )}
-      </div>
+      </PageHeader>
 
-      <form onSubmit={handleSubmit} className="grid gap-6 rounded-xl border border-zinc-800 p-4 md:grid-cols-[1fr_340px]">
+      <form onSubmit={handleSubmit} className="panel grid gap-6 p-4 sm:p-6 md:grid-cols-[1fr_340px]">
         <div className="space-y-4">
           <h2 className="text-base font-semibold text-zinc-100">{p.formTitle}</h2>
 
@@ -264,7 +258,7 @@ export default function CardProposals({
 
           <div className="space-y-1.5 text-sm">
             <p>{p.photoLabel}</p>
-            <label className="inline-flex cursor-pointer items-center rounded-md bg-zinc-800 px-3 py-1.5 text-zinc-200 transition-colors hover:bg-zinc-700">
+            <label className="btn-ghost cursor-pointer">
               {fileUrl ? p.changePhoto : p.pickPhoto}
               <input
                 ref={fileInputRef}
@@ -304,7 +298,7 @@ export default function CardProposals({
             <button
               type="submit"
               disabled={submitting || quotaReached}
-              className="rounded-lg bg-amber-400 px-4 py-2 text-sm font-semibold text-zinc-950 transition-colors hover:bg-amber-300 disabled:opacity-50"
+              className="btn-main"
             >
               {submitting ? p.submitting : p.submit}
             </button>
@@ -340,7 +334,7 @@ export default function CardProposals({
       <section className="space-y-4">
         <h2 className="text-lg font-semibold">{p.mineTitle}</h2>
         {items.length === 0 ? (
-          <p className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 px-4 py-6 text-center text-sm text-zinc-500">
+          <p className="empty">
             {p.mineEmpty}
           </p>
         ) : (

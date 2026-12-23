@@ -2,6 +2,7 @@
 
 import { useEffect, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { useT } from "../I18nProvider";
 import { SecretBootCanvas } from "./SecretPortalCanvas";
 
 export type PortalPhase = "idle" | "impact" | "zoom-in" | "boot" | "open" | "exit-video" | "zoom-out";
@@ -23,6 +24,7 @@ type Props = {
  * - Mini animation de sortie (« exit-video ») où la vidéo se rétracte dans la faille avant le dézoom
  */
 export default function SecretVideoPortal({ src, phase, flashActive, videoRef, onClose }: Props) {
+  const t = useT().collection;
   const isBoot = phase === "boot";
   const isOpen = phase === "open";
   const isExiting = phase === "exit-video";
@@ -54,7 +56,7 @@ export default function SecretVideoPortal({ src, phase, flashActive, videoRef, o
       <section
         role="dialog"
         aria-modal="true"
-        aria-label="Archive vidéo Secrète"
+        aria-label={t.videoTitle}
         aria-hidden={!isPortalVisible}
         onClick={() => { if (isBoot || isOpen) onClose(); }}
         className={`fixed inset-0 z-[80] flex h-[100dvh] w-screen items-center justify-center overflow-hidden bg-[#040508] p-4 transition-opacity duration-[220ms] sm:p-8 ${
@@ -68,11 +70,11 @@ export default function SecretVideoPortal({ src, phase, flashActive, videoRef, o
               e.stopPropagation();
               onClose();
             }}
-            aria-label="Quitter la vidéo"
+            aria-label={t.quitVideo}
             className="fixed right-[max(1rem,env(safe-area-inset-right))] top-[max(1rem,env(safe-area-inset-top))] z-[95] inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-lg border border-cyan-400/45 bg-[#0b1018]/90 px-4 py-2 font-mono text-xs font-semibold tracking-wider text-cyan-100 shadow-[0_0_20px_rgba(0,0,0,0.85)] backdrop-blur-md transition hover:border-rose-400/70 hover:bg-rose-500/20 active:scale-95"
           >
             <span>✕</span>
-            <span>Quitter</span>
+            <span>{t.quitVideo}</span>
           </button>
         )}
 

@@ -21,7 +21,7 @@ function cardsStoragePath(url: string | null | undefined): string | null {
   return path || null;
 }
 
-const input = "w-full rounded-lg bg-zinc-900 border border-zinc-700 px-3 py-2 text-sm outline-none focus:border-amber-400";
+const input = "field";
 
 export default function AdminCardForm({ cardNumber, card, images, onDeleted }: { cardNumber: number; card?: CardT; images: AdminImage[]; onDeleted?: () => void }) {
   const t = useT();
@@ -162,7 +162,7 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
           {showLibrary && <ImageGrid images={images} selectedId={srcId} onPick={pickImage} />}
         </div>
         <div className="flex items-center gap-3">
-          <button disabled={saving} className="rounded-lg bg-amber-400 px-4 py-2 text-sm font-semibold text-zinc-950 disabled:opacity-50">
+          <button disabled={saving} className="btn-main">
             {saving ? a.saving : card ? a.save : a.create}
           </button>
           {card && (

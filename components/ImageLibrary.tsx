@@ -186,7 +186,7 @@ export default function ImageLibrary({ images }: { images: AdminImage[] }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <label className="cursor-pointer rounded-lg bg-amber-400 px-4 py-2 text-sm font-semibold text-zinc-950 has-[:disabled]:opacity-50">
+        <label className="btn-main cursor-pointer has-[:disabled]:opacity-50">
           {busy ? a.sending : a.addImages}
           <input ref={input} type="file" accept="image/*" multiple disabled={busy} className="hidden" onChange={(e) => upload(e.target.files)} />
         </label>

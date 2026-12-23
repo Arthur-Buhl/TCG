@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion } from "motion/react";
@@ -46,6 +46,13 @@ export default function NavLinks({
     return () => clearTimeout(timer);
   }, []);
 
+  // Sur téléphone la barre défile : le lien de la page courante reste visible
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const link = bar.current?.querySelector<HTMLElement>("[aria-current]");
+    if (bar.current && link) bar.current.scrollLeft = link.offsetLeft - (bar.current.clientWidth - link.offsetWidth) / 2;
+  }, [path]);
+
   const warm = (href: string, active: boolean) => {
     if (active) return;
     router.prefetch(href, { kind: "full" });
@@ -54,7 +61,7 @@ export default function NavLinks({
 
   return (
     // Défile horizontalement si la place manque : l'engrenage et la déconnexion restent visibles
-    <div className="flex min-w-0 items-center gap-0 overflow-x-auto [scrollbar-width:none] sm:gap-1">
+    <div ref={bar} className="nav-scroll relative flex min-w-0 items-center gap-0 overflow-x-auto [scrollbar-width:none] sm:gap-1">
       {links.map((l) => {
         const active = path === l.href || path.startsWith(`${l.href}/`);
         return (
@@ -62,7 +69,7 @@ export default function NavLinks({
             onPointerEnter={() => warm(l.href, active)}
             onFocus={() => warm(l.href, active)}
             onTouchStart={() => warm(l.href, active)}
-            className={`relative shrink-0 px-2 py-4 text-[11px] font-semibold uppercase tracking-[0.1em] transition-colors sm:px-3 sm:text-xs sm:tracking-[0.18em] ${
+            className={`relative shrink-0 px-2.5 py-3.5 text-sm font-medium transition-colors sm:px-3.5 ${
               active ? "text-amber-300" : "text-zinc-400 hover:text-zinc-100"
             }`}>
             {l.label}
@@ -73,7 +80,7 @@ export default function NavLinks({
               </span>
             )}
             {active && (
-              <motion.span layoutId="nav-underline" className="absolute inset-x-2 bottom-0 h-0.5 bg-amber-400 sm:inset-x-3"
+              <motion.span layoutId="nav-underline" className="absolute inset-x-2.5 bottom-0 h-0.5 bg-amber-400 sm:inset-x-3.5"
                 transition={{ type: "spring", stiffness: 380, damping: 32 }} />
             )}
           </Link>

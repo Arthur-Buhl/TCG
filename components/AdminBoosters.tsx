@@ -138,7 +138,7 @@ export default function AdminBoosters({
           <button
             type="submit"
             disabled={pending || !username.trim()}
-            className="w-full rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-bold text-zinc-950 transition-colors hover:bg-amber-300 disabled:opacity-50"
+            className="btn-main w-full"
           >
             {pending ? a.boostersGranting : a.boostersGrant}
           </button>

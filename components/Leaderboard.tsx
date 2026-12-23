@@ -30,25 +30,21 @@ const RARITY_COLOR: Record<Rarity, string> = {
   unique: "text-amber-200 border-amber-400/50",
 };
 
-const RANK_BADGE = (i: number) =>
-  i === 0 ? "bg-amber-400 text-zinc-950"
-    : i === 1 ? "bg-zinc-300 text-zinc-950"
-      : i === 2 ? "bg-amber-700 text-amber-100"
-        : "bg-zinc-800 text-zinc-400";
+const PODIUM = ["text-amber-300", "text-zinc-300", "text-[#b87f52]"];
 
 export default function Leaderboard({ data, currentUserId, isAdmin = false }: { data: LeaderboardData; currentUserId: string; isAdmin?: boolean }) {
   const t = useT();
   const [openId, setOpenId] = useState<string | null>(null);
 
   if (data.players.length === 0) {
-    return <p className="text-sm text-zinc-500">{t.leaderboard.empty}</p>;
+    return <p className="empty">{t.leaderboard.empty}</p>;
   }
 
   const secretTotal = data.totals_by_rarity?.unique ?? 0;
   const baseTotal = Math.max(0, data.total - secretTotal);
 
   return (
-    <ul className="space-y-3">
+    <ul className="space-y-2">
       {data.players.map((p, i) => {
         const open = openId === p.id;
         const isMe = p.id === currentUserId;
@@ -61,28 +57,31 @@ export default function Leaderboard({ data, currentUserId, isAdmin = false }: { 
           <li
             key={p.id}
             className={`overflow-hidden rounded-xl border transition-colors ${
-              isMe ? "border-amber-400/50 bg-amber-950/15" : "border-zinc-800 bg-zinc-900/50"
+              isMe ? "border-amber-400/60 bg-amber-400/10" : i < 3 ? "border-zinc-700 bg-zinc-900" : "border-zinc-800 bg-zinc-900/40"
             }`}
           >
             <button
               type="button"
               aria-expanded={open}
               onClick={() => setOpenId(open ? null : p.id)}
-              className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition hover:bg-zinc-800/40 sm:gap-4"
+              className={`flex w-full items-center gap-3 px-4 text-left transition-colors hover:bg-zinc-800/40 sm:gap-5 ${i < 3 ? "py-5" : "py-3"}`}
             >
-              <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold tabular-nums ${RANK_BADGE(i)}`}>
+              <span className={`w-9 shrink-0 text-center font-serif font-semibold leading-none tabular-nums ${i < 3 ? `text-4xl ${PODIUM[i]}` : "text-xl text-zinc-500"}`}>
                 {i + 1}
               </span>
 
               <div className="min-w-0 flex-1">
                 <div className="mb-1.5 flex items-baseline justify-between gap-2">
-                  <span className="truncate font-semibold text-zinc-100">{p.username}</span>
+                  <span className={`truncate font-semibold text-zinc-100 ${i < 3 ? "text-lg" : ""}`}>
+                    {p.username}
+                    {isMe && <span className="ml-2 text-xs font-medium text-amber-300">{t.leaderboard.you}</span>}
+                  </span>
                   <span className="shrink-0 text-sm font-bold tabular-nums text-amber-300">
                     {pctLabel}
                     <span className="ml-2 font-normal text-xs text-zinc-400">{p.count} / {denom}</span>
                   </span>
                 </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-zinc-800">
+                <div className="h-1 overflow-hidden rounded-full bg-zinc-800">
                   <div className="h-full rounded-full bg-amber-400 transition-all" style={{ width: `${Math.min(100, pct)}%` }} />
                 </div>
                 <p className="mt-1.5 text-xs tabular-nums text-zinc-500">

@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import AdminCards from "@/components/AdminCards";
 import InviteManager, { type Invite } from "@/components/InviteManager";
+import PageHeader from "@/components/PageHeader";
 import { getSessionUserId, requireProfile } from "@/lib/supabase/server";
 import { getT } from "@/lib/i18n-server";
 import type { AdminImage, AdminMessage, AdminPlayer, BoosterGrant, Card, CardProposal, CardProposalStatus, Rarity, SecretMode } from "@/lib/types";
@@ -124,7 +125,7 @@ export default async function AdminPage() {
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8">
-      <h1 className="mb-6 text-2xl font-bold">Admin</h1>
+      <PageHeader title={t.nav.admin} />
       <InviteManager invites={invites} />
       <h2 className="mb-4 text-lg font-semibold">{t.admin.cards}</h2>
       <AdminCards

@@ -4,7 +4,7 @@ import { SORT_KEYS, type SortKey } from "@/lib/sortCards";
 import { RARITIES, type Rarity } from "@/lib/types";
 import { useT } from "./I18nProvider";
 
-const selectCls = "h-8 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 text-sm text-zinc-200 outline-none focus:border-amber-400";
+const selectCls = "field w-auto";
 
 /**
  * Menus « Trier par » (numéro, rareté, doublons) avec flèche d'inversion et, si `onRarity` est donné,
@@ -54,7 +54,7 @@ export default function SortSelect({
             aria-label={dirLabel}
             title={dirLabel}
             aria-pressed={reversed}
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-zinc-700 bg-zinc-900 text-zinc-200 transition-colors hover:border-amber-400/60 hover:text-amber-300"
+            className="btn-ghost w-10 shrink-0 px-0"
           >
             <svg
               viewBox="0 0 20 20"

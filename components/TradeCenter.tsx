@@ -12,6 +12,7 @@ import { sortCards, type SortKey } from "@/lib/sortCards";
 import Card from "./Card";
 import SortSelect from "./SortSelect";
 import CardInspector from "./CardInspector";
+import CoinIcon from "./CoinIcon";
 import { useT } from "./I18nProvider";
 
 type Entry = { card: CardT; spare: number };
@@ -54,8 +55,8 @@ const useNow = () => useSyncExternalStore(subscribeClock, clockSnapshot, () => n
 
 const tile = (on: boolean) => `rounded-xl p-1.5 text-left transition ${on ? "bg-amber-400/15 ring-2 ring-amber-400" : "hover:bg-zinc-900"}`;
 const gridCls = "grid grid-cols-3 gap-3 sm:grid-cols-5 lg:grid-cols-6";
-const btnMain = "rounded-lg bg-amber-400 px-4 py-2 text-sm font-bold text-zinc-950 hover:bg-amber-300 disabled:opacity-50";
-const btnGhost = "rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-300 hover:border-zinc-500 disabled:opacity-50";
+const btnMain = "btn-main";
+const btnGhost = "btn-ghost";
 
 /** Petite carte cliquable (inspection) avec une légende dessous. */
 function MiniCard({ card, caption, onInspect }: { card: CardT; caption?: React.ReactNode; onInspect: (c: CardT) => void }) {
@@ -218,48 +219,18 @@ export default function TradeCenter({
       )}
 
       {/* Navigation entre les 3 modes d'échange / boutique */}
-      <div className="grid grid-cols-3 rounded-xl border border-zinc-800 bg-zinc-900/60 p-1 text-xs sm:text-sm">
-        <button
-          type="button"
-          onClick={() => { setTab("public"); setMsg(null); setBoughtOk(false); }}
-          className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 font-semibold transition sm:gap-2 ${
-            tab === "public" ? "bg-amber-400 text-zinc-950" : "text-zinc-400 hover:text-zinc-200"
-          }`}
-        >
-          <span className="truncate">{tr.tabPublic}</span>
-          {publicActionCount > 0 && (
-            <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none ${
-              tab === "public" ? "bg-zinc-950 text-amber-300" : "bg-amber-400 text-zinc-950"
-            }`}>
-              {publicActionCount}
-            </span>
-          )}
-        </button>
-        <button
-          type="button"
-          onClick={() => { setTab("private"); setMsg(null); setBoughtOk(false); }}
-          className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 font-semibold transition sm:gap-2 ${
-            tab === "private" ? "bg-amber-400 text-zinc-950" : "text-zinc-400 hover:text-zinc-200"
-          }`}
-        >
-          <span className="truncate">{tr.tabPrivate}</span>
-          {privateActionCount > 0 && (
-            <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none ${
-              tab === "private" ? "bg-zinc-950 text-amber-300" : "bg-amber-400 text-zinc-950"
-            }`}>
-              {privateActionCount}
-            </span>
-          )}
-        </button>
-        <button
-          type="button"
-          onClick={() => { setTab("market"); setMsg(null); setBoughtOk(false); }}
-          className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 font-semibold transition sm:gap-2 ${
-            tab === "market" ? "bg-amber-400 text-zinc-950" : "text-zinc-400 hover:text-zinc-200"
-          }`}
-        >
-          <span className="truncate">{tr.tabMarket}</span>
-        </button>
+      <div className="tabs">
+        {([
+          ["public", tr.tabPublic, publicActionCount],
+          ["private", tr.tabPrivate, privateActionCount],
+          ["market", tr.tabMarket, 0],
+        ] as const).map(([k, label, count]) => (
+          <button key={k} type="button" aria-pressed={tab === k} className="tab gap-1 px-1 text-xs sm:gap-2 sm:px-3 sm:text-sm"
+            onClick={() => { setTab(k); setMsg(null); setBoughtOk(false); }}>
+            <span className="truncate">{label}</span>
+            {count > 0 && <span className="count">{count}</span>}
+          </button>
+        ))}
       </div>
 
       {msg && (
@@ -274,9 +245,9 @@ export default function TradeCenter({
           {/* Offres reçues sur mes annonces publiques */}
           {data.incoming.length > 0 && (
             <section>
-              <h2 className="mb-3 text-lg font-semibold">
+              <h2 className="mb-3 text-xl font-semibold">
                 {tr.incoming}
-                <span className="ml-2 rounded-full bg-amber-400 px-2 py-0.5 text-xs font-bold text-zinc-950">{data.incoming.length}</span>
+                <span className="count ml-2 inline-block align-middle">{data.incoming.length}</span>
               </h2>
               <ul className="space-y-3">
                 {data.incoming.map((o) => (
@@ -321,7 +292,7 @@ export default function TradeCenter({
           {/* Annonces des autres joueurs */}
           <section>
             {market.length === 0 ? (
-              <p className="text-sm text-zinc-500">{tr.marketEmpty}</p>
+              <p className="empty">{tr.marketEmpty}</p>
             ) : (
               <div className={gridCls}>
                 {market.map((l) => {
@@ -348,7 +319,7 @@ export default function TradeCenter({
               <>
                 <h3 className="mb-3 mt-6 text-sm text-zinc-400">{tr.pickYourCard(t.rarity[listing.card.rarity], listing.username)}</h3>
                 {offerChoices.length === 0 ? (
-                  <p className="text-sm text-zinc-500">{tr.noSameRarity}</p>
+                  <p className="empty">{tr.noSameRarity}</p>
                 ) : (
                   <div className={gridCls}>
                     {offerChoices.map((e) => {
@@ -376,9 +347,9 @@ export default function TradeCenter({
 
           {/* Mettre un de mes doublons au marché public (24 h) */}
           <section>
-            <h2 className="mb-3 text-lg font-semibold">{tr.publishTitle}</h2>
+            <h2 className="mb-3 text-xl font-semibold">{tr.publishTitle}</h2>
             {data.mine.length === 0 ? (
-              <p className="text-sm text-zinc-500">{tr.noDuplicates}</p>
+              <p className="empty">{tr.noDuplicates}</p>
             ) : (
               <>
                 <div className={gridCls}>
@@ -407,7 +378,7 @@ export default function TradeCenter({
                         onClick={() => armList
                           ? run(() => listCard(publishCard.card.id), tr.listed, () => { setArmList(false); setPublishCardId(null); })
                           : setArmList(true)}
-                        className={`w-full sm:w-auto ${armList ? "bg-emerald-400 hover:bg-emerald-300" : "bg-amber-400 hover:bg-amber-300"} rounded-lg px-4 py-2 text-sm font-bold text-zinc-950 transition-colors disabled:opacity-50`}>
+                        className={`btn-main w-full sm:w-auto ${armList ? "bg-emerald-400" : ""}`}>
                         {pending && armList ? tr.sending : armList ? tr.listConfirm(publishCard.card.name) : tr.listButton}
                       </button>
                     )}
@@ -420,7 +391,7 @@ export default function TradeCenter({
           {/* Mes annonces publiques actives & mes offres envoyées */}
           {(myListings.length > 0 || data.outgoing.length > 0) && (
             <section>
-              <h2 className="mb-3 text-lg font-semibold">{tr.myListingsTitle}</h2>
+              <h2 className="mb-3 text-xl font-semibold">{tr.myListingsTitle}</h2>
               <ul className="space-y-3">
                 {myListings.map((l) => (
                   <li key={l.id} className="rounded-xl border border-amber-900/50 bg-zinc-900/50 p-3 sm:p-4">
@@ -469,9 +440,9 @@ export default function TradeCenter({
           {/* Demandes privées nécessitant une action de ma part */}
           {privateActions.length > 0 && (
             <section>
-              <h2 className="mb-3 text-lg font-semibold">
+              <h2 className="mb-3 text-xl font-semibold">
                 {tr.privateAction}
-                <span className="ml-2 rounded-full bg-amber-400 px-2 py-0.5 text-xs font-bold text-zinc-950">{privateActions.length}</span>
+                <span className="count ml-2 inline-block align-middle">{privateActions.length}</span>
               </h2>
               <ul className="space-y-4">
                 {privateActions.map((pt) => {
@@ -511,7 +482,7 @@ export default function TradeCenter({
                         {expanded && (
                           <div className="mt-4 border-t border-zinc-800 pt-4">
                             {choices.length === 0 ? (
-                              <p className="text-sm text-zinc-500">{tr.noSameRarity}</p>
+                              <p className="empty">{tr.noSameRarity}</p>
                             ) : (
                               <>
                                 <div className={gridCls}>
@@ -612,7 +583,7 @@ export default function TradeCenter({
                   className="w-full max-w-md rounded-xl border border-zinc-700 bg-zinc-900 px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 outline-none focus:border-amber-400"
                 />
                 {filteredPlayers.length === 0 ? (
-                  <p className="text-sm text-zinc-500">{tr.noPlayerMatch}</p>
+                  <p className="empty">{tr.noPlayerMatch}</p>
                 ) : (
                   <div className="flex flex-wrap gap-2">
                     {filteredPlayers.map((p) => (
@@ -634,7 +605,7 @@ export default function TradeCenter({
               <>
                 <h3 className="mb-3 text-sm text-zinc-400">{tr.privatePickCard(pickedPlayer.username)}</h3>
                 {data.mine.length === 0 ? (
-                  <p className="text-sm text-zinc-500">{tr.noDuplicates}</p>
+                  <p className="empty">{tr.noDuplicates}</p>
                 ) : (
                   <div className={gridCls}>
                     {data.mine.map((e) => {
@@ -673,7 +644,7 @@ export default function TradeCenter({
           {/* Demandes privées en attente de l'autre joueur */}
           {privateWaiting.length > 0 && (
             <section>
-              <h2 className="mb-3 text-lg font-semibold">{tr.privateWaiting}</h2>
+              <h2 className="mb-3 text-xl font-semibold">{tr.privateWaiting}</h2>
               <ul className="space-y-3">
                 {privateWaiting.map((pt) => (
                   <li key={pt.id} className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-3 sm:p-4">
@@ -745,13 +716,13 @@ export default function TradeCenter({
           <div className="space-y-6">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <h2 className="text-xl font-bold">{tr.marketTitle}</h2>
+                <h2 className="text-2xl font-semibold">{tr.marketTitle}</h2>
                 <p className="mt-1 text-sm text-zinc-400">{tr.marketSubtitle}</p>
               </div>
               <div className="flex flex-wrap gap-2 text-sm">
                 <div className="rounded-xl border border-amber-400/35 bg-amber-400/10 px-3.5 py-2">
                   <p className="text-[11px] uppercase tracking-wider text-amber-200/80">{tr.marketBalance}</p>
-                  <p className="font-bold tabular-nums text-amber-300">🪙 {t.collection.coins(coinBalance)}</p>
+                  <p className="flex items-center gap-1.5 font-bold tabular-nums text-amber-300"><CoinIcon /> {t.collection.coins(coinBalance)}</p>
                 </div>
                 {!data.is_admin && (
                   <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-3.5 py-2">
@@ -768,16 +739,16 @@ export default function TradeCenter({
               </p>
             )}
 
-            <div className="grid gap-6 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 sm:grid-cols-[180px_1fr] sm:items-center">
+            <div className="panel grid gap-6 p-5 sm:grid-cols-[180px_1fr] sm:items-center">
               <div className="relative mx-auto aspect-[3/4] w-40 sm:w-full">
                 <div aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-full bg-amber-400/15 blur-2xl" />
-                <div className="relative flex h-full w-full flex-col overflow-hidden rounded-xl border border-amber-400/30 bg-gradient-to-b from-amber-500/20 via-zinc-900/95 to-amber-500/20 shadow-xl">
+                <div className="booster-css relative flex h-full w-full flex-col overflow-hidden rounded-xl border border-amber-400/30 bg-gradient-to-b from-amber-500/20 via-zinc-900/95 to-amber-500/20 shadow-xl">
                   <div className="h-[10%] border-b border-amber-300/20 bg-amber-400/15" />
                   <div className="flex flex-1 flex-col items-center justify-center gap-2 p-3">
                     {/* eslint-disable-next-line @next/next/no-img-element -- logo statique WebP local */}
                     <img src="/logo.webp" alt="" draggable={false} className="h-16 w-16 select-none object-contain" />
                     <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-amber-200/80">
-                      5 cartes
+                      {tr.marketCardCount}
                     </span>
                   </div>
                   <div className="h-[10%] border-t border-amber-300/20 bg-amber-400/15" />
@@ -788,8 +759,8 @@ export default function TradeCenter({
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-lg font-bold text-zinc-100">{tr.marketBoosterTitle}</h3>
-                    <span className="rounded-full border border-amber-400/40 bg-amber-400/10 px-2.5 py-0.5 text-xs font-bold text-amber-300">
-                      🪙 {tr.marketUnitPrice(BOOSTER_COIN_PRICE)}
+                    <span className="inline-flex items-center gap-1.5 text-sm font-bold text-amber-300">
+                      <CoinIcon /> {tr.marketUnitPrice(BOOSTER_COIN_PRICE)}
                     </span>
                   </div>
                   <p className="mt-1.5 text-sm text-zinc-400">{tr.marketBoosterDesc}</p>
