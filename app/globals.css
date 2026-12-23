@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Téléphone tenu à l'horizontale */
+@custom-variant short (@media (max-height: 500px) and (min-width: 640px));
+
 /* Thème « dossier » : or terni à la place de l'ambre, titres en serif. Les cartes n'utilisent pas amber-*. */
 @theme inline {
   --font-serif: var(--font-display), Georgia, serif;
@@ -79,6 +82,7 @@ body {
 }
 
 html {
+  color-scheme: dark;
   scrollbar-color: #41392d #0a0908;
 }
 
@@ -274,16 +278,21 @@ h1, h2 {
     .field {
       min-height: 2.75rem;
     }
-    /* Sous 16 px, iOS zoome sur le champ */
-    .field {
-      font-size: 1rem;
-    }
   }
   @media (prefers-reduced-motion: reduce) {
     .btn-main:active:not(:disabled),
     .btn-ghost:active:not(:disabled) {
       transform: none;
     }
+  }
+}
+
+/* Sous 16 px, iOS zoome sur le champ. Hors @layer : passe devant `text-sm`. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="range"]),
+  select,
+  textarea {
+    font-size: 1rem;
   }
 }
 

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { invalidateClientRoutes } from "@/app/cache-actions";
 import { createClient } from "@/lib/supabase/client";
+import { imageExt } from "@/lib/compressImage";
 import { DEFAULT_CROP, renderCrop, type Crop } from "@/lib/cropImage";
 import { cardNo, RARITIES, type AdminImage, type Card as CardT, type Rarity } from "@/lib/types";
 import Card from "./Card";
@@ -88,20 +89,20 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
     e.preventDefault();
     setSaving(true);
     setStatus(null);
+    const supabase = createClient();
+    let uploadedPath: string | null = null;
     try {
-      const supabase = createClient();
       const prevPath = cardsStoragePath(card?.image_url);
       let image_url = card?.image_url ?? null;
-      let uploadedPath: string | null = null;
 
       if (src && imageDirty) {
         if (!img) throw new Error(a.imageNotLoaded);
         const blob = await renderCrop(img, crop);
         // Nom unique à chaque upload : avec un cache d'1 an, réutiliser le même nom servirait l'ancienne photo.
-        const path = `card-${String(cardNumber).padStart(3, "0")}-${Date.now()}.webp`;
+        const path = `card-${String(cardNumber).padStart(3, "0")}-${Date.now()}.${imageExt(blob)}`;
         const { error } = await supabase.storage.from("cards").upload(path, blob, {
           cacheControl: "31536000",
-          contentType: "image/webp",
+          contentType: blob.type,
         });
         if (error) throw error;
         uploadedPath = path;
@@ -110,13 +111,21 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
 
       const source_image_id = srcId ?? card?.source_image_id ?? null;
 
-      const { error } = await supabase.from("cards").upsert(
-        { card_number: cardNumber, name: name.trim(), rarity, image_url, source_image_id },
-        { onConflict: "card_number" },
-      );
+      const fields = { name: name.trim(), rarity, image_url, source_image_id };
+      // Jamais d'upsert sur le numéro : il écraserait la carte d'un autre admin.
+      const { data, error } = await (card
+        ? supabase.from("cards").update(fields).eq("id", card.id).select("id")
+        : supabase.from("cards").insert({ card_number: cardNumber, ...fields }).select("id"));
+      if (error?.code === "23505") {
+        await invalidateClientRoutes("admin-cards"); // récupère le prochain numéro libre
+        throw new Error(a.numberTaken(cardNo(cardNumber)));
+      }
       if (error) throw error;
+      if (!data?.length) throw new Error(a.saveRefused);
 
-      if (uploadedPath && prevPath && prevPath !== uploadedPath) {
+      const saved = uploadedPath;
+      uploadedPath = null; // la carte utilise la photo : ne plus la supprimer en cas d'erreur
+      if (saved && prevPath && prevPath !== saved) {
         await supabase.storage.from("cards").remove([prevPath]).catch(() => {});
       }
 
@@ -125,7 +134,8 @@ export default function AdminCardForm({ cardNumber, card, images, onDeleted }: {
       setStatus(a.saved);
       await invalidateClientRoutes("admin-cards");
     } catch (err) {
-      setStatus(a.error(err instanceof Error ? err.message : String(err)));
+      if (uploadedPath) await supabase.storage.from("cards").remove([uploadedPath]).catch(() => {});
+      setStatus(a.error(err instanceof Error ? err.message : String((err as { message?: string })?.message ?? err)));
     } finally {
       setSaving(false);
     }

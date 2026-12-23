@@ -58,7 +58,10 @@ export async function putCachedBlob(path: string, blob: Blob) {
 }
 
 export async function removeCachedBlob(path: string) {
+  const url = urls.get(path);
+  if (url) URL.revokeObjectURL(url);
   urls.delete(path);
+  pending.delete(path);
   try { await (await open())?.delete(key(path)); } catch { /* idem */ }
 }
 

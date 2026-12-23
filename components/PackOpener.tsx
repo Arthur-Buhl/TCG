@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { invalidateClientRoutes } from "@/app/cache-actions";
+import { dbTime } from "@/lib/dbTime";
 import { COOLDOWN_MS, MAX_PACK_STACK, RARITY_RANK, STARTER_PACKS, type PackResult, type Rarity, type Slot } from "@/lib/types";
 import BoosterPack from "./booster/BoosterPack";
 import CardStack from "./booster/CardStack";
@@ -54,13 +55,18 @@ export default function PackOpener({
   const [now, setNow] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
   const needsSyncRef = useRef(false);
+  const leftRef = useRef(false);
   const t = useT();
 
-  useEffect(() => () => {
-    if (needsSyncRef.current) {
-      needsSyncRef.current = false;
-      void invalidateClientRoutes("pack-opened");
-    }
+  useEffect(() => {
+    leftRef.current = false;
+    return () => {
+      leftRef.current = true;
+      if (needsSyncRef.current) {
+        needsSyncRef.current = false;
+        void invalidateClientRoutes("pack-opened");
+      }
+    };
   }, []);
 
   const { packs, bonus, nextAt } = computeStack(lastAt, bonusPacks, unlimited, now);
@@ -75,23 +81,25 @@ export default function PackOpener({
     const [{ data, error }] = await Promise.all([createClient().rpc("open_pack"), wait(700)]);
     if (error) {
       if (error.message === "COOLDOWN" && error.details) {
-        setLastAt(new Date(error.details).getTime() - COOLDOWN_MS);
+        setLastAt(dbTime(error.details) - COOLDOWN_MS);
         setBonusPacks(0);
         setNow(Date.now());
       } else setError(error.message);
       return null;
     }
     const res = data as PackResult;
-    needsSyncRef.current = true;
+    // Page quittée pendant l'ouverture : le nettoyage est déjà passé, on rafraîchit tout de suite
+    if (leftRef.current) void invalidateClientRoutes("pack-opened");
+    else needsSyncRef.current = true;
     setSlots(res.slots);
     if (!unlimited) {
       if (typeof res.bonus_packs === "number") {
         setBonusPacks(res.bonus_packs);
       }
       if (res.last_at) {
-        setLastAt(new Date(res.last_at).getTime());
+        setLastAt(dbTime(res.last_at));
       } else if (res.next_at) {
-        setLastAt(new Date(res.next_at).getTime() - COOLDOWN_MS);
+        setLastAt(dbTime(res.next_at) - COOLDOWN_MS);
       }
       setNow(Date.now());
     }

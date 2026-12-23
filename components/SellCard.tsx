@@ -22,7 +22,8 @@ export default function SellCard({ card, quantity, holoQuantity }: { card: CardT
     if (!window.confirm(c.sellOneConfirm(card.name, price))) return;
     setMsg(null);
     start(async () => {
-      const res = await sellCard(card.id);
+      const res = await sellCard(card.id).catch(() => null);
+      if (!res) return setMsg({ ok: false, text: c.networkError });
       if (res.ok) setMsg({ ok: true, text: c.sellSuccess(res.sold ?? 1, res.earned ?? price) });
       else if (res.error === "nothing") setMsg({ ok: false, text: c.sellNothing });
       else if (res.error === "sql") setMsg({ ok: false, text: c.sellOneSql });

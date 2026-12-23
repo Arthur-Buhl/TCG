@@ -6,6 +6,8 @@ import { useMotionValue, useMotionValueEvent, useReducedMotion, useSpring, type 
 import type { Card as CardT } from "@/lib/types";
 import { getCardVideo } from "@/lib/cardVideos";
 import {
+  getVolume,
+  isMuted,
   preloadSecretSfx,
   sfxSecretBoot,
   sfxSecretImpact,
@@ -16,6 +18,7 @@ import {
 } from "@/lib/sfx";
 import Card from "./Card";
 import { CardTiltContext, type TiltState } from "./card/CardTiltContext";
+import { useT } from "./I18nProvider";
 import SecretVideoPortal, { type PortalPhase } from "./card/SecretVideoPortal";
 
 type Props = {
@@ -58,6 +61,7 @@ export default function InteractiveCard({
   className = "",
 }: Props) {
   const reduce = useReducedMotion();
+  const t = useT();
   const active = tilt && !reduce;
   const selfControlled = active && !externalTilt;
   const videoUrl = enableVideoPortal && card.rarity === "unique" ? getCardVideo(card.name) : null;
@@ -184,7 +188,7 @@ export default function InteractiveCard({
 
     const v = videoRef.current;
     if (v) {
-      v.muted = false;
+      v.muted = isMuted();
       v.volume = 0;
       v.currentTime = 0;
       v.play().catch(() => {
@@ -222,7 +226,7 @@ export default function InteractiveCard({
           const vid = videoRef.current;
           if (vid) {
             vid.currentTime = 0;
-            vid.volume = 1;
+            vid.volume = getVolume();
             if (vid.paused) {
               vid.play().catch(() => {});
             }
@@ -371,7 +375,7 @@ export default function InteractiveCard({
     ? {
         role: "button" as const,
         tabIndex: 0,
-        "aria-label": `Ouvrir la vidéo de ${card.name}`,
+        "aria-label": t.collection.openVideo(card.name),
         onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();

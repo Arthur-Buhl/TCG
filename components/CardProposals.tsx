@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { invalidateClientRoutes } from "@/app/cache-actions";
 import { createClient } from "@/lib/supabase/client";
+import { imageExt } from "@/lib/compressImage";
 import { DEFAULT_CROP, renderCrop, type Crop } from "@/lib/cropImage";
 import { cardNo, PUBLIC_RARITIES, RARITIES, type CardProposal, type Rarity } from "@/lib/types";
 import Card from "./Card";
@@ -129,10 +130,10 @@ export default function CardProposals({
     let uploadedPath: string | null = null;
     try {
       const blob = await renderCrop(img, crop);
-      const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.webp`;
+      const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${imageExt(blob)}`;
       const { error: uploadErr } = await supabase.storage
         .from("card-proposals")
-        .upload(path, blob, { contentType: "image/webp" });
+        .upload(path, blob, { contentType: blob.type });
       if (uploadErr) throw uploadErr;
       uploadedPath = path;
 
@@ -152,6 +153,7 @@ export default function CardProposals({
         if (isMissingRpc(rpcErr)) throw new Error(p.sql);
         throw rpcErr;
       }
+      uploadedPath = null; // proposition enregistrée : ne plus supprimer sa photo en cas d'erreur
 
       setName("");
       setRarity("commun");

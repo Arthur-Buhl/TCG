@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { cardNo, type Card as CardT } from "@/lib/types";
 import { getCardVideo } from "@/lib/cardVideos";
+import { useDialogFocus } from "@/lib/useDialogFocus";
 import InteractiveCard from "./InteractiveCard";
 import { useT } from "./I18nProvider";
 
@@ -31,6 +32,7 @@ export default function CardInspector({ card, holoQuantity: holoProp, quantity, 
   const [portalActive, setPortalActive] = useState(false);
   const [portalCycle, setPortalCycle] = useState(0);
   const backdropDown = useRef(false);
+  const dialogRef = useDialogFocus();
 
   const handlePortalActiveChange = useCallback((active: boolean) => {
     setPortalActive(active);
@@ -54,6 +56,8 @@ export default function CardInspector({ card, holoQuantity: holoProp, quantity, 
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label={t.collection.inspecting(card.name)}
@@ -72,7 +76,7 @@ export default function CardInspector({ card, holoQuantity: holoProp, quantity, 
           onClose();
         }
       }}
-      className={`fixed inset-0 z-50 grid place-items-center overflow-hidden bg-black/85 p-4 ${portalActive ? "" : "backdrop-blur-sm"}`}
+      className={`fixed inset-0 z-50 grid place-items-center overflow-x-hidden overscroll-contain bg-black/85 px-4 pb-4 pt-16 outline-none sm:pt-4 ${portalActive ? "overflow-y-hidden" : "overflow-y-auto backdrop-blur-sm"}`}
     >
       <button
         type="button"
@@ -94,8 +98,9 @@ export default function CardInspector({ card, holoQuantity: holoProp, quantity, 
         onClick={(e) => e.stopPropagation()}
         className="relative flex flex-col items-center gap-4 sm:flex-row sm:items-center sm:gap-6"
       >
-        <div className="relative w-[min(18rem,calc((100dvh-12rem)*0.75))] sm:w-80">
-          <div className="relative z-0">
+        {/* Téléphone à l'horizontale (`short`) : infos à côté de la carte plutôt que dessous */}
+        <div className="relative w-[min(18rem,calc((100dvh-20rem)*0.75))] min-w-40 sm:w-[min(20rem,calc((100dvh-14rem)*0.75))] short:flex short:w-auto short:items-center short:gap-6">
+          <div className="relative z-0 short:w-[calc((100dvh-4rem)*0.75)] short:shrink-0">
             <InteractiveCard
               key={portalCycle}
               card={card}
@@ -106,7 +111,7 @@ export default function CardInspector({ card, holoQuantity: holoProp, quantity, 
           </div>
 
           <div
-            className={`mt-4 space-y-1 text-center text-sm transition-opacity duration-200 ${
+            className={`mt-4 space-y-1 text-center text-sm transition-opacity short:mt-0 duration-200 ${
               portalActive ? "pointer-events-none opacity-0" : "opacity-100"
             }`}
           >

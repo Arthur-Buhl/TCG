@@ -21,5 +21,5 @@ export default function Countdown({ target, onDone, className = "font-serif text
     if (now >= target) onDone();
   }, [now, target, onDone]);
 
-  return <span className={className}>{fmt(target - now)}</span>;
+  return <span suppressHydrationWarning className={className}>{fmt(target - now)}</span>;
 }

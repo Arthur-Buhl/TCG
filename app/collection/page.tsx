@@ -35,7 +35,7 @@ export default async function CollectionPage() {
     quantity: qty.get(c.id) ?? 0,
     holoQuantity: holo.get(c.id) ?? 0,
   }));
-  const pct = total ? Math.round((count / total) * 100) : 0;
+  const pct = total ? Math.floor((count / total) * 100) : 0;
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8">
@@ -65,7 +65,7 @@ export default async function CollectionPage() {
               <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
                 <span>
                   <b>{f.profiles?.username ?? "?"}</b> {t.collection.pulled}{" "}
-                  <span className="text-amber-400">{f.cards ? `${cardNo(f.cards.card_number)} ${f.cards.name}` : t.collection.aLegendary}</span>{f.is_holo && <span className="text-sky-300"> ✦ holo</span>}
+                  <span className="text-amber-400">{f.cards ? `${cardNo(f.cards.card_number)} ${f.cards.name}` : t.collection.aSecret}</span>{f.is_holo && <span className="text-sky-300"> ✦ holo</span>}
                 </span>
                 <time className="text-xs text-zinc-500" dateTime={f.created_at}>
                   {new Date(f.created_at).toLocaleString(t.locale, { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Paris" })}

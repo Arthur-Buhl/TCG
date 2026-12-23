@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { invalidateClientRoutes } from "@/app/cache-actions";
 import { createClient } from "@/lib/supabase/client";
+import { imageExt } from "@/lib/compressImage";
 import { DEFAULT_CROP, renderCrop, type Crop } from "@/lib/cropImage";
 import { cardNo, RARITIES, type CardProposal, type Rarity } from "@/lib/types";
 import Card from "./Card";
@@ -72,12 +73,12 @@ function PendingProposalItem({
         blob = dl;
       }
 
-      const cardPath = `card-prop-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.webp`;
+      const cardPath = `card-prop-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.${imageExt(blob)}`;
       const { error: uploadErr } = await supabase.storage
         .from("cards")
         .upload(cardPath, blob, {
           cacheControl: "31536000",
-          contentType: "image/webp",
+          contentType: blob.type,
         });
       if (uploadErr) throw uploadErr;
       uploadedPath = cardPath;
@@ -100,6 +101,7 @@ function PendingProposalItem({
         throw rpcErr;
       }
 
+      uploadedPath = null; // la carte existe et utilise la photo : ne plus la supprimer en cas d'erreur
       const payload = (res ?? {}) as { card_id?: string; card_number?: number; old_image_path?: string | null };
       const oldPath = payload.old_image_path ?? proposal.image_path;
       if (oldPath) {

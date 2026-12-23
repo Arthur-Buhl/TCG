@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useDialogFocus } from "@/lib/useDialogFocus";
 import { sellDuplicates } from "@/app/collection/actions";
 import {
   DUPLICATE_SELL_PRICE,
@@ -45,6 +46,8 @@ export default function SellDuplicates({
   const [pending, start] = useTransition();
   const [activeTarget, setActiveTarget] = useState<SellableRarity | "all" | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const dialogRef = useDialogFocus(open);
 
   useEffect(() => {
     if (!open) return;
@@ -91,8 +94,9 @@ export default function SellDuplicates({
     setMsg(null);
     setActiveTarget(rarity ?? "all");
     start(async () => {
-      const res = await sellDuplicates(rarity);
+      const res = await sellDuplicates(rarity).catch(() => null);
       setActiveTarget(null);
+      if (!res) return setMsg({ ok: false, text: c.networkError });
       if (res.ok) {
         if (typeof res.coins === "number") setBalance(res.coins);
         setMsg({ ok: true, text: c.sellSuccess(res.sold ?? count, res.earned ?? gain) });
@@ -139,13 +143,15 @@ export default function SellDuplicates({
 
       {open && (
         <div
+          ref={dialogRef}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-label={c.sellTitle}
           onClick={(e) => {
             if (e.target === e.currentTarget && !pending) setOpen(false);
           }}
-          className="fixed inset-0 z-50 grid place-items-center bg-black/80 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 grid place-items-center overflow-y-auto overscroll-contain bg-black/80 outline-none p-4 backdrop-blur-sm"
         >
           <div className="w-full max-w-lg rounded-2xl border border-zinc-800 bg-zinc-950 p-5 shadow-2xl">
             <div className="flex items-start justify-between gap-3">

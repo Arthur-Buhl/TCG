@@ -29,7 +29,8 @@ function normalizeAngle(deg: number): number {
 
 /** Éditeur direct sur la carte : glisser pour déplacer, molette / curseur pour zoomer, rotation libre ou par ±90°. */
 export default function CropEditor({ src, cacheKey, crop, onCrop, onReady, title, rarity }: Props) {
-  const a = useT().admin;
+  const t = useT();
+  const a = t.admin;
   const frame = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; crop: Crop } | null>(null);
   const [img, setImg] = useState<HTMLImageElement | null>(null);
@@ -144,7 +145,7 @@ export default function CropEditor({ src, cacheKey, crop, onCrop, onReady, title
           }}
         />
       )}
-      {!img && <div className="grid h-full w-full place-items-center text-xs text-zinc-500">{error ?? "Chargement…"}</div>}
+      {!img && <div className="grid h-full w-full place-items-center text-xs text-zinc-500">{error ?? t.loading}</div>}
     </div>
   );
 

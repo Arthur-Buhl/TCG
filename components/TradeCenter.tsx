@@ -8,6 +8,7 @@ import {
   buyBoosters, cancelListing, cancelPrivateTrade, cancelTrade, counterPrivateTrade,
   createPrivateTrade, listCard, offerOnListing, respondPrivateTrade, respondTrade, type TradeResult,
 } from "@/app/trades/actions";
+import { dbTime } from "@/lib/dbTime";
 import { sortCards, type SortKey } from "@/lib/sortCards";
 import Card from "./Card";
 import SortSelect from "./SortSelect";
@@ -125,7 +126,7 @@ export default function TradeCenter({
     setPrevBonusPacks(bonusPacks);
     setBonusCount(bonusPacks);
   }
-  const [buyQty, setBuyQty] = useState(1);
+  const [buyQty, setBuyQty] = useState<number | "">(1); // "" pendant la saisie
   const [boughtOk, setBoughtOk] = useState(false);
   const [marketView, setMarketView] = useState<"shop" | "roulette">("shop");
 
@@ -172,7 +173,7 @@ export default function TradeCenter({
 
   const left = (iso: string) => {
     if (now === null) return "…";
-    const ms = Math.max(0, Date.parse(iso) - now);
+    const ms = Math.max(0, dbTime(iso) - now);
     const min = Math.ceil(ms / 60_000);
     return tr.hours(Math.floor(min / 60), min % 60);
   };
@@ -190,14 +191,15 @@ export default function TradeCenter({
   const run = (action: () => Promise<TradeResult>, okText: string, after?: () => void) => {
     setMsg(null);
     start(async () => {
-      const r = await action();
+      const r = await action().catch(() => null);
+      if (!r) return setMsg({ ok: false, text: t.collection.networkError });
       setMsg(r.ok ? { ok: true, text: okText } : { ok: false, text: errorText(r) });
       if (r.ok) after?.();
       else router.refresh();
     });
   };
 
-  const cooldown = !data.is_admin && data.next_trade_at && (now === null || Date.parse(data.next_trade_at) > now);
+  const cooldown = !data.is_admin && data.next_trade_at && (now === null || dbTime(data.next_trade_at) > now);
 
   // Sélections Marché public
   const publishCard = data.mine.find((e) => e.card.id === publishCardId) ?? null;
@@ -239,7 +241,11 @@ export default function TradeCenter({
       </div>
 
       {msg && (
-        <p role="status" className={`text-sm ${msg.ok ? "text-emerald-400" : "text-red-400"}`}>{msg.text}</p>
+        // Collé sous la barre du haut : on agit souvent bien plus bas dans la page
+        <div role="status" className={`sticky top-16 z-10 flex items-center gap-3 rounded-xl border bg-zinc-950 py-1 pl-4 pr-1 text-sm shadow-xl ${msg.ok ? "border-emerald-800 text-emerald-300" : "border-red-900 text-red-300"}`}>
+          <p className="min-w-0 flex-1 py-2">{msg.text}</p>
+          <button type="button" onClick={() => setMsg(null)} aria-label={t.collection.close} className="grid h-11 w-11 shrink-0 place-items-center text-zinc-400 hover:text-zinc-100">✕</button>
+        </div>
       )}
 
       {/* ====================================================================
@@ -562,7 +568,7 @@ export default function TradeCenter({
           <section>
             {data.players === undefined ? (
               <p className="rounded-xl border border-amber-900/60 bg-amber-950/20 px-4 py-3 text-sm text-amber-200">
-                Exécute <code className="font-mono">supabase/trades_v2.sql</code> dans le SQL Editor de Supabase pour activer les échanges privés.
+                {tr.err.sql}
               </p>
             ) : pickedPlayer ? (
               <div className="mb-5 flex items-center gap-2">
@@ -706,7 +712,7 @@ export default function TradeCenter({
 
       {tab === "market" && marketView === "shop" && (() => {
         const maxBuyable = Math.min(50, Math.floor(coinBalance / BOOSTER_COIN_PRICE));
-        const clampedQty = Math.max(1, Math.min(50, buyQty));
+        const clampedQty = Math.max(1, Math.min(50, buyQty || 1));
         const totalCost = clampedQty * BOOSTER_COIN_PRICE;
         const canBuy = coinsEnabled && !data.is_admin && coinBalance >= totalCost && maxBuyable >= 1;
 
@@ -715,7 +721,8 @@ export default function TradeCenter({
           setMsg(null);
           setBoughtOk(false);
           start(async () => {
-            const res = await buyBoosters(clampedQty);
+            const res = await buyBoosters(clampedQty).catch(() => null);
+            if (!res) return setMsg({ ok: false, text: t.collection.networkError });
             if (res.ok) {
               if (typeof res.coins === "number") setCoinBalance(res.coins);
               if (typeof res.bonusPacks === "number") setBonusCount(res.bonusPacks);
@@ -800,8 +807,9 @@ export default function TradeCenter({
                         <button
                           type="button"
                           disabled={pending || clampedQty <= 1}
-                          onClick={() => setBuyQty((q) => Math.max(1, q - 1))}
-                          className="px-3 py-1.5 text-sm font-bold text-zinc-200 hover:bg-zinc-800 disabled:opacity-40"
+                          onClick={() => setBuyQty(Math.max(1, clampedQty - 1))}
+                          aria-label={`${tr.marketQuantity} −1`}
+                          className="h-11 w-11 text-sm font-bold text-zinc-200 hover:bg-zinc-800 disabled:opacity-40"
                         >
                           −
                         </button>
@@ -809,19 +817,21 @@ export default function TradeCenter({
                           type="number"
                           min={1}
                           max={50}
-                          value={clampedQty}
+                          value={buyQty}
+                          onBlur={() => setBuyQty(clampedQty)}
                           onChange={(e) => {
                             const n = parseInt(e.target.value, 10);
-                            setBuyQty(Number.isFinite(n) ? Math.max(1, Math.min(50, n)) : 1);
+                            setBuyQty(Number.isFinite(n) ? Math.max(1, Math.min(50, n)) : "");
                           }}
-                          className="w-14 bg-transparent text-center text-sm font-semibold tabular-nums text-zinc-100 outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                          className="w-14 bg-transparent text-center text-sm font-semibold tabular-nums text-zinc-100 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                           aria-label={tr.marketQuantity}
                         />
                         <button
                           type="button"
                           disabled={pending || clampedQty >= Math.max(1, maxBuyable)}
-                          onClick={() => setBuyQty((q) => Math.min(50, Math.max(1, maxBuyable), q + 1))}
-                          className="px-3 py-1.5 text-sm font-bold text-zinc-200 hover:bg-zinc-800 disabled:opacity-40"
+                          onClick={() => setBuyQty(Math.min(50, Math.max(1, maxBuyable), clampedQty + 1))}
+                          aria-label={`${tr.marketQuantity} +1`}
+                          className="h-11 w-11 text-sm font-bold text-zinc-200 hover:bg-zinc-800 disabled:opacity-40"
                         >
                           +
                         </button>
@@ -830,7 +840,7 @@ export default function TradeCenter({
                         type="button"
                         disabled={pending || maxBuyable < 1}
                         onClick={() => setBuyQty(Math.max(1, maxBuyable))}
-                        className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-zinc-300 hover:border-amber-400/60 hover:text-amber-300 disabled:opacity-40"
+                        className="min-h-11 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-zinc-300 hover:border-amber-400/60 hover:text-amber-300 disabled:opacity-40"
                       >
                         {tr.marketMax} ({maxBuyable})
                       </button>

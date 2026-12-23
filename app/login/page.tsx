@@ -76,17 +76,17 @@ function Field({ label, ...props }: { label: string } & ComponentProps<"input">)
 function AuthForm({ mode }: { mode: "in" | "up" }) {
   const [state, action, pending] = useActionState<AuthState, FormData>(mode === "in" ? signIn : signUp, {});
   const t = useT().login;
-  const ERR = { credentials: t.errCredentials, username: t.errUsername, taken: t.errTaken, invite: t.errInvite } as const;
+  const ERR = { credentials: t.errCredentials, username: t.errUsername, taken: t.errTaken, invite: t.errInvite, unconfirmed: t.errUnconfirmed, rate: t.errRate, network: t.errNetwork } as const;
   const error = state.error ? ERR[state.error] : state.errorRaw;
   return (
       <form action={action} className="space-y-4">
         {mode === "up" && (
           <>
-            <Field label={t.username} name="username" required minLength={2} maxLength={24} autoComplete="username" />
-            <Field label={t.invite} name="invite_code" required autoComplete="off" />
+            <Field label={t.username} name="username" defaultValue={state.values?.username} required minLength={2} maxLength={24} autoComplete="username" />
+            <Field label={t.invite} name="invite_code" defaultValue={state.values?.invite_code} required autoComplete="off" />
           </>
         )}
-        <Field label={t.email} name="email" type="email" required autoComplete="email" />
+        <Field label={t.email} name="email" type="email" defaultValue={state.values?.email} required autoComplete="email" />
         <Field label={t.password} name="password" type="password" required minLength={6}
           autoComplete={mode === "in" ? "current-password" : "new-password"} />
         {error && <p role="alert" className="text-sm text-red-400">{error}</p>}

@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { invalidateClientRoutes } from "@/app/cache-actions";
 import { createClient } from "@/lib/supabase/client";
-import { compressForLibrary } from "@/lib/compressImage";
+import { compressForLibrary, imageExt } from "@/lib/compressImage";
 import { putCachedBlob, removeCachedBlob } from "@/lib/imageCache";
 import type { AdminImage } from "@/lib/types";
 import CachedImage from "./CachedImage";
@@ -13,8 +13,8 @@ import { useT } from "./I18nProvider";
 export async function uploadToLibrary(file: File): Promise<AdminImage> {
   const supabase = createClient();
   const blob = await compressForLibrary(file);
-  const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.webp`;
-  const { error } = await supabase.storage.from("admin-images").upload(path, blob, { contentType: "image/webp" });
+  const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${imageExt(blob)}`;
+  const { error } = await supabase.storage.from("admin-images").upload(path, blob, { contentType: blob.type });
   if (error) throw error;
   const { data, error: e2 } = await supabase.from("admin_images").insert({ path }).select("id").single();
   if (e2) {

@@ -143,6 +143,9 @@ export default function CardStack({ slots, emerging = false, onDone }: { slots: 
   useEffect(() => {
     if (emerging || portalActive) return;
     const onKey = (e: KeyboardEvent) => {
+      // Laisse les touches au réglage du volume, et Espace au bouton ou lien qui a le focus
+      const at = e.target instanceof Element ? e.target : null;
+      if (at?.closest(e.key === " " ? "input, select, textarea, button, a" : "input, select, textarea")) return;
       if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); advance(1); }
       if (e.key === "ArrowLeft") advance(-1);
     };

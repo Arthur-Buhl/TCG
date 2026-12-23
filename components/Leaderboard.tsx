@@ -51,7 +51,7 @@ export default function Leaderboard({ data, currentUserId, isAdmin = false }: { 
         const secretOwned = p.by_rarity?.unique ?? 0;
         const denom = isAdmin ? data.total : baseTotal + secretOwned;
         const pct = isAdmin ? p.pct : (denom > 0 ? Math.round((p.count / denom) * 1000) / 10 : 0);
-        const pctLabel = Number.isInteger(pct) ? `${pct}%` : `${pct.toFixed(1).replace(".", ",")}%`;
+        const pctLabel = `${pct.toLocaleString(t.locale, { maximumFractionDigits: 1 })}%`;
 
         return (
           <li

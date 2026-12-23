@@ -47,7 +47,8 @@ export function unlockAudio() {
     master.gain.value = getVolume();
     master.connect(ctx.destination);
   }
-  if (ctx.state === "suspended") void ctx.resume();
+  // iOS : état « interrupted » après un appel ou un verrouillage
+  if (ctx.state !== "running") ctx.resume().catch(() => {});
 }
 
 function audio() {

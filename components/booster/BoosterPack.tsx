@@ -26,6 +26,9 @@ export function preloadBoosterScene() {
   preloadPromise ??= import("@/lib/boosterScene").then((m) => {
     cachedCreateScene = m.createBoosterScene;
     return m.createBoosterScene;
+  }).catch((err) => {
+    preloadPromise = null; // réseau coupé : on retentera au prochain affichage
+    throw err;
   });
   return preloadPromise;
 }
@@ -41,29 +44,32 @@ export default function BoosterPack({ disabled, onTear, onEmerge, onTorn }: Prop
   const host = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<BoosterScene | null>(null);
   const [loaded, setLoaded] = useState(() => cachedCreateScene !== null);
+  /** 3D indisponible (WebGL désactivé, module non chargé) : le paquet dessiné en CSS s'ouvre au clic. */
+  const [flat, setFlat] = useState(false);
   const [emerging, setEmerging] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  // Appelé par la scène (créée une seule fois) : toujours avec les props à jour
-  const commit = useEffectEvent(async (progress: number) => {
+  async function commit(progress: number) {
     const scene = sceneRef.current;
-    if (!scene) return;
+    if (!scene && !flat) return;
     sfxTear(1 - progress);
     setBusy(true);
     const rarity = await onTear();
     if (!rarity) {
-      scene.reseal();
+      scene?.reseal();
       setBusy(false);
       return;
     }
     sfxPop();
-    await scene.finish();
+    await scene?.finish();
     setEmerging(true);
     onEmerge?.();
     sfxSwish();
-    await scene.dropWrapper();
+    await scene?.dropWrapper();
     onTorn(rarity);
-  });
+  }
+  // Appelé par la scène (créée une seule fois) : toujours avec les props à jour
+  const commitFromScene = useEffectEvent((progress: number) => { void commit(progress); });
 
   useEffect(() => {
     let cancelled = false;
@@ -76,21 +82,30 @@ export default function BoosterPack({ disabled, onTear, onEmerge, onTorn }: Prop
         if (!z) return new DOMRect();
         return new DOMRect(z.left - z.width * 0.3765, z.top - z.height * 0.3765, z.width * 1.753, z.height * 1.753);
       };
-      scene = create(host.current, { reduce, label, onCommit: (p) => { commit(p); }, onScrub: sfxScrub, frame });
+      scene = create(host.current, { reduce, label, onCommit: (p) => { commitFromScene(p); }, onScrub: sfxScrub, frame });
       sceneRef.current = scene;
     };
 
+    const fail = () => {
+      if (cancelled) return;
+      setLoaded(false);
+      setFlat(true);
+    };
+
     if (cachedCreateScene && host.current) {
-      mount(cachedCreateScene);
+      let ok = true;
+      try { mount(cachedCreateScene); } catch { ok = false; }
       Promise.resolve().then(() => {
-        if (!cancelled) setLoaded(true);
+        if (cancelled) return;
+        if (ok) setLoaded(true);
+        else fail();
       });
     } else {
       preloadBoosterScene().then((create) => {
         if (cancelled || !host.current) return;
         mount(create);
         setLoaded(true);
-      });
+      }).catch(fail);
     }
     return () => {
       cancelled = true;
@@ -102,6 +117,8 @@ export default function BoosterPack({ disabled, onTear, onEmerge, onTorn }: Prop
   useEffect(() => {
     sceneRef.current?.setEnabled(!disabled && !busy);
   }, [disabled, busy, loaded]);
+
+  const openFlat = () => { if (flat && !disabled && !busy) void commit(0); };
 
   return (
     // Le paquet est dessiné dans un cadre de 1,753 × la zone de carte (la carte fait ~92 % de sa largeur).
@@ -117,18 +134,19 @@ export default function BoosterPack({ disabled, onTear, onEmerge, onTorn }: Prop
         aria-label={t.open.openPack}
         aria-disabled={disabled}
         onPointerDown={unlockAudio}
+        onClick={openFlat}
         onContextMenu={(e) => e.preventDefault()}
         onKeyDown={(e) => {
-          if ((e.key === "Enter" || e.key === " ") && !disabled && !busy) { e.preventDefault(); unlockAudio(); sceneRef.current?.open(); }
+          if ((e.key === "Enter" || e.key === " ") && !disabled && !busy) { e.preventDefault(); unlockAudio(); if (flat) openFlat(); else sceneRef.current?.open(); }
         }}
         className={`relative h-full w-full select-none outline-none transition-[filter,opacity] duration-500 focus-visible:ring-2 focus-visible:ring-amber-300/60 ${
           disabled && !busy ? "opacity-50 grayscale" : ""
         }`}
       >
-        {!loaded && (
+        {!loaded && !emerging && (
           <div
             aria-hidden
-            className="booster-css pointer-events-none absolute left-[28.3%] right-[28.3%] top-[38.4%] bottom-[9.2%] animate-pulse overflow-hidden rounded-xl border border-amber-400/25 bg-gradient-to-b from-amber-500/15 via-zinc-900/90 to-amber-500/15 shadow-2xl shadow-amber-500/10"
+            className={`booster-css ${flat && !busy ? "" : "animate-pulse"} pointer-events-none absolute left-[28.3%] right-[28.3%] top-[38.4%] bottom-[9.2%] overflow-hidden rounded-xl border border-amber-400/25 bg-gradient-to-b from-amber-500/15 via-zinc-900/90 to-amber-500/15 shadow-2xl shadow-amber-500/10`}
           >
             <div className="h-[9.5%] border-b border-amber-300/20 bg-amber-400/15" />
             <div className="flex h-[82%] items-center justify-center">

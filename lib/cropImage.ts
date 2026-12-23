@@ -1,3 +1,5 @@
+import { canvasToBlob } from "./compressImage";
+
 /** Ratio largeur/hauteur de la fenêtre photo du cadre (76.2 % × 69.1 % d'une carte 3:4, voir Card.tsx). */
 export const PHOTO_RATIO = (0.762 * 3) / (0.691 * 4);
 export const CROP_W = 600;
@@ -43,8 +45,5 @@ export function drawCrop(img: CanvasImageSource & { width: number; height: numbe
 }
 
 export async function renderCrop(img: HTMLImageElement, crop: Crop, w = CROP_W, h = CROP_H): Promise<Blob> {
-  const canvas = drawCrop(img, crop, w, h);
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.85));
-  if (!blob || blob.type !== "image/webp") throw new Error("Conversion WebP impossible sur ce navigateur.");
-  return blob;
+  return canvasToBlob(drawCrop(img, crop, w, h), 0.85);
 }
