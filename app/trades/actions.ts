@@ -2,6 +2,7 @@
 
 import { updateTag } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import type { RouletteOutcome, Slot } from "@/lib/types";
 
 /** Résultat d'une action d'échange ; `error` = code renvoyé par la base (traduit dans lib/i18n.ts). */
 export type TradeResult = { ok?: true; error?: string; who?: "me" | "them"; until?: string; raw?: string };
@@ -90,4 +91,24 @@ export async function buyBoosters(amount: number): Promise<BuyBoostersResult> {
     coins: typeof payload.coins === "number" ? payload.coins : undefined,
     bonusPacks: typeof payload.bonus_packs === "number" ? payload.bonus_packs : undefined,
   };
+}
+
+export type SpinResult =
+  | { ok: true; outcome: RouletteOutcome; slot: Slot | null; coins: number }
+  | { ok?: undefined; error: "insufficient" | "bet" | "sql" | "unknown"; raw?: string };
+
+export async function spinRoulette(bet: number): Promise<SpinResult> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("spin_roulette", { p_bet: bet });
+  if (error) {
+    if (error.message.includes("ROULETTE_INSUFFICIENT_COINS")) return { error: "insufficient" };
+    if (error.message.includes("ROULETTE_INVALID_BET")) return { error: "bet" };
+    if (error.code === "PGRST202" || error.code === "42883") return { error: "sql" };
+    return { error: "unknown", raw: error.message };
+  }
+  const { outcome, coins, ...slot } = data as { outcome: RouletteOutcome; coins: number } & Slot;
+  updateTag("collection");
+  updateTag("trades");
+  updateTag("profile");
+  return { ok: true, outcome, coins, slot: outcome === "perdu" ? null : slot };
 }

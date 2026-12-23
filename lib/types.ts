@@ -13,6 +13,11 @@ export const DUPLICATE_SELL_PRICE: Record<SellableRarity, number> = {
 
 export const BOOSTER_COIN_PRICE = 100;
 
+/** Issues de la roulette, dans l'ordre des poids renvoyés par roulette_info() (total 10000). */
+export const ROULETTE_OUTCOMES = ["perdu", ...RARITIES] as const;
+export type RouletteOutcome = (typeof ROULETTE_OUTCOMES)[number];
+export type RouletteTier = { bet: number; weights: number[] };
+
 /** Nombre de doublons vendables : copies normales uniquement, minimum 1 exemplaire conservé, Secrètes exclues. */
 export function sellableDuplicates(quantity: number, holoQuantity: number, rarity: Rarity): number {
   if (rarity === "unique") return 0;

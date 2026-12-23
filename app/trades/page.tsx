@@ -3,15 +3,17 @@ import TradeCenter, { type TradeOverview } from "@/components/TradeCenter";
 import PageHeader from "@/components/PageHeader";
 import { getSessionUserId, requireProfile } from "@/lib/supabase/server";
 import { getT } from "@/lib/i18n-server";
+import type { RouletteTier } from "@/lib/types";
 
 export default async function TradesPage() {
   const { supabase, userId } = await getSessionUserId();
   if (!userId) redirect("/login");
 
-  const [{ profile }, t, { data, error }] = await Promise.all([
+  const [{ profile }, t, { data, error }, roulette] = await Promise.all([
     requireProfile(),
     getT(),
     supabase.rpc("trade_overview"),
+    supabase.rpc("roulette_info"),
   ]);
 
   return (
@@ -27,6 +29,8 @@ export default async function TradesPage() {
           coins={profile.coins}
           bonusPacks={profile.bonus_packs ?? 0}
           coinsEnabled={profile.coinsEnabled}
+          roulette={(roulette.data as RouletteTier[] | null)
+            ?? (!roulette.error || roulette.error.code === "PGRST202" ? t.roulette.sql : t.trades.err.unknown(roulette.error.message))}
         />
       )}
     </main>

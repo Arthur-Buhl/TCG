@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BOOSTER_COIN_PRICE, cardNo, PUBLIC_RARITIES, RARITIES, type Card as CardT, type Rarity } from "@/lib/types";
+import { BOOSTER_COIN_PRICE, cardNo, PUBLIC_RARITIES, RARITIES, type Card as CardT, type Rarity, type RouletteTier } from "@/lib/types";
 import {
   buyBoosters, cancelListing, cancelPrivateTrade, cancelTrade, counterPrivateTrade,
   createPrivateTrade, listCard, offerOnListing, respondPrivateTrade, respondTrade, type TradeResult,
@@ -13,6 +13,7 @@ import Card from "./Card";
 import SortSelect from "./SortSelect";
 import CardInspector from "./CardInspector";
 import CoinIcon from "./CoinIcon";
+import Roulette from "./Roulette";
 import { useT } from "./I18nProvider";
 
 type Entry = { card: CardT; spare: number };
@@ -93,11 +94,14 @@ export default function TradeCenter({
   coins = 0,
   bonusPacks = 0,
   coinsEnabled = true,
+  roulette,
 }: {
   data: TradeOverview;
   coins?: number;
   bonusPacks?: number;
   coinsEnabled?: boolean;
+  /** Paliers de la roulette, ou message à afficher si elle est indisponible. */
+  roulette: RouletteTier[] | string;
 }) {
   const t = useT();
   const tr = t.trades;
@@ -123,6 +127,7 @@ export default function TradeCenter({
   }
   const [buyQty, setBuyQty] = useState(1);
   const [boughtOk, setBoughtOk] = useState(false);
+  const [marketView, setMarketView] = useState<"shop" | "roulette">("shop");
 
   // Onglets : Marché public (24 h) vs Échange privé (recherche par pseudo)
   const privateTrades = useMemo(() => data.private_trades ?? [], [data.private_trades]);
@@ -680,9 +685,26 @@ export default function TradeCenter({
       )}
 
       {/* ====================================================================
-          PAGE 3 : MARKET (achat de boosters avec les coins)
+          PAGE 3 : MARKET (achat de boosters ou roulette avec les coins)
           ==================================================================== */}
-      {tab === "market" && (() => {
+      {tab === "market" && (
+        <div className="tabs mx-auto max-w-sm">
+          {([["shop", tr.marketShopTab], ["roulette", t.roulette.title]] as const).map(([k, label]) => (
+            <button key={k} type="button" aria-pressed={marketView === k} className="tab"
+              onClick={() => { setMarketView(k); setMsg(null); setBoughtOk(false); }}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {tab === "market" && marketView === "roulette" && (
+        typeof roulette === "string"
+          ? <p className="rounded-xl border border-amber-900/60 bg-amber-950/20 px-4 py-3 text-sm text-amber-200">{roulette}</p>
+          : <Roulette tiers={roulette} coins={coinBalance} onCoins={setCoinBalance} />
+      )}
+
+      {tab === "market" && marketView === "shop" && (() => {
         const maxBuyable = Math.min(50, Math.floor(coinBalance / BOOSTER_COIN_PRICE));
         const clampedQty = Math.max(1, Math.min(50, buyQty));
         const totalCost = clampedQty * BOOSTER_COIN_PRICE;

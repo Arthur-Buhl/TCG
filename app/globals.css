@@ -1997,3 +1997,183 @@ h1, h2 {
     animation: none !important;
   }
 }
+
+/* ==========================================================================
+   Roulette du Market : tapis vert sombre, laiton, jetons
+   ========================================================================== */
+[data-outcome], [data-tone] { --tone: #a59c8b; }
+[data-outcome="commun"], [data-tone="commun"] { --tone: #d6d0c4; }
+[data-outcome="rare"], [data-tone="rare"] { --tone: #6cc0f5; }
+[data-outcome="epique"], [data-tone="epique"] { --tone: #cf9bff; }
+[data-outcome="legendaire"], [data-tone="legendaire"] { --tone: #f0bf58; }
+[data-outcome="prismatique"], [data-tone="prismatique"] { --tone: #f3a6ee; }
+[data-outcome="unique"], [data-tone="unique"] { --tone: #4de4f2; }
+
+.roulette {
+  --tile: 6.25rem;
+  --tile-step: 6.75rem;
+  position: relative;
+  height: 19rem;
+  overflow: hidden;
+  border: 1px solid var(--gold);
+  border-radius: var(--radius-2xl);
+  background: radial-gradient(60% 90% at 50% 50%, #1d4a37, #0f2a20 62%, #081711);
+  box-shadow: inset 0 0 0 5px #15110a, inset 0 0 0 6px rgb(184 153 90 / 0.5), inset 0 0 4rem rgb(0 0 0 / 0.55);
+}
+.roulette-window {
+  position: absolute;
+  inset: 0 6px;
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent);
+  transition: opacity 250ms;
+}
+.roulette[data-phase="done"] .roulette-window { opacity: 0.05; }
+.roulette-strip {
+  position: absolute;
+  top: calc(50% - var(--tile) * 0.7);
+  left: calc(50% - var(--tile) / 2);
+  display: flex;
+  gap: calc(var(--tile-step) - var(--tile));
+  will-change: transform;
+}
+.roulette-tile {
+  display: flex;
+  width: var(--tile);
+  height: calc(var(--tile) * 1.4);
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  border: 1px solid color-mix(in srgb, var(--tone) 55%, transparent);
+  border-radius: 0.5rem;
+  background: radial-gradient(90% 60% at 50% 38%, color-mix(in srgb, var(--tone) 22%, transparent), transparent), #0e0c09;
+  box-shadow: inset 0 -3px 0 var(--tone);
+  color: var(--tone);
+  transition: transform 250ms, box-shadow 250ms;
+}
+.roulette-tile[data-outcome="perdu"] { border-color: #2a251d; box-shadow: none; color: #8f8471; }
+.roulette-tile[data-outcome="prismatique"] {
+  background: linear-gradient(135deg, rgb(125 211 252 / 0.28), rgb(240 171 252 / 0.28) 50%, rgb(253 230 138 / 0.28)), #0e0c09;
+}
+.roulette-tile[data-hit] {
+  transform: scale(1.1);
+  box-shadow: inset 0 -3px 0 var(--tone), 0 0 2rem color-mix(in srgb, var(--tone) 55%, transparent);
+}
+.roulette-emblem { width: 46%; }
+.roulette-secret { font: 700 2.5rem / 1 var(--font-serif); }
+.roulette-name { font-size: 0.75rem; font-weight: 600; }
+/* Repère : un trait laiton et deux pointes, en haut et en bas */
+.roulette-marker {
+  position: absolute;
+  inset: 1.5rem auto 1.5rem 50%;
+  width: 2px;
+  margin-left: -1px;
+  background: linear-gradient(var(--gold-light) 1.75rem, transparent 1.75rem calc(100% - 1.75rem), var(--gold-light) calc(100% - 1.75rem));
+}
+.roulette-marker::before,
+.roulette-marker::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 1.125rem;
+  height: 0.875rem;
+  margin-left: -0.5625rem;
+  background: var(--gold-light);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.roulette-marker::before { top: 0; }
+.roulette-marker::after { bottom: 0; transform: scaleY(-1); }
+.roulette-skip {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 0 0.875rem 0.875rem;
+  font-size: 0.75rem;
+  color: #d9d2c2;
+}
+.roulette-skip span { padding: 0.125rem 0.625rem; border-radius: 999px; background: rgb(8 23 17 / 0.85); }
+.roulette-skip:focus-visible { outline-offset: -8px; }
+.roulette-result {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 1rem;
+  text-align: center;
+  perspective: 900px;
+}
+.roulette-card {
+  width: 8.25rem;
+  border-radius: 0.75rem;
+  filter: drop-shadow(0 0 1.75rem color-mix(in srgb, var(--tone) 60%, transparent));
+}
+
+.chip {
+  --chip: #e9e1cf;
+  --chip-ink: #17130c;
+  position: relative;
+  display: grid;
+  width: 3rem;
+  height: 3rem;
+  place-items: center;
+  border-radius: 999px;
+  background: repeating-conic-gradient(from -11.25deg, #f4eddc 0 22.5deg, var(--chip) 22.5deg 60deg);
+  box-shadow: 0 3px 0 rgb(0 0 0 / 0.55), inset 0 0 0 1px rgb(0 0 0 / 0.35);
+  transition: transform 150ms, box-shadow 150ms, opacity 150ms;
+}
+.chip span {
+  display: grid;
+  width: 72%;
+  height: 72%;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--chip);
+  box-shadow: 0 0 0 1px rgb(244 237 220 / 0.55);
+  color: var(--chip-ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.chip[data-bet="10"] { --chip: #6b6354; --chip-ink: #fff; }
+.chip[data-bet="25"] { --chip: #8c2f2b; --chip-ink: #fff; }
+.chip[data-bet="50"] { --chip: #23664a; --chip-ink: #fff; }
+.chip[data-bet="100"] { --chip: #17130f; --chip-ink: #fff; }
+.chip[data-bet="250"] { --chip: #5a2f6b; --chip-ink: #fff; }
+.chip[data-bet="500"] { --chip: #b8995a; }
+.chip:hover:not(:disabled) { transform: translateY(-2px); }
+.chip[aria-pressed="true"] { transform: translateY(-4px); box-shadow: 0 0 0 3px #0a0908, 0 0 0 5px var(--gold-light), 0 9px 12px rgb(0 0 0 / 0.5); }
+.chip:disabled { cursor: not-allowed; }
+.chip:disabled:not([aria-pressed="true"]) { opacity: 0.35; }
+
+.roulette-odd {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.625rem 0.875rem;
+  border-bottom: 1px solid var(--color-zinc-800);
+  font-size: 0.8125rem;
+}
+.roulette-odd dt { color: var(--tone); font-weight: 600; }
+.roulette-odd dd { color: var(--color-zinc-100); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+@media (min-width: 640px) {
+  .roulette { --tile: 8rem; --tile-step: 8.625rem; }
+  .roulette-name { font-size: 0.875rem; }
+  .roulette-result { flex-direction: row; gap: 2rem; }
+  .roulette-card { width: 11.5rem; }
+  .chip { width: 4rem; height: 4rem; }
+  .chip span { font-size: 1rem; }
+  .roulette-odd { flex-direction: column; align-items: center; gap: 0.125rem; border-bottom: 0; border-left: 1px solid var(--color-zinc-800); }
+  .roulette-odd:first-child { border-left: 0; }
+  .roulette-odd dd { font-size: 1.0625rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chip, .roulette-tile, .roulette-window { transition: none; }
+}

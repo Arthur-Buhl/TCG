@@ -135,6 +135,22 @@ export function sfxCharge(ms: number) {
   tone({ freq: 55, freqEnd: 110, dur: s, gain: 0.12, type: "sawtooth" });
 }
 
+let lastTick = 0;
+/** Cliquetis de la roulette à chaque case qui passe sous le repère. */
+export function sfxTick() {
+  const now = performance.now();
+  if (now - lastTick < 40) return;
+  lastTick = now;
+  burst({ dur: 0.03, gain: 0.22, freq: 2400, q: 4 });
+  tone({ freq: 900, freqEnd: 500, dur: 0.03, gain: 0.05, type: "triangle" });
+}
+
+/** Mise perdue : deux notes graves, sans insister. */
+export function sfxLose() {
+  tone({ freq: 196, freqEnd: 185, dur: 0.35, gain: 0.12, type: "triangle" });
+  tone({ freq: 147, freqEnd: 131, dur: 0.6, gain: 0.12, type: "triangle", delay: 0.18 });
+}
+
 const CHORDS: Partial<Record<Rarity, number[]>> = {
   legendaire: [523, 659, 784, 1047],
   prismatique: [587, 740, 880, 1175, 1480],
