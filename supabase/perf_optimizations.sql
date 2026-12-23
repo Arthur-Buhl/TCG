@@ -118,14 +118,16 @@ create policy "admin-images bucket: admin delete" on storage.objects
 
 -- === 3. Purge pulls_log sur insertion uniquement ===
 create or replace function public.trim_pulls_log() returns trigger
-language sql security definer set search_path = '' as $$
+language plpgsql security definer set search_path = '' as $$
+begin
   delete from public.pulls_log
   where id not in (
     select id from public.pulls_log
     order by created_at desc, id desc
     limit 100
   );
-$$;
+  return null;
+end $$;
 revoke execute on function public.trim_pulls_log() from public, anon, authenticated;
 
 drop trigger if exists on_pulls_log_trim on public.pulls_log;

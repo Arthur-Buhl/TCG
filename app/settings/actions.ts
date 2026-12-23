@@ -58,6 +58,8 @@ export async function changePassword(_: PasswordState, formData: FormData): Prom
     }
     return { error: "unknown", raw: updErr.message };
   }
+  // Un mot de passe volé ne doit pas laisser d'autres appareils connectés.
+  await supabase.auth.signOut({ scope: "others" });
 
   return { ok: true };
 }
